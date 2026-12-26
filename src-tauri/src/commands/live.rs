@@ -1019,6 +1019,9 @@ pub struct LiveWheel {
     /// Débattement de suspension (m). Sert aux coups sur vibreurs et bosses.
     #[serde(default)]
     pub susp_deflection: f32,
+    /// Charge verticale du pneu (N). Sert au transfert de charge du bilan au box.
+    #[serde(default)]
+    pub load: f32,
     /// Température optimale du pneu monté (°C), donnée par le jeu (mémoire
     /// native) ; `None` si absente ou implausible.
     #[serde(default)]
@@ -2762,6 +2765,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 slip_angle: slip_angle_deg(w.m_lateral_ground_vel, w.m_longitudinal_ground_vel),
                 ride_height: w.m_ride_height as f32,
                 susp_deflection: w.m_suspension_deflection as f32,
+                load: w.m_tire_load as f32,
                 optimal_temp: lmu_elec.as_ref().and_then(|e| optimal_temp_c(e.optimal_temp[i])),
                 compound_type: lmu_elec.as_ref().and_then(|e| compound_kind(e.compound_type[i])),
             }

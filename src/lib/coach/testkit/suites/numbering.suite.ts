@@ -37,7 +37,7 @@ export function run(): void {
   const monza = officialCornerGroups("Autodromo Nazionale Monza");
   eq(officialNumberForName("Parabolica (Alboreto)", monza), "T11", "nom entre parenthèses reconnu");
   eq(officialNumberForName("Lesmo 1", monza), "T6", "Monza : Lesmo 1 = T6 (le guide dit T7)");
-  eq(officialCornerGroups("Circuit de la Sarthe").length, 0, "Le Mans : pas de numérotation officielle");
+  eq(officialNumberForName("Arnage", officialCornerGroups("Circuit de la Sarthe")), "T22", "Le Mans : Arnage = T22 (le guide dit T17)");
 
   section("Numérotation : guide de freinage sans ses numéros décalés");
   const guide = buildBrakingGuideText({ track: "Autodromo Enzo e Dino Ferrari", carClass: "Hypercar" });
@@ -45,7 +45,7 @@ export function run(): void {
   ok(!guide.includes("T5 Tosa") && !/^- T\d/m.test(guide), "aucun numéro ApexPoints écrit");
   ok(guide.includes("OFFICIAL turn number"), "le bloc dit quelle numérotation il emploie");
   const lm = buildBrakingGuideText({ track: "Circuit de la Sarthe", carClass: "Hypercar" });
-  ok(lm.includes("- Tertre Rouge:") && !/- T\d/.test(lm), "Le Mans : noms seuls");
+  ok(lm.includes("- Tertre Rouge (T8):") && lm.includes("- Mulsanne Corner (T17):") && !/- T\d/.test(lm), "Le Mans : numéros officiels, pas ceux du guide");
 
   section("Numérotation : virages détectés rattachés au repère officiel");
   const namer = makeCornerNamer(

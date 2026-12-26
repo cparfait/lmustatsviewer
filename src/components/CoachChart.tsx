@@ -57,6 +57,8 @@ export function CoachChart({ chart }: { chart: Spec }) {
   const labelled = data.length * chart.series.length <= 16;
   const labelText = (v: number) =>
     formatValue(v, chart.unit === "lap" ? "lap" : "");
+  const dense = data.length > 30;
+  const slanted = data.length > 6 && !dense;
   const common = {
     data,
     margin: { top: 20, right: 12, bottom: 4, left: 4 },
@@ -76,10 +78,11 @@ export function CoachChart({ chart }: { chart: Spec }) {
       tick={TICK}
       axisLine={AXIS_LINE}
       tickLine={AXIS_LINE}
-      interval={0}
-      angle={data.length > 6 ? -25 : 0}
-      textAnchor={data.length > 6 ? "end" : "middle"}
-      height={data.length > 6 ? 50 : 24}
+      // Courbe de télémétrie (plus de 30 points) : quelques repères, à plat.
+      interval={dense ? 9 : 0}
+      angle={slanted ? -25 : 0}
+      textAnchor={slanted ? "end" : "middle"}
+      height={slanted ? 50 : 24}
     />,
     <YAxis
       key="y"
@@ -131,7 +134,7 @@ export function CoachChart({ chart }: { chart: Spec }) {
                   name={s.name}
                   stroke={COLORS[k]}
                   strokeWidth={2}
-                  dot={{ r: 3 }}
+                  dot={dense ? false : { r: 3 }}
                   connectNulls
                 >
                   {labelled && (

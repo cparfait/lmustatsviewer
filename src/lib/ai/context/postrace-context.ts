@@ -14,6 +14,7 @@
  * communauté) : absentes → signalées « non disponibles » plutôt qu'inventées.
  */
 
+import { COACH_CHART_HINT } from "../coachCharts";
 import { formatTime, formatSectorSeconds, meanFuelUse, usableFuelUse } from "../../utils";
 import type { SessionDetail, LapRow, ResultRow, StreamEventRow } from "../../api";
 import { computeRegularity } from "../../regularity";
@@ -411,5 +412,6 @@ export function buildPostRaceContext(
     );
   }
 
+  lines.push("", "## Charts", COACH_CHART_HINT);
   return { text: lines.join("\n"), carClass, carModel, track: s.track, hasPlayer: true };
 }

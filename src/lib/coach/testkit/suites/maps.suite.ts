@@ -10,9 +10,9 @@ import { LiveHeat, miniDuel, deltaColor } from "@/lib/liveHeat";
 import { detectTrackCorners, officialCornerLabels, cornerTableFor } from "@/lib/trackCorners";
 import { CORNER_TABLE } from "@/data/cornerNames";
 import { adjust, addRating, coachKey, familyOf, penalized, RadioLog, COACH_PENALTY_MS } from "@/lib/engineer/radioFeedback";
-import { chaseRotationDeg, cumulative, distanceGapAt, headingAt, headingAtDist, indexAtOrAfter, interpAt, makeProjection, pedalRuns, pointAt, projectPoints, smoothAngle, smoothTrack } from "@/lib/telemetry/studioGeom";
+import { chaseRotationDeg, cumulative, distanceGapAt, headingAt, headingAtDist, indexAtOrAfter, interpAt, makeProjection, pedalRuns, pointAt, projectPoints, smoothAngle, smoothTrack, resampleByDist } from "@/lib/telemetry/studioGeom";
 import { drivingRadar, focusGroups } from "@/lib/telemetry/drivingRadar";
-import { activeStation, bodyMotion, bodySlip, carKind, carModel, deltaRate, groundHeights, pitchAt, kerbRuns, wheelSlipRatio, wheelTravel, lineColors, nearestPointIndex, ramp, tvFov, tvStations } from "@/lib/telemetry/studio3d";
+import { activeStation, bodyMotion, bodySlip, carKind, carModel, deltaRate, groundHeights, pitchAt, kerbRuns, wheelSlipRatio, wheelTravel, LAP_COLORS, lineColors, nearestPointIndex, pedalShown, ramp, ribbonMesh, roadHeights, tvFov, tvStations, wallMesh, EXTRA_COLORS } from "@/lib/telemetry/studio3d";
 import { classSolidColor } from "@/lib/staticData";
 import { route } from "@/lib/engineer/router";
 import atlanta from "../../../../../src-tauri/src/data/tracks/michelin_raceway_road_atlanta.json";
@@ -62,6 +62,20 @@ export function run(): void {
     const ped = lineColors("pedals", { throttle: [80, 0, 0], brake: [0, 60, 0], speed: [], gear: [], dist: [] }, 3);
     eq([ped[0][1] > ped[0][0], ped[1][0] > ped[1][1]], [true, true], "pédales : vert accélérateur, rouge frein");
     eq(ramp([[0, 0, 0], [1, 1, 1]], 0.5), [0.5, 0.5, 0.5], "rampe : milieu");
+    // D-111 : une couleur par tour, sans rouge au freinage ; rose et cyan de l'app.
+    const lap = lineColors("lap", { throttle: [80, 0], brake: [0, 90], speed: [], gear: [], dist: [], lapColor: "#00ff00" }, 2);
+    eq(lap, [[0, 1, 0], [0, 1, 0]], "par tour : une seule couleur, freinage compris");
+    eq(LAP_COLORS.dark, { me: "#ff5475", ref: "#00b4d8" }, "par tour : couleurs de l'app");
+    eq([pedalShown(88.4, 1), pedalShown(20, 16), pedalShown(undefined, undefined)], [{ pedal: "throttle", pct: 88 }, { pedal: "brake", pct: 16 }, { pedal: "throttle", pct: 0 }], "étiquette : frein dès qu'il est appuyé, sinon gaz");
+    // Ruban : 1 m de large vers +x, point répété sans torsion, fermeture.
+    const rb = ribbonMesh([[0, 2, 0], [5, 2, 0], [5, 2, 0], [10, 2, 0]], 1);
+    const zs = [0, 1, 2, 3].map((k) => [rb.position[k * 6 + 2], rb.position[k * 6 + 5]]);
+    eq(zs, [[-0.5, 0.5], [-0.5, 0.5], [-0.5, 0.5], [-0.5, 0.5]], "ruban : largeur constante, même sur un point répété");
+    eq([rb.position[1], rb.index.length, ribbonMesh([[0, 0, 0], [5, 0, 0], [5, 0, 5]], 1, true).index.length], [2, 18, 18], "ruban : hauteur gardée, fermé = un quadrilatère de plus");
+    // Hauteur du ruban de piste : pente de 10 % suivie au centimètre, repli hors piste.
+    const secs = Array.from({ length: 30 }, (_, i) => i * 10);
+    const hs = roadHeights([{ x: 5, y: 3 }, { x: 52, y: -4 }, { x: 100, y: 40 }], secs.map((x) => ({ x, y: -6 })), secs.map((x) => ({ x, y: 6 })), secs.map((x) => x * 0.1), [9, 9, 7]);
+    eq(hs.map((h) => Math.round(h * 1000) / 1000), [0.5, 5.2, 7], "peinture : posée sur la piste en pente, repli hors piste");
     eq(nearestPointIndex([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }], 11, 3), 1, "clic : point le plus proche");
 
     // Virage à gauche (y vers le sud) sur un cercle : vibreur à la corde du côté intérieur.
@@ -103,6 +117,17 @@ export function run(): void {
     const cum = Array.from({ length: 21 }, (_, i) => i * 5);
     ok(Math.abs(pitchAt(cum.map((d) => d * 0.1), cum, 10) - Math.atan(0.1)) < 1e-9, "pente : montée de 10 %");
     eq(pitchAt(cum.map(() => 3), cum, 10), 0, "pente : sol plat");
+  }
+
+  {
+    section("studio3d — murs de relief et tours en plus");
+    const w = wallMesh([[0, 10, 0], [5, 30, 0], [10, 20, 0]], 5);
+    eq([w.position.length / 3, w.index.length], [6, 12], "deux sommets par point, un quadrilatère par tronçon");
+    eq([w.position[1], w.position[4], w.position[7]], [10, 5, 30], "du bord jusqu'au sol");
+    eq(w.top, [0.2, 1, 0.6], "hauteur dans le relief du tour");
+    const all = (["dark", "light"] as const).flatMap((k) => [LAP_COLORS[k].me, LAP_COLORS[k].ref, ...EXTRA_COLORS[k]]);
+    eq(new Set(all).size, 8, "une couleur propre à chaque tour, dans les deux thèmes");
+    eq(resampleByDist([0, 5, 10, 25], [0, 10, 20], [0, 100, 200]), [0, 50, 100, 200], "tour relu mètre par mètre, tenu au bout");
   }
 
   section("studio3d — comportement de la voiture (roues, suspensions, glisse)");
@@ -331,11 +356,15 @@ export function run(): void {
     const inter = bundled(interlagosTrack as unknown as Record<string, [number, number]>);
     eq(officialCornerLabels("Autódromo José Carlos Pace", inter.pts, inter.dists).length, 12, "Interlagos : 12 placés");
     eq(officialCornerLabels("Autódromo José Carlos Pace", inter.pts, inter.dists).find((l) => l.n === "10")?.name, "Bico de Pato", "Interlagos : noms des virages");
-    // Le Mans : pas de numéro officiel, mais les noms de l'ACO à leur place.
+    // Le Mans : T1 à T33 (carte WEC 2026) ; quatre courbes prises à fond ne sont pas placées.
     const lm = bundled(lemansTrack as unknown as Record<string, [number, number]>);
     const mans = circuitCorners(["Circuit de la Sarthe"], lm.pts, lm.dists, 13640);
     approx(mans.find((c) => c.name === "Arnage")?.dist ?? 0, 10170, 40, "Le Mans : Arnage à sa place");
     eq(new Set(mans.map((c) => c.name).filter(Boolean)).size, 11, "Le Mans : les 11 noms posés");
+    eq(mans.length, 29, "Le Mans : 29 virages placés sur 33");
+    eq(["Tertre Rouge", "Mulsanne", "Arnage"].map((name) => mans.find((c) => c.name === name)?.n).join(" "), "8 17 22", "Le Mans : numéros de la carte WEC");
+    eq(citedCorner("je perds quoi au virage 17", "fr", mans)?.corners[0]?.name, "Mulsanne", "Le Mans : par le numéro");
+    eq(citedCorner("je perds quoi au virage 9", "fr", mans)?.corners.length, 0, "Le Mans : virage 9 non placé, rien plutôt que faux");
     // Question sur un virage : le nom et le numéro désignent le même endroit.
     const interC = circuitCorners(["Autódromo José Carlos Pace"], inter.pts, inter.dists, 4273);
     for (const [lang, byName, byNum] of [["fr", "je perds quoi au bico de pato", "je perds quoi au virage 10"], ["en", "how am i at bico de pato", "how am i in turn 10"], ["de", "was ist mit bico de pato", "was ist in kurve 10"], ["es", "y en bico de pato", "y en la curva 10"], ["it", "e al bico de pato", "e alla curva 10"], ["pt", "e no bico de pato", "e na curva 10"], ["nl", "en bij bico de pato", "en in bocht 10"]]) {
@@ -354,7 +383,8 @@ export function run(): void {
     }
     for (const variant of ["Monza Curva Grande Circuit", "Bahrain Outer Circuit", "Sebring School Circuit", "Silverstone National Circuit"])
       eq(cornerTableFor(variant), null, `${variant} : pas la fiche du grand tracé`);
-    eq(cornerTableFor("Silverstone Grand Prix Circuit - ELMS")?.corners[0].n, "9", "Silverstone ELMS : départ avant Copse");
+    eq(cornerTableFor("Silverstone Grand Prix Circuit - ELMS")?.corners.map((c) => `${c.n} ${c.name}`)[0], "1 Copse", "Silverstone ELMS : le virage 1 est Copse (carte ELMS 2026)");
+    eq(cornerTableFor("Silverstone Grand Prix Circuit - ELMS")?.corners.find((c) => c.name === "Abbey")?.n, "11", "Silverstone ELMS : Abbey = 11");
     eq(cornerTableFor("Silverstone Grand Prix Circuit - WEC")?.corners[0].n, "1", "Silverstone WEC : départ avant Abbey");
     const senses = (name: string) => cornerTableFor(name)?.corners.map((c) => (c.dir === 1 ? "G" : c.dir === -1 ? "D" : "-")).join("");
     eq(senses("Indianapolis Road Course"), "DGDDGDGDGDDDGD", "Indianapolis : sens de la carte officielle");
@@ -363,14 +393,17 @@ export function run(): void {
     eq(senses("Watkins Glen International"), "DDGDDGDGDDGGD", "Watkins Glen : carte IMSA");
     eq(cornerTableFor("Watkins Glen Short"), null, "Watkins Glen court : pas la fiche du grand tracé");
     eq(cornerTableFor("Paul Ricard - ELMS")?.corners.length, 15, "Paul Ricard ELMS : 15");
-    eq(cornerTableFor("Paul Ricard - 1A-V2")?.corners.map((c) => c.n).join(" "), "1 2 3 4 5 6 7 10 11 12 13 14 15", "Paul Ricard sans chicane : 8 et 9 sautés (carte SRO)");
+    eq(cornerTableFor("Paul Ricard - 1A-V2")?.corners.map((c) => c.n).join(" "), "1 2 3 4 5 6 7 8 9 10 11 12 13 14", "Paul Ricard sans chicane : 1 à 14 (cartes ELMS)");
+    eq(cornerTableFor("Paul Ricard - 1A")?.corners.find((c) => c.name === "Signes")?.n, "8", "Paul Ricard sans chicane : Signes = 8");
     eq(cornerTableFor("Paul Ricard - 1A-V2-Short"), null, "Paul Ricard court : aucune fiche");
     eq(senses("Fuji Speedway"), "DDGDDGDDDDG-D-GD", "Fuji : 16 virages, 13 à droite");
     eq(cornerTableFor("Fuji Speedway Classic"), null, "Fuji Classic : pas la fiche du tracé actuel");
     eq(cornerTableFor("Indianapolis Road Course")?.corners.length, 14, "Indianapolis : 14");
     eq(cornerTableFor("Autodromo Nazionale Monza")?.corners.length, 11, "Monza : 11");
-    eq(cornerTableFor("Circuit de la Sarthe"), null, "Le Mans écarté (pas de numérotation officielle)");
+    eq(cornerTableFor("Circuit de la Sarthe")?.corners.length, 33, "Le Mans : 33 virages");
+    eq(cornerTableFor("Circuit de la Sarthe Mulsanne"), null, "Le Mans sans chicanes : pas la fiche du grand tracé");
     ok(CORNER_TABLE.every((c) => c.sources.length > 0), "chaque fiche cite ses sources");
+    ok(CORNER_TABLE.every((c) => c.sources.every((u) => !/formula-?1|\/F1\/|f1\.com|indycar|nascar/i.test(u))), "sources : jamais la F1, l'IndyCar ou la NASCAR (Cris, 2026-12-26)");
   }
 
   section("radioFeedback");

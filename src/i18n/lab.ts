@@ -370,6 +370,8 @@ const fr = {
     text: "Le garage est fermé : seuls les réglages au volant (freins, TC, ABS, carto) restent possibles. Aucune proposition de réglage ne sera faite.",
   },
   debrief: {
+    transfer: "En virage, l'avant prend {{front}} % du transfert de charge ; plus il en prend, plus la voiture sous-vire.",
+    transferDiff: "{{d}} points depuis le relais d'avant.",
     title: "Bilan au box",
     balanced: "Voiture équilibrée sur {{laps}} tours : rien à corriger.",
     where: "Virage vers {{dist}} m (apex ≈ {{speed}} km/h), vu sur {{laps}} tours, à {{dev}}° de ton équilibre habituel.",
@@ -1269,6 +1271,8 @@ const en: LabStrings = {
     text: "The garage is closed: only in-car adjustments (brakes, TC, ABS, map) remain possible. No setting suggestions will be made.",
   },
   debrief: {
+    transfer: "In corners, the front takes {{front}}% of the load transfer; the more it takes, the more the car understeers.",
+    transferDiff: "{{d}} points since the previous stint.",
     title: "Pit debrief",
     balanced: "Car balanced over {{laps}} laps: nothing to correct.",
     where: "Corner around {{dist}} m (apex ≈ {{speed}} km/h), seen over {{laps}} laps, {{dev}}° away from your usual balance.",
@@ -2164,6 +2168,8 @@ const es: LabStrings = {
     text: "El garaje está cerrado: solo quedan los ajustes desde el volante (frenos, TC, ABS, mapa). No se hará ninguna propuesta de ajuste.",
   },
   debrief: {
+    transfer: "En curva, el eje delantero se lleva el {{front}} % de la transferencia de carga; cuanto más se lleva, más subvira el coche.",
+    transferDiff: "{{d}} puntos desde el relevo anterior.",
     title: "Balance en boxes",
     balanced: "Coche equilibrado en {{laps}} vueltas: nada que corregir.",
     where: "Curva hacia los {{dist}} m (vértice ≈ {{speed}} km/h), vista en {{laps}} vueltas, a {{dev}}° de tu equilibrio habitual.",
@@ -3060,6 +3066,8 @@ const de: LabStrings = {
     text: "Die Garage ist geschlossen: Nur Einstellungen im Cockpit (Bremsen, TC, ABS, Kennfeld) bleiben möglich. Es werden keine Einstellungsvorschläge gemacht.",
   },
   debrief: {
+    transfer: "In Kurven übernimmt die Vorderachse {{front}} % der Lastverlagerung; je mehr, desto stärker untersteuert das Auto.",
+    transferDiff: "{{d}} Punkte seit dem vorigen Stint.",
     title: "Boxen-Bilanz",
     balanced: "Auto über {{laps}} Runden ausgewogen: nichts zu korrigieren.",
     where: "Kurve bei etwa {{dist}} m (Scheitel ≈ {{speed}} km/h), über {{laps}} Runden gesehen, {{dev}}° von deiner üblichen Balance entfernt.",
@@ -3956,6 +3964,8 @@ const it: LabStrings = {
     text: "Il box è chiuso: restano solo le regolazioni dal volante (freni, TC, ABS, mappa). Non verrà proposta alcuna regolazione.",
   },
   debrief: {
+    transfer: "In curva l'avantreno prende il {{front}}% del trasferimento di carico; più ne prende, più l'auto sottosterza.",
+    transferDiff: "{{d}} punti dallo stint precedente.",
     title: "Bilancio ai box",
     balanced: "Vettura bilanciata su {{laps}} giri: niente da correggere.",
     where: "Curva verso i {{dist}} m (corda ≈ {{speed}} km/h), vista su {{laps}} giri, a {{dev}}° dal tuo bilanciamento abituale.",
@@ -4852,6 +4862,8 @@ const pt: LabStrings = {
     text: "A garagem está fechada: só os ajustes no carro (freios, TC, ABS, mapa) continuam possíveis. Nenhuma sugestão de ajuste será feita.",
   },
   debrief: {
+    transfer: "Nas curvas, a dianteira recebe {{front}}% da transferência de carga; quanto mais recebe, mais o carro sai de frente.",
+    transferDiff: "{{d}} pontos desde o stint anterior.",
     title: "Debrief de box",
     balanced: "Carro equilibrado em {{laps}} voltas: nada a corrigir.",
     where: "Curva por volta de {{dist}} m (ápice ≈ {{speed}} km/h), vista em {{laps}} voltas, {{dev}}° longe do seu equilíbrio habitual.",
@@ -5747,6 +5759,8 @@ const ptPT: LabStrings = {
     text: "A garagem está fechada: só os ajustes no carro (travões, TC, ABS, mapa) continuam possíveis. Não será feita nenhuma sugestão de ajuste.",
   },
   debrief: {
+    transfer: "Nas curvas, a frente recebe {{front}}% da transferência de carga; quanto mais recebe, mais o carro subvira.",
+    transferDiff: "{{d}} pontos desde o stint anterior.",
     title: "Debrief de box",
     balanced: "Carro equilibrado em {{laps}} voltas: nada a corrigir.",
     where: "Curva por volta dos {{dist}} m (ápice ≈ {{speed}} km/h), vista em {{laps}} voltas, {{dev}}° longe do teu equilíbrio habitual.",

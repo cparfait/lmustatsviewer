@@ -33,6 +33,8 @@ export interface ProbeSample {
   front: number;
   /** Dérive moyenne des roues arrière (°). */
   rear: number;
+  /** Charge verticale de chaque pneu (N, ordre AVG, AVD, ARG, ARD), si le jeu la donne. */
+  loads?: [number, number, number, number];
 }
 
 export interface ProbeLap {
@@ -62,6 +64,11 @@ export interface BalanceReport {
   baseline: number;
   /** Pire défaut, `null` = voiture équilibrée. */
   worst: BalanceFinding | null;
+  /**
+   * Part du transfert de charge latéral prise par l'essieu avant en virage (%), `null` sans
+   * charges exploitables. Un fait mesuré, sans « bonne valeur » : il se compare au relais d'avant.
+   */
+  frontTransfer: number | null;
 }
 
 export const CORNER_SLIP_DEG = 1;
@@ -177,7 +184,39 @@ export function analyzeBalance(laps: ProbeLap[]): BalanceReport {
       deviation: Math.round(dev * 10) / 10,
     };
   }
-  return { laps: used, measured: cells.length, baseline: Math.round(baseline * 100) / 100, worst };
+  return { laps: used, measured: cells.length, baseline: Math.round(baseline * 100) / 100, worst, frontTransfer: frontTransferShare(laps) };
+}
+
+/** Transfert minimal (N, somme des deux essieux) pour qu'un échantillon compte : virage franc. */
+const MIN_TRANSFER_N = 2000;
+/** Charge totale plausible d'une voiture en piste (N) : poids à vide jusqu'à l'appui maximal. */
+const LOAD_RANGE_N: [number, number] = [6000, 60000];
+const MIN_TRANSFER_SAMPLES = 100;
+
+/**
+ * Part (%) du transfert latéral prise par l'avant : écart gauche / droite de l'avant rapporté à
+ * la somme des deux essieux. Lu en virage, sans frein ni pleine relance (phase « milieu »).
+ */
+export function frontTransferShare(laps: ProbeLap[]): number | null {
+  let front = 0;
+  let total = 0;
+  let count = 0;
+  for (const lap of laps)
+    for (const x of lap.samples) {
+      const w = x.loads;
+      if (!w || x.speed < MIN_SPEED_KMH || (x.front + x.rear) / 2 < CORNER_SLIP_DEG) continue;
+      if (x.brake > 0.05 || x.throttle >= 0.5) continue;
+      const sum = w[0] + w[1] + w[2] + w[3];
+      if (w.some((v) => !Number.isFinite(v) || v < 0) || sum < LOAD_RANGE_N[0] || sum > LOAD_RANGE_N[1]) continue;
+      const f = w[0] - w[1];
+      const r = w[2] - w[3];
+      // Les deux essieux chargent le même côté en appui établi ; sinon bosse ou vibreur.
+      if (f * r <= 0 || Math.abs(f) + Math.abs(r) < MIN_TRANSFER_N) continue;
+      front += Math.abs(f);
+      total += Math.abs(f) + Math.abs(r);
+      count++;
+    }
+  return count >= MIN_TRANSFER_SAMPLES ? Math.round((front / total) * 1000) / 10 : null;
 }
 
 /** Normalisation « contient » sans espaces ni séparateurs (comme la recherche des setups). */

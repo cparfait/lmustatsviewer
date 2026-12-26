@@ -76,6 +76,7 @@ import { run as runDutchAi } from "./suites/dutchAi.suite";
 import { run as runFiveIdeas } from "./suites/fiveIdeas.suite";
 import { run as runLiveCoach } from "./suites/liveCoach.suite";
 import { run as runRadioHabits } from "./suites/radioHabits.suite";
+import { run as runPitAmbience } from "./suites/pitAmbience.suite";
 import { run as runUnits } from "./suites/units.suite";
 import { run as runAuditCalc } from "./suites/auditCalc.suite";
 import { run as runAskFixes } from "./suites/askFixes.suite";
@@ -163,6 +164,7 @@ void (async () => {
   await runFiveIdeas();
   await runLiveCoach();
   await runRadioHabits();
+  runPitAmbience();
   runVeille();
   report();
   // Minuteries de fond des modules (compteur de la voix en ligne) : inutile d'attendre.

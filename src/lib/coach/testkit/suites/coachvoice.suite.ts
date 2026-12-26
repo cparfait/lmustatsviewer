@@ -211,7 +211,12 @@ export function run(): void {
   eq(matchCorners("je survire à la parabolique", "monza", monza)[0]?.name, "Parabolica (Alboreto)", "façon de dire : la parabolique");
   eq(matchCorners("ça glisse dans lesmo", "monza", monza)[0]?.how, "ambiguous", "« Lesmo » seul : demander lequel");
   const lm = trackCornerNames("Circuit de la Sarthe");
-  eq(matchCorners("je perds au théâtre rouge", "le mans", lm)[0]?.name, "Tertre Rouge", "nom déformé par la dictée");
+  eq(matchCorners("je perds au théâtre rouge", "le mans", lm)[0]?.name, "Tertre Rouge (T8)", "nom déformé par la dictée");
+  const mans = (q: string) => matchCorners(q, "circuit de la sarthe", lm).map((m) => m.name).join(" / ");
+  eq(mans("je perds dans les virages porsche"), "Virages Porsche (T23-27)", "Le Mans : un seul nom, avec son numéro");
+  eq(mans("i lose time in the porsche curves"), "Virages Porsche (T23-27)", "Le Mans : le nom anglais mène au même virage");
+  eq(mans("je bloque a mulsanne chicane 1"), "Chicane 1 (T10-12)", "Le Mans : la chicane, pas le virage de Mulsanne");
+  ok(!lm.includes("Porsche Curves"), "Le Mans : pas deux noms pour un virage");
   eq(matchCorners("un grand sous-virage", "monza", monza).length, 0, "mot courant : pas de virage vu partout");
   ok(similarity(phonetic("tertre rouge"), phonetic("theatre rouge")) >= 0.85, "clé phonétique proche");
 

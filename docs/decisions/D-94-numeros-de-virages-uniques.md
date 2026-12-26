@@ -13,19 +13,20 @@ pour tous les circuits », « valide avant ».
 3. **Contrôle à l'affichage.** Longueur à 2,5 % près, tracé complet, et au moins 80 % des virages qui
    tournent du bon côté ; sinon aucun numéro officiel. Les variantes courtes sont écartées par leur nom.
 4. **Rien plutôt que faux.** Un virage trop peu marqué n'a pas de position et n'est pas affiché. Sans
-   numérotation sûre : Le Mans et les variantes courtes (ordre du tour).
+   numérotation sûre : les variantes des circuits (ordre du tour). Le Mans : 29 virages placés sur 33 ; 9, 16, 18 et 19,
+   pris à fond, ne le sont pas.
 5. **Réglage « Noms des virages »** : ne décide plus que des noms et des annonces situées ; le numéro dit
    par le coach est toujours celui du circuit.
    **À la voix : le nom s'il existe, sinon le numéro, jamais les deux** (Cris, 2026-12-18). Un nom étalé sur
    plus de 400 m (Virages Porsche) ne situe pas un conseil : numéro. À l'écran : « Tosa (T7) ».
 6. **Tracés livrés avec l'app** : Interlagos, Le Mans, Spa Endurance et Laguna Seca s'ajoutent à Road
    Atlanta et Long Beach. La carte Live y est là dès l'entrée en piste, même après une réinstallation.
-7. **Noms** : sources officielles seulement (circuit, ACO, FIA, IMSA, équipe F1). Le Mans n'a pas de numéros
-   officiels : ses noms (`CORNER_LANDMARKS`) se posent sur les virages comptés dans l'ordre du tour.
-   **Référence : l'endurance (WEC, IMSA), pas la F1** (Cris, 2026-12-18). Dossier de presse WEC 2026 : même
-   nombre de virages que nous, sauf Spa (20, total sans carte ; 19 pour le briefing des 24 Heures et la FIA).
-   **Précisé le 2026-12-26 (Cris)** : seulement les courses compatibles avec le jeu, « pas de F1 ou autre ». Les fiches
-   qui ne citent que la F1 ou l'IndyCar restent en place, leur source est à remplacer.
+7. **Sources : seulement les courses que le jeu reprend** (WEC, ELMS, Le Mans, IMSA) **ou le circuit** ; « Pas de F1 ou
+   autre » (Cris, 2026-12-26). Un test le vérifie. Numéros : cartes de course du chronométreur officiel, à citer sans les
+   copier ici (droits réservés). Noms : le circuit ou l'ACO.
+   **Corrigé le 2026-12-26 d'après ces cartes** : Le Mans numéroté T1 à T33 (l'ancienne règle « pas de numéros officiels »
+   était fausse, `CORNER_LANDMARKS` retiré), Silverstone ELMS de 1 (Copse) à 18, Paul Ricard 1A de 1 à 14 (Signes = 8).
+   Les autres fiches gardent leurs numéros. Exception : Spa cite aussi le briefing des 24 Heures (SRO), en plus du WEC.
 8. **Questions par nom ou par numéro** : `citedCorner` (`cornerMute.ts`) ramène « Tosa » et « virage 7 » au même
    endroit, en neuf langues. « Où je perds » répond pour ce virage ; les autres questions passent à l'IA avec le
    virage et la mesure du coach. Un nom d'un autre circuit est ignoré.
@@ -41,7 +42,8 @@ Chaque fiche de `src/data/cornerNames.ts` cite les siennes. Copies locales : `do
 - Daytona, IMSA 2026 : <https://imsa.results.alkamelcloud.com/Results_NoticeBoard/26-2026/02_Rolex%2024%20-%20Daytona%20International%20Speedway/09_Briefing%20Photos/01_IWSC%20DRIVER%20BRIEFING.pdf>
 - Laguna Seca, IMSA 2025 : <https://imsa.results.alkamelcloud.com/Results_NoticeBoard/25_2025/10_WeatherTech%20Raceway%20Laguna%20Seca/09_Briefing%20Photos/02_IMPC%20DRIVER%20BRIEFING.pdf>
 - Spa, 24 Heures (SRO) : <https://www.gt-world-challenge-europe.com/documents/notice/8367/Briefing+Notes+Spa+24Hrs.pdf>
-- Spa, carte FIA 2025 : <https://www.fia.com/system/files/decision-document/2025_spa_francorchamps_event_-_circuit_map_-_spa_2025.pdf>
-- Paul Ricard 1A-V2 (SRO 2024) : <https://www.gt-world-challenge-europe.com/documents/notice/8148/Team+Manager+&+Briefing+Presentation+Paul+Ricard.pdf>
+- Le Mans, WEC 2026 : <https://files.alkamelcloud.com/wec/results/15_2026/03_LE%20MANS/00_Event%20Info/Circuit%20Map%20v3.pdf>
+- Silverstone, ELMS 2026 : <https://files.alkamelcloud.com/elms/results/21_2026/05_SILVERSTONE/00_EVENT%20INFO/Circuit%20Map.pdf>
+- Paul Ricard 1A, ELMS 2024 : <https://files.alkamelcloud.com/elms/results/19_2024/02_PAUL%20RICARD/00_EVENT%20INFORMATION/Circuit_Map.pdf>
 - Fuji, plan du circuit : <https://www.fsw.tv/freeinfo/pdf-cms/SF_test_map.pdf>
 - Fuji, guide WEC : <https://www.fiawec.com/assets/fileuploads/5d/8a/5d8a3c3596e5d.pdf>

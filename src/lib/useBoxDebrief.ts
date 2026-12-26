@@ -33,6 +33,8 @@ export interface DebriefProposal {
   allAtLimit: boolean;
   /** Les réglages libres ont déjà été essayés ici et ont fait perdre du temps. */
   allTried: boolean;
+  /** Transfert de charge pris par l'avant au relais d'avant (%), même voiture et même circuit. */
+  prevTransfer: number | null;
 }
 
 interface DebriefStore {
@@ -54,6 +56,7 @@ export function sampleOf(d: LiveData): ProbeSample | null {
   const t = d.telemetry;
   if (!t) return null;
   const w = t.wheels;
+  const loads = w.map((x) => x.load ?? 0);
   if (w.some((x) => x.slip_angle == null)) return null;
   return {
     dist: t.lap_dist_est > 0 ? t.lap_dist_est : t.lap_dist,
@@ -62,6 +65,7 @@ export function sampleOf(d: LiveData): ProbeSample | null {
     brake: t.brake,
     front: ((w[0].slip_angle ?? 0) + (w[1].slip_angle ?? 0)) / 2,
     rear: ((w[2].slip_angle ?? 0) + (w[3].slip_angle ?? 0)) / 2,
+    ...(loads.length === 4 && loads.every((x) => x > 0) ? { loads: loads as [number, number, number, number] } : {}),
   };
 }
 
@@ -88,8 +92,8 @@ export function debriefSpeech(p: DebriefProposal): string {
   })}`;
 }
 
-async function buildProposal(d: LiveData, report: BalanceReport): Promise<DebriefProposal> {
-  const base: DebriefProposal = { id: Date.now(), report, entry: null, svm: null, rec: null, allAtLimit: false, allTried: false };
+async function buildProposal(d: LiveData, report: BalanceReport, prevTransfer: number | null): Promise<DebriefProposal> {
+  const base: DebriefProposal = { id: Date.now(), report, entry: null, svm: null, rec: null, allAtLimit: false, allTried: false, prevTransfer };
   const w = report.worst;
   if (!w || !d.session) return base;
   const me = d.standings.find((s) => s.is_player);
@@ -125,12 +129,14 @@ export function useBoxDebrief(): void {
     let disposed = false;
     let off: (() => void) | null = null;
     let sessionKey = "";
+    let comboKey = "";
     let laps: ProbeLap[] = [];
     let cur: ProbeSample[] = [];
     let curLap = -1;
     let pitDuringLap = true;
     let wasInPits: boolean | null = null;
     let busy = false;
+    let prevTransfer: number | null = null;
 
     const reset = () => {
       laps = [];
@@ -143,7 +149,9 @@ export function useBoxDebrief(): void {
       const report = analyzeBalance(laps);
       laps = [];
       if (report.laps < 2) return;
-      const p = await buildProposal(d, report);
+      const before = prevTransfer;
+      if (report.frontTransfer != null) prevTransfer = report.frontTransfer;
+      const p = await buildProposal(d, report, before);
       if (disposed) return;
       useBoxDebriefStore.getState().show(p);
       if (engineerVoiceActive()) speak(debriefSpeech(p), i18n.language || "fr", "normal");
@@ -157,6 +165,10 @@ export function useBoxDebrief(): void {
       if (key !== sessionKey) {
         sessionKey = key;
         reset();
+        // Autre circuit ou autre voiture : rien à comparer (une nouvelle séance du même duo, si).
+        const combo = `${d.session.track}|${me?.vehicle_name ?? ""}`;
+        if (combo !== comboKey) prevTransfer = null;
+        comboKey = combo;
         wasInPits = null;
       }
       const inPits = !!me?.in_pits;

@@ -57,7 +57,10 @@ import { exportLinks, importLinks, keptLapLinks, type LapLinks } from "@/lib/ai/
 import { deleteChat, loadChats, newChatId, purgeChats, saveChat, type SavedChat } from "@/lib/ai/chatHistory";
 import { confirmDialog } from "@/stores/dialogs";
 import { registerCoachDictation } from "@/lib/coachDictation";
-import { splitCharts } from "@/lib/ai/coachCharts";
+import { splitCharts, type CoachChart as CoachChartSpec } from "@/lib/ai/coachCharts";
+import { toUnit, unitName } from "@/lib/units";
+import type { LapTrace } from "@/lib/telemetry/brakeZone";
+import { citedCorners, cornerSpeedChart, type ChartCorner } from "@/lib/ai/cornerCharts";
 import { CoachChart } from "@/components/CoachChart";
 import { CoachSetupCard } from "@/components/CoachSetupCard";
 import { coachSetupContext, coachSetupPendingNote, prepareCoachSetup, type CoachSetupDraft } from "@/lib/ai/coachSetup";
@@ -152,8 +155,11 @@ function AssistantTurn({
   links,
   names,
   streaming,
+  dataCharts,
 }: {
   text: string;
+  /** Graphiques que l'app tire elle-même des données, d'après la réponse finie. */
+  dataCharts?: (answer: string) => CoachChartSpec[];
   /** Noms de pilotes du contexte, mis en valeur dans la réponse. */
   names?: readonly string[];
   /** Réponse en cours d'écriture (mise en page figée tant qu'elle arrive). */
@@ -171,6 +177,7 @@ function AssistantTurn({
   // Rien de lisible hors d'un bloc JSON non refermé (réponse coupée, modèle qui
   // ouvre ses objectifs d'emblée) : on montre le texte brut plutôt qu'un vide.
   const body = !streaming && !objectives.length && !split.body.trim() ? charted.body : split.body;
+  const drawn = useMemo(() => (streaming || !dataCharts ? [] : dataCharts(body)), [streaming, dataCharts, body]);
   const [done, setDone] = useState<number[]>([]);
   const pin = async (o: CoachObjective, i: number) => {
     await onPin(o);
@@ -179,7 +186,7 @@ function AssistantTurn({
   return (
     <div>
       <AiAnswer text={body} links={links} names={names} streaming={streaming} />
-      {charted.charts.map((c, i) => (
+      {[...charted.charts, ...drawn].map((c, i) => (
         <CoachChart key={i} chart={c} />
       ))}
       {objectives.length > 0 && (
@@ -264,7 +271,10 @@ export function CoachPanel({
   initialAsk,
   history = false,
   onThreadSwitch,
+  dataCharts,
 }: {
+  /** Graphiques tirés des données par l'app, d'après la réponse (télémétrie : virages cités). */
+  dataCharts?: (answer: string) => CoachChartSpec[];
   /** Historique des discussions (page Coach) : chaque discussion est gardée sur ce PC. */
   history?: boolean;
   /** Fil remplacé (discussion rouverte depuis l'historique) : la page oublie ce qu'elle a déjà envoyé. */
@@ -1129,6 +1139,7 @@ export function CoachPanel({
                       pinLabel={t("coach.pin")}
                       header={t("coach.objectives")}
                       streaming={busy && i === thread.length - 1}
+                      dataCharts={dataCharts}
                     />
                     {thread[i - 1]?.setup && <CoachSetupCard draft={thread[i - 1].setup!} />}
                     </div>
@@ -1734,10 +1745,30 @@ export function AICoachPanel({
 export function TelemetryCoachPanel({
   meta,
   analysis,
+  traces,
 }: {
   meta: TelemetryMeta;
   analysis?: LapAnalysis | null;
+  /** Tour affiché, référence et virages : courbes dessinées sous une réponse qui cite un virage. */
+  traces?: { corners: ChartCorner[]; cur: LapTrace; ref: LapTrace | null } | null;
 }) {
+  const { t } = useTranslation();
+  const dataCharts = useCallback(
+    (answer: string): CoachChartSpec[] =>
+      traces
+        ? citedCorners(answer, traces.corners).flatMap((c) => {
+            const chart = cornerSpeedChart(c, traces.cur, traces.ref, {
+              title: t("coach.cornerSpeed", { corner: c.title }),
+              me: t("telemetry.lapWord"),
+              ref: t("telemetry.refCol"),
+              unit: unitName("speed"),
+              convert: (v) => toUnit("speed", v),
+            });
+            return chart ? [chart] : [];
+          })
+        : [],
+    [traces, t],
+  );
   // Électronique (ABS/TC/map/brake bias), virages + métriques du tour le plus rapide,
   // meilleur théorique « self » : chargeurs partagés avec le post-course
   // (`session-telemetry.ts`).
@@ -1847,7 +1878,7 @@ export function TelemetryCoachPanel({
         carClass: meta.info.car_class,
       }
     : undefined;
-  return <CoachPanel getContext={() => ctx.text} resetKey={meta.info.path} combo={combo} />;
+  return <CoachPanel getContext={() => ctx.text} resetKey={meta.info.path} combo={combo} dataCharts={dataCharts} />;
 }
 
 /**

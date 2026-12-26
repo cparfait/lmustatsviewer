@@ -632,7 +632,7 @@ function coexistAndCorners() {
   // contient « spa » → Interlagos prenait la fiche de Spa.
   ok(cornerTableFor("Autodromo Jose Carlos Pace")?.match.includes("interlagos") ?? false, "Interlagos : sa propre fiche");
   ok(cornerTableFor("Circuit de Spa-Francorchamps")?.match.includes("francorchamps") ?? false, "Spa : toujours la sienne");
-  eq(cornerTableFor("Circuit de la Sarthe"), null, "Le Mans : pas de fiche (numérotation non officielle)");
+  ok(cornerTableFor("Circuit de la Sarthe")?.match.includes("sarthe") ?? false, "Le Mans : sa propre fiche");
 }
 
 function spotterAndSettings() {

@@ -9,8 +9,7 @@
  * La Source » au lieu de « virage 3 ».
  */
 
-import { CORNER_LANDMARKS } from "@/data/cornerNames";
-import { cornerTableFor, detectTrackCorners, officialCornerLabels, outlineComplete } from "@/lib/trackCorners";
+import { detectTrackCorners, officialCornerLabels, outlineComplete } from "@/lib/trackCorners";
 import type { Pt } from "@/lib/trackMapGeom";
 
 /** Écart maximal sommet du coach ↔ repère officiel (m). */
@@ -84,26 +83,11 @@ export function circuitCorners(names: readonly (string | null | undefined)[], pt
     const list = name ? officialCornerDists(name, pts, dists, lapLen) : [];
     if (list.length) return list;
   }
-  return withLandmarks(names, trackOrderCorners(pts, dists), detectTrackCorners(pts, dists), lapLen > 0 ? lapLen : dists[dists.length - 1] + 10);
+  return trackOrderCorners(pts, dists);
 }
 
 /** Étendue maximale d'un nom pour qu'il désigne à lui seul l'endroit d'un conseil (m). */
 const NAME_SPAN_M = 400;
-
-/** Écart maximal entre un nom et le virage du tracé qui le porte (m). */
-const LANDMARK_M = 80;
-
-/** Ajoute les noms connus d'un circuit sans numérotation officielle (même sens, même endroit). */
-function withLandmarks(names: readonly (string | null | undefined)[], list: NamedCorner[], found: { dist: number; dir: number }[], len: number): NamedCorner[] {
-  const marks = names.map((n) => (n ? cornerTableFor(n, CORNER_LANDMARKS) : null)).find(Boolean);
-  if (!marks || Math.abs(len / marks.measuredM - 1) > 0.025) return list;
-  return list.map((c) => {
-    const dir = found.find((f) => f.dist === c.dist)?.dir;
-    const gap = (at = Infinity) => Math.abs((at * len) / marks.measuredM - c.dist);
-    const near = marks.corners.filter((m) => m.dir === dir && gap(m.at) <= LANDMARK_M).sort((a, b) => gap(a.at) - gap(b.at))[0];
-    return near ? { ...c, name: near.name } : c;
-  });
-}
 
 /**
  * Registre partagé des repères du circuit courant, mis à jour par l'ingénieur
@@ -155,9 +139,9 @@ class CornerNamer {
     return nearestCorner(this.spoken, d, this.lapLen)?.n ?? null;
   }
 
-  /** Sans fiche officielle, le nom seul : « T12 » passerait pour un numéro officiel. */
+  /** Sans fiche officielle, rien : « T12 » passerait pour un numéro officiel. */
   private written(c: NamedCorner): string | null {
-    return this.list.length ? listLabel(c) : c.name;
+    return this.list.length ? listLabel(c) : null;
   }
 
   /** Libellé écrit (« La Source (T1) ») du virage du coach, pour le contexte IA ; null si inconnu. */

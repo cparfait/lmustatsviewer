@@ -13,7 +13,7 @@ import { FIXED } from "@/lib/setupNotches";
 import { auditPatches, auditSettings, inertParams, parseAuditReply } from "@/lib/setupAudit";
 import { planProfile, profileForStyle } from "@/lib/setupProfiles";
 import { countFixed, displayOf, indexOf, isFixedParam, keyFigures, notesOf } from "@/lib/setupView";
-import { analyzeBalance, carMatches, circuitMatches, type ProbeLap, type ProbeSample } from "@/lib/balanceProbe";
+import { analyzeBalance, frontTransferShare, carMatches, circuitMatches, type ProbeLap, type ProbeSample } from "@/lib/balanceProbe";
 import { pickComboSetup } from "@/lib/useBoxDebrief";
 import { findLoadedEntry, keyOfPath, loadedSetup, setupKey } from "@/lib/loadedSetup";
 import { changedSinceDriven, localStampToEpoch, majorityType } from "@/lib/setupStats";
@@ -336,6 +336,16 @@ function balance(): void {
   eq(r.worst && [r.worst.symptom, r.worst.phase, r.worst.regime, Math.round(r.worst.dist / 10) * 10], ["understeer", "entry", "slow", 550], "sous-virage à l'entrée du virage lent (apex à 550 m)");
   eq(analyzeBalance([synthLap(2.5), synthLap(2.5)]).worst, null, "voiture homogène : rien à corriger");
   eq(analyzeBalance([synthLap(5)]).worst, null, "un seul tour : pas de verdict");
+  // Transfert de charge : 3 000 N à l'avant, 2 000 N à l'arrière = 60 % à l'avant.
+  const turn = (o: Partial<ProbeSample>): ProbeLap => ({
+    samples: Array.from({ length: 120 }, (_, i) => ({ dist: i, speed: 150, throttle: 0.2, brake: 0, front: 3, rear: 3, loads: [5000, 2000, 4500, 2500], ...o })),
+  });
+  eq(frontTransferShare([turn({})]), 60, "part du transfert prise par l'avant");
+  eq(frontTransferShare([turn({ loads: [2000, 5000, 2500, 4500] })]), 60, "virage de l'autre côté : même part");
+  eq(frontTransferShare([turn({ loads: undefined })]), null, "charges absentes : rien d'affiché");
+  eq(frontTransferShare([turn({ loads: [5, 2, 4.5, 2.5] })]), null, "charges impossibles (autre unité) : rien d'affiché");
+  eq(frontTransferShare([turn({ front: 0.2, rear: 0.2 })]), null, "ligne droite : ne compte pas");
+  eq(frontTransferShare([turn({ loads: [5000, 2000, 2500, 4500] })]), null, "essieux en sens contraire (vibreur) : écarté");
   ok(circuitMatches("Sebring", "Sebring International Raceway"), "dossier circuit retrouvé dans le nom du circuit");
   ok(!circuitMatches("Monza", "Sebring International Raceway"), "autre circuit refusé");
   ok(carMatches("Ferrari 499P", ["AF Corse 499P #50"]), "modèle reconnu dans la livrée");

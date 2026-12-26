@@ -13,7 +13,7 @@ import { consistencyDots, progression } from "@/lib/consistency";
 import { computeDebrief } from "@/lib/debrief/compute";
 import { computeSafety, interpolate, CUT_CURVE } from "@/lib/debrief/safety";
 import { confidenceFromLaps, debriefCards } from "@/lib/debrief/cards";
-import { brakeZoneEvidence } from "@/lib/telemetry/brakeZone";
+import { brakeZoneEvidence, cornerMarkers, markerGaps } from "@/lib/telemetry/brakeZone";
 import { detectCorners } from "@/lib/telemetry/corners";
 import { CHANNELS } from "@/lib/coach/windows";
 import { rebuildRefCorners } from "@/lib/coach/capture";
@@ -132,6 +132,39 @@ export function run(): void {
   eq(bz.refBrakeDist, 450, "la référence freine 20 m plus tard");
   eq([bz.exitSpeed, bz.refExitSpeed], [200, 210], "vitesse de sortie lue 100 m après l'apex");
   eq(brakeZoneEvidence({ brakeDist: 430, apexDist: 550, minSpeed: 120, refMinSpeed: null, timeLost: null }, cur, null).refBrakeDist, null, "sans référence : rien d'inventé");
+
+  section("analyse — quatre repères d'un virage");
+  {
+    // Même virage, deux tours : le second freine 20 m plus tard, lâche 10 m plus tard, remet à fond 30 m plus tôt.
+    const d = Array.from({ length: 201 }, (_, i) => i * 5);
+    const lapOf = (on: number, off: number, slow: number, full: number) => ({
+      dist: d,
+      speed: d.map((x) => 100 + Math.min(150, Math.abs(x - slow) / 2)),
+      brake: d.map((x) => (x >= on && x < off ? 80 : 0)),
+      throttle: d.map((x) => (x < on ? 100 : x < slow ? 0 : x < full ? 60 : 100)),
+    });
+    const corner = { brakeDist: 400, apexDist: 550 };
+    const mine = lapOf(400, 520, 550, 650);
+    const other = lapOf(420, 530, 545, 620);
+    const a = cornerMarkers(corner, mine, 900, true);
+    const b = cornerMarkers(corner, other, 900);
+    eq(a, { brake: 400, release: 520, slow: 550, full: 650 }, "mon tour : les quatre repères");
+    eq(b, { brake: 420, release: 530, slow: 545, full: 620 }, "autre tour : relus sur sa trace");
+    eq(markerGaps(a, b), { brake: -20, release: -10, slow: 5, full: 30 }, "écarts en mètres : − = plus tôt");
+    const flat = { dist: d, speed: d.map(() => 250), brake: d.map(() => 0), throttle: d.map(() => 100) };
+    eq(cornerMarkers(corner, flat, 900), { brake: null, release: null, slow: null, full: null }, "à fond sans creux : aucun repère inventé");
+    eq(cornerMarkers(corner, flat, 900, true), { brake: null, release: null, slow: 550, full: null }, "virage pris à fond : pas de freinage, pas de relance");
+    const blip = { ...mine, throttle: mine.throttle.map((v, i) => (d[i] === 600 ? 100 : v)) };
+    eq(cornerMarkers(corner, blip, 900, true).full, 650, "un coup de gaz n'est pas le retour à fond");
+    const lift = { ...other, brake: other.brake.map((v, i) => (d[i] >= 480 && d[i] <= 495 ? 0 : v)) };
+    lift.speed = d.map((x) => Math.max(100, 300 - Math.max(0, x - 400) * 1.4));
+    eq(brakeZoneEvidence({ ...corner, minSpeed: 100, refMinSpeed: 100, timeLost: 0 }, lift, lift).refBrakeDist, 420, "frein relâché 20 m puis repris : un seul freinage");
+    eq(brakeZoneEvidence({ brakeDist: 500, apexDist: 550, minSpeed: 100, refMinSpeed: 100, timeLost: 0 }, lift, lift).brakeDist, 420, "même lecture sur mon tour");
+    const soft = { ...mine, throttle: mine.throttle.map((v) => (v === 100 ? 88 : v)) };
+    eq(cornerMarkers(corner, soft, 900, true).full, 650, "pédale qui plafonne à 88 % : c'est à fond");
+    eq(cornerMarkers(corner, mine, 640, true).full, null, "le repère du virage suivant n'est pas pris");
+    eq(cornerMarkers(corner, { ...mine, throttle: undefined }, 900, true).full, null, "sans accélérateur : inconnu");
+  }
 
   section("analyse — virages détectés quelle que soit la résolution");
   // Tour synthétique de 6 km : 5 virages (creux de 250 à 100 km/h sur 300 m).

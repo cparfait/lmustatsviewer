@@ -46,6 +46,7 @@ export const CONFIG_SEARCH: ConfigSearchEntry[] = [
   { k: "config.beepVolume", tip: "config.beepVolumeTip", cat: "radio" },
   { k: "config.voiceRadio", tip: "config.voiceRadioTip", cat: "radio" },
   { k: "config.radioStyle", tip: "config.radioStyleTip", cat: "radio" },
+  { k: "config.pitAmbience", tip: "config.pitAmbienceTip", cat: "radio" },
   { k: "config.voiceTabRadio", cat: "radio" },
   { k: "config.radioSecStt", cat: "radio" },
   { k: "config.radioSecTalk", cat: "radio" },

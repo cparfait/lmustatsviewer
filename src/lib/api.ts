@@ -684,6 +684,8 @@ export interface LiveWheel {
   ride_height?: number;
   /** Débattement de suspension (m). Absent des anciennes captures. */
   susp_deflection?: number;
+  /** Charge verticale du pneu (N). Absent des anciennes captures. */
+  load?: number;
   /** Température optimale du pneu monté (°C), donnée par le jeu ; absente sinon. */
   optimal_temp?: number | null;
   /** Type de gomme du pneu monté (0 tendre, 1 medium, 2 dur, 3 pluie), mémoire native ; absent sinon. */

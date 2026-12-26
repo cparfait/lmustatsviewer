@@ -15,7 +15,7 @@
  */
 
 import { CORNER_TABLE, type CornerTable } from "@/data/cornerNames";
-import { groupNumber, officialCornerGroups } from "./corner-numbering";
+import { groupNumber, officialCornerGroups, officialNameFor } from "./corner-numbering";
 import { BRAKING_GUIDE } from "./braking-guide-data";
 import { matchBrakingTrackId } from "./braking-guide";
 
@@ -43,12 +43,15 @@ export function trackCornerNames(track: string, course = "", table: CornerTable[
     out.push(name);
   };
   // Numéros consécutifs d'un même nom regroupés (« Raidillon (T3-4) »).
-  for (const g of officialCornerGroups(track, course, table)) add(`${g.name} (${groupNumber(g)})`);
+  const groups = officialCornerGroups(track, course, table);
+  for (const g of groups) add(`${g.name} (${groupNumber(g)})`);
   const id = matchBrakingTrackId(track, course);
   const guide = id ? BRAKING_GUIDE.find((t) => t.id === id) : null;
   for (const c of guide?.corners ?? []) {
     // « Turn 5 », « Turn 2 (blind crest) » : un numéro, pas un nom.
     if (/^turns? \d/i.test(c.name)) continue;
+    // Déjà dans la liste sous son nom officiel (« Porsche Curves » = Virages Porsche).
+    if (officialNameFor(c.name, groups)) continue;
     add(c.name);
   }
   return out;
@@ -56,7 +59,8 @@ export function trackCornerNames(track: string, course = "", table: CornerTable[
 
 /**
  * Façons de dire un virage à la radio → nom de la liste (circuit identifié par un
- * fragment de son nom normalisé). La cible doit exister dans `trackCornerNames`.
+ * fragment de son nom normalisé). La cible doit exister dans `trackCornerNames`, telle
+ * quelle ou sous son nom officiel (`officialNameFor`).
  */
 const ALIASES: { track: string[]; forms: [string, string][] }[] = [
   {
@@ -98,6 +102,8 @@ const ALIASES: { track: string[]; forms: [string, string][] }[] = [
       ["virage de mulsanne", "Mulsanne Corner"],
       ["mulsanne corner", "Mulsanne Corner"],
       ["premiere chicane des hunaudieres", "Mulsanne Chicane 1"],
+      ["mulsanne chicane 1", "Mulsanne Chicane 1"],
+      ["mulsanne chicane 2", "Mulsanne Chicane 2"],
       ["deuxieme chicane des hunaudieres", "Mulsanne Chicane 2"],
     ],
   },
@@ -205,15 +211,19 @@ export function matchCorners(text: string, track: string, names: string[], thres
   };
   const byBare = new Map(names.map((n) => [plain(bare(n)), n]));
   const t = plain(track);
+  const groups = officialCornerGroups(track);
   for (const a of ALIASES) {
     if (!a.track.some((f) => t.includes(f))) continue;
     for (const [form, target] of a.forms) {
-      const full = names.find((n) => bare(n) === target || n === target);
+      const same = officialNameFor(target, groups);
+      const full = names.find((n) => bare(n) === target || n === target || (same != null && bare(n) === same));
       if (full && q.includes(` ${form} `)) push({ heard: form, name: full, how: "alias" });
     }
   }
+  // « Mulsanne » dans « Mulsanne Chicane 1 » ne désigne pas le virage de Mulsanne.
+  const inAlias = (k: string) => out.some((m) => m.heard !== k && ` ${m.heard} `.includes(` ${k} `));
   for (const [k, n] of byBare)
-    if (k.length >= 4 && !COMMON.has(k) && q.includes(` ${k} `)) push({ heard: k, name: n, how: "exact" });
+    if (k.length >= 4 && !inAlias(k) && !COMMON.has(k) && q.includes(` ${k} `)) push({ heard: k, name: n, how: "exact" });
   for (const [word, both] of Object.entries(AMBIGUOUS)) {
     if (q.includes(` ${word} `) && !out.some((m) => plain(m.name).startsWith(word)))
       if (names.some((n) => plain(n).startsWith(word))) push({ heard: word, name: both, how: "ambiguous" });

@@ -3,6 +3,131 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-26 (ambiance du stand, calage sur le jeu) — Timbre mesuré dans un replay, fond toujours différent (D-113)
+
+- ✅ Demandes de Cris : des sons de LMU pris sur YouTube (refusé : droits du studio et de l'auteur), puis « lance le replay » et « il faut varier ».
+- ✅ Replay de Barcelone lancé par Cris, piloté par l'API du jeu, sept voitures enregistrées (40 s chacune, son du PC). Servent de mesure seulement : rien n'est livré.
+- ✅ Timbre calé : nos moteurs étaient jusqu'à 30 dB trop sourds au-dessus de 1 500 Hz ; écart de quelques dB maintenant. Changements de rapport ajoutés, comme dans le jeu.
+- ✅ Fond varié : quatre scènes, jamais la même deux fois de suite, voitures tirées au hasard, une neuve après chaque message (~30 ms).
+- ✅ Tests : 800 tirages, aucun fond identique. `npm test`, typage et lint OK.
+- ⚠️ Régimes exacts non relevés (trop de voitures mêlées dans l'enregistrement). Le suivi du replay a changé seul de voiture deux fois : les noms des prises sont indicatifs.
+- ⚠️ Toujours pas vu : la ligne dans la vraie page Config, et le rendu en roulant.
+
+**Prochaine étape** : Cris écoute `docs/prive/ambiance/essai-ambiance-3.wav`, puis active le réglage en roulant.
+
+### 2026-12-26 (ambiance du stand, moteurs) — Son d'endurance au lieu d'un son de F1 (D-113)
+
+- ✅ Retour de Cris à l'écoute : « ça fait trop f1 et pas hypercar ». Cause : notes pures et aiguës, et graves coupés par le filtre radio.
+- ✅ Moteurs refaits explosion par explosion (`renderPass`) : V8 à vilebrequin en croix, V8 et V6 biturbo, GT3. Énergie surtout entre 150 et 450 Hz, contre 1 800 Hz avant. Le V10/V12 aigu est retiré.
+- ✅ Régimes des GT3 lus dans la télémétrie de Cris. Pas d'Hypercar dans ses fichiers : régimes estimés, pas mesurés.
+- ✅ Fond remesuré : 13 à 14 dB sous la voix, 6 à 7 dB au plus fort. Préparation quatre fois plus rapide.
+- ✅ `npm test` 0 échec, typage et lint OK.
+- ⚠️ Toujours pas vu : la ligne dans la vraie page Config, et le rendu en roulant.
+
+**Prochaine étape** : Cris écoute `docs/prive/ambiance/essai-ambiance-2.wav` et `voitures-seules.wav` (hors dépôt). Si ce n'est toujours pas ça : vrais enregistrements libres de droits.
+
+### 2026-12-26 (ambiance du stand) — Voitures au loin et pistolet à roues derrière l'ingénieur (D-113)
+
+- ✅ Demande de Cris : un fond de voiture dans les échanges avec l'ingénieur ; « Oui, commence » après la proposition.
+- ✅ `src/lib/pitAmbience.ts` : rumeur, trois passages de voiture (effet Doppler), pistolet à roues, tous calculés. Aucun son du jeu. Tirage différent à chaque message.
+- ✅ Réglage « Ambiance du stand » sous le profil de l'effet radio, coupé par défaut, volume à part, « Tester » avec une phrase assez longue pour entendre une voiture. Dix dictionnaires, recherche de la Config, changelog 1.2.2.
+- ✅ Jamais sur une alerte critique ni sur le spotter ; les réponses au pilote, jouées en priorité critique, l'ont quand même (`SpeakOpts.ambience`).
+- ✅ Mesuré sur trois phrases de Derek : 15 à 22 dB sous la voix, 7 dB dessous au plus fort d'un passage, silence complet après le fondu.
+- ⚠️ `scripts/gen-config-search.py` est en retard sur la page : il retire des entrées de l'index. Fichier rétabli, ligne ajoutée à la main.
+- ⚠️ Pas vu : la ligne dans la vraie page Config (l'app Tauri n'a pas été ouverte), et le réalisme, qui se juge à l'oreille.
+- ✅ `npm test` 0 échec, typage et lint OK. `test:regressions` : 78 480 questions sans changement.
+
+**Prochaine étape** : Cris écoute l'extrait `docs/prive/ambiance/essai-ambiance.wav` (hors dépôt), puis active le réglage en roulant. Si c'est trop synthétique : vrais enregistrements libres de droits.
+
+### 2026-12-26 (livrées LMGT3 en ligne) — 39 livrées dans l'équipe « LMU Stats Viewer »
+
+- ✅ Demande de Cris : « peux tu prendre la main et le faire sur lmu ? ». Livrées V4 envoyées depuis le jeu, voiture et année vérifiées à chaque fois, numéros contrôlés à gauche, à droite et dessus.
+- ✅ Collection relue dans le jeu : 39 livrées. BMW 3, Porsche 5, Ferrari 5, Aston 5, Lamborghini 1, McLaren 5, Mustang 3, Lexus 3, Corvette 5, Mercedes 4.
+- ✅ Les voitures 2026 sans livrée propre portent celle de 2025 (Aston, McLaren, Lexus, Corvette, Mercedes) : plaques au bon endroit. La McLaren 2026 WEC garde le bandeau DHL.
+- ✅ Médaillon de Derek : bout de doigt isolé supprimé ; fichiers dans `docs/prive/livrees/` (hors dépôt).
+- ✅ Ferrari 2026 ELMS : pas de gabarit à elle. Livrée faite sur le gabarit 2026 avec les plaques officielles de la 2025 ELMS (même plan de texture), contrôlée puis envoyée. Toutes les variantes LMGT3 du menu ont leur livrée.
+- ⚠️ BMW, Porsche, Ferrari, Aston et Lamborghini ont été envoyées avant la correction du doigt : le petit trait y reste là où il y a un médaillon de Derek.
+- ✅ BMW 2025 refaite (trait du doigt retiré), envoyée à l'équipe puis publiée dans la bibliothèque publique de RaceControl : https://www.racecontrol.gg/liveries/6b2ffe7d3a77a02d452c4399. L'équipe a donc 40 livrées, dont deux BMW 2025 ; l'ancienne reste privée.
+- ⚙️ Oreca 07 LMP2 (modèle de base) dans le style V4 : piste centrale droite avec battement (choix de Cris), flancs dans l'esprit de la BMW, un seul personnage par côté. Aperçu : `docs/prive/livrees/oreca-07-lmp2/apercu-v4.png`, script `_v4/draw_lmp.py`. Pas encore vue dans le jeu ni envoyée.
+- ⚠️ Rétroviseurs vus de l'habitacle (capture de Cris) : tache et rayure sur la BMW 2025, publiée. Corrigé dans les fichiers, pas renvoyé. Même défaut relevé sur les textures Porsche, Corvette, Lamborghini, Mustang 2026 et McLaren.
+- ✅ Aucun code de l'app touché.
+
+**Prochaine étape** : V4 des Hypercars (22), LMP2 (3) et LMP3 (4), qui n'ont que la V1 ; supprimer l'ancienne BMW 2025 si Cris le demande. Si Cris le veut, renvoyer les livrées d'avant la correction (et supprimer les anciennes). Restent aussi les GTE (4), sans aucune livrée.
+
+### 2026-12-26 (Studio 3D, cinq idées) — Repères, quatre tours, relief, transfert de charge, courbes du coach (D-112)
+
+- ✅ Demande de Cris : « Ajoute les repères », puis « fais tout » (les cinq idées relevées dans la vidéo).
+- ✅ Encart du virage : tableau des quatre repères en mètres face à la référence, peints aussi sur la piste 3D. Deux tours de plus au choix (lignes, voitures, courbes, tableau). Murs de relief en vue d'ensemble, circuit entier à l'écran.
+- ✅ Coach IA de la télémétrie : courbe de vitesse sous une réponse qui cite un virage (`cornerCharts.ts`). Consigne des graphiques ajoutée aux contextes télémétrie et après-course (elle n'existait que pour la page Coach).
+- ✅ Bilan au box : part du transfert de charge prise par l'avant (`load` ajouté à `LiveWheel`, lu dans `m_tire_load`).
+- ✅ Défaut d'avant corrigé : un frein relâché puis repris décalait le point de freinage de la référence (jusqu'à 107 m sur un vrai tour de Spa) dans le Studio et la vue classique.
+- ✅ Contrôlé sur quatre vrais tours de Spa, dans une page d'essai (retirée).
+- ⚠️ Pas vu : le transfert de charge en jeu (valeurs réelles jamais lues, essai sur valeurs fabriquées), le choix des tours dans la vraie page, une vraie réponse du coach.
+- ✅ `npm test` 0 échec, typage, lint et `cargo check` OK. `test:regressions` : 78 480 questions sans changement ; 7 anciens tests en écart, tous ceux des numéros de virages du même jour.
+
+**Prochaine étape** : Cris ajoute deux tours dans le Studio, pose une question sur un virage au coach, et roule un relais avec le bilan au box activé pour contrôler la part affichée. Restent les modèles Hypercar et LMP2.
+
+### 2026-12-26 (Studio 3D, habillage) — Décor sobre, une couleur par tour, repères peints au sol (D-111)
+
+- ✅ Demandes de Cris : « Oui, l'habillage », puis « ne reprends pas les couleurs de l'autre app ». Rose et cyan de l'app sur décor bleu nuit ; mêmes couleurs sur les cartes pilote, et pour la voiture et le fantôme de la carte 2D.
+- ✅ Trajectoires en rubans (`ribbonMesh`), barres de freinage au sol, coloration « Par tour » par défaut. Une étiquette par voiture : vitesse, rapport, gaz ou frein, écart. Dix dictionnaires.
+- ✅ Défauts d'avant corrigés : étiquettes ~100 px trop haut en poursuite (placées avant la caméra), numéros de virage par-dessus les panneaux, ligne qui passait sous la piste dans les virages en pente (`roadHeights`), bords de piste en dents de scie, couleurs de ligne délavées. L'aide de la coloration disait « rouge » pour une perte, affichée en orange depuis D-78.
+- ⚠️ La coloration choisie avant est oubliée une fois (clé `telemetry.studioLineColor`), pour que le nouvel habillage s'affiche.
+- ✅ Contrôlé sur deux vrais tours de Spa, dans une page d'essai (retirée) : poursuite, hélico, TV, embarquée, ensemble, 2D, thème clair, sans référence. Pas vu dans l'app elle-même, fluidité non mesurée.
+- ✅ `npm test` 0 échec, typage et lint OK. `test:regressions` : 7 changements, tous ceux des numéros de virages du même jour, aucun du Studio.
+
+**Prochaine étape** : Cris regarde le Studio dans l'app (fluidité en lecture) ; puis, s'il est d'accord, les modèles Hypercar et LMP2.
+
+### 2026-12-26 (Studio 3D, étude) — Rendu d'une vidéo comparé au nôtre, aucun code modifié
+
+- ✅ Demande de Cris : comprendre le beau rendu 3D d'une vidéo. L'auteur dit : les données, projetées avec three.js. Nous avons déjà le même moteur et les mêmes données (`StudioMap3D.tsx`).
+- ✅ L'écart vient de l'habillage : décor presque noir et sobre, trajectoires en rubans posés au sol (les nôtres sont des traits d'épaisseur fixe à l'écran), une couleur par tour, repères peints en travers de la piste, voiture plus détaillée.
+- ⚠️ Comparé en lisant notre code et des images de la vidéo ; notre Studio n'a pas été ouvert.
+
+**Prochaine étape** : si Cris est d'accord, refaire l'habillage du Studio 3D (décor, rubans, repères au sol), puis les modèles de voitures.
+
+### 2026-12-26 (veille) — Étude d'une application installée sur le PC de Cris, aucun code modifié
+
+- ✅ Demande de Cris : étudier l'outil et son ouverture automatique avec LMU. Rapport complet dans les notes privées, hors dépôt.
+- ✅ Son principe d'ouverture : un petit programme lancé avec Windows guette le jeu toutes les 5 s. Notre lanceur ouvre des outils avec LMU, mais seulement si notre app est déjà ouverte.
+- ✅ Pistes, par ordre d'intérêt : ouvrir notre app avec le jeu, conseil slicks / pluie d'après les chronos des autres, « prêt à rouler ? » à l'accueil, champ de vision, saturation du retour de force.
+- ⚠️ Notre détection d'un autre ingénieur vocal ne connaît qu'un seul logiciel : deux voix peuvent parler en même temps.
+- ⚠️ Lecture de fichiers et de pages seulement, rien essayé en piste.
+
+**Prochaine étape** : si Cris est d'accord, ajouter l'option « ouvrir avec le jeu » (coupée par défaut).
+
+### 2026-12-26 (livrées, copie dans LMU) — BMW M4 LMGT3 V4 mise dans le dossier du jeu
+
+- ✅ Demande de Cris : « Copie la BMW ». `customskin.tga` et `customskin_region.tga` de `docs/prive/livrees/bmw-m4-lmgt3/versions/v4-2026-12-26/` copiés dans `UserData\Liveries`, identiques à l'archive octet par octet.
+- ✅ Remplacée : la BMW M4 LMGT3 2025 V4, identique à son archive `docs/prive/livrees/bmw-m4-lmgt3-2025/versions/v4-2026-12-26/` (pas de seconde sauvegarde).
+- ✅ Cris a pris un abonnement RaceControl (formule non précisée ; Pro ou Pro+ requis pour les livrées personnalisées).
+- ⚠️ Pas encore vue en jeu. Aucun code modifié, rien de commité.
+
+**Prochaine étape** : dans l'éditeur de livrée, choisir la BMW M4 LMGT3 (pas la 2025), contrôler puis envoyer ; si c'est bon, décider de la rendre publique et de la proposer depuis le site.
+
+### 2026-12-26 (virages, corrections) — Le Mans, Silverstone ELMS et Paul Ricard 1A numérotés d'après les cartes officielles
+
+- ✅ Demande de Cris : « Oui, corrige ». Le Mans : T1 à T33 (carte WEC 2026), 29 placés (4, 5, 28 et 29 ajoutés). 9, 16, 18 et 19, pris à fond, ne sont pas placés. Carte calée sur un vrai tour : écart de 30 à 90 m.
+- ✅ Silverstone ELMS : 1 = Copse, 11 = Abbey, 18 = Woodcote. Paul Ricard 1A : 1 à 14, Signes = 8, Beausset = 9 et 10 ; mêmes numéros sur les cartes ELMS 2020, 2021, 2022 et 2024.
+- ✅ Plus aucune source F1, IndyCar ou NASCAR dans `cornerNames.ts` ; un test l'interdit. Numéros des autres fiches inchangés.
+- ✅ Le Mans : le guide de freinage et la liste jointe à l'IA disaient « Porsche Curves » à côté de « Virages Porsche ». Un seul nom maintenant, avec son numéro, demandé en français ou en anglais. `CORNER_LANDMARKS`, devenu vide, est retiré.
+- ⚠️ Interlagos : les noms des virages 14 et 15 ne venaient que d'une écurie de F1, retirés (jamais affichés). Le site de l'autodrome confirme les autres noms, pas leur numéro ; pareil à Portimão. Long Beach : l'IMSA nomme la fontaine sans dire « 2-3 ».
+- ⚠️ Virage déjà rendu muet sur ces trois circuits : il reste muet au bon endroit (distance gardée), mais sous son ancien numéro dans la liste, jusqu'à ce qu'on l'enlève.
+- ✅ `npm test` 37 196 / 0, typage et lint OK. `test:regressions` : 7 changements, tous voulus (anciens numéros). Contrôlé sur un vrai tour de chacun des trois circuits. Rien essayé en jeu.
+
+**Prochaine étape** : vérifier en jeu au Mans (numéros à l'écran et à la voix) ; puis, si Cris est d'accord, nettoyer le banc et faire la carte des virages par circuit, en commençant par la page Télémétrie.
+
+### 2026-12-26 (virages, sources) — Cartes officielles WEC, ELMS et IMSA trouvées, une fiche fausse, code non modifié
+
+- ✅ Demande de Cris : remplacer les sources F1 et IndyCar de 7 fiches. Le site de chronométrage officiel publie une carte numérotée par course. Adresses dans les notes privées ; ne pas copier les cartes dans le dépôt (droits réservés).
+- ✅ Confirmées, mêmes numéros : Silverstone WEC, Lusail, Interlagos, Bahreïn, Paul Ricard ELMS. Indianapolis : en partie (carte des postes et briefing IMSA).
+- ❌ Fiche fausse : Silverstone ELMS. Le virage 1 y est Copse, puis 2 à 18 dans l'ordre du tour ; notre fiche garde les numéros du tracé WEC (Copse = 9). `maps.suite.ts` fige l'erreur.
+- ❌ Notre règle « Le Mans n'a pas de numéros officiels » est fausse : la carte WEC 2026 va de T1 à T33. Nos 25 noms placés s'y rangent ; T9, T16, T18 et T19 restent à situer.
+- ⚠️ Paul Ricard 1A : l'ELMS 2020 numérote 1 à 14 (Signes = 8), le SRO saute 8 et 9 (Signes = 10), choix de notre fiche.
+- ✅ Même nombre de virages que nous sur les cartes WEC ou ELMS de Spa, Monza, Imola, COTA, Fuji, Barcelone, Portimão et Sebring.
+
+**Prochaine étape** : si Cris est d'accord, corriger Silverstone ELMS, numéroter Le Mans et Paul Ricard 1A d'après ces cartes, changer les sources, mettre à jour D-94 et le changelog ; puis le banc et la carte des virages par circuit.
+
 ### 2026-12-26 (phrases, suite) — Trois vraies réponses locales, sans IA
 
 - ✅ Demande de Cris : « corrige ça » (les deux ⚠️ de l'entrée « phrases » ci-dessous). Dans les neuf langues de la voix, réponses en 3 tournures, dix dictionnaires.
@@ -58,13 +183,22 @@
 
 ### 2026-12-26 (livrées V4) — V4 pilote de la BMW M4 LMGT3 et de la Porsche 911 LMGT3 R 2026
 
-- ✅ Demande de Cris : « Prépare la V4 ». Archivées hors dépôt (`docs/prive/livrees/<voiture>/versions/v4-2026-12-26/`), moteur commun dans `docs/prive/livrees/_v4/`. Versions précédentes gardées ; rien copié dans le jeu.
-- ✅ Dessin : une grande ligne à double filet, plus de bleu nuit, logo agrandi sur la porte de la BMW, supports d'aileron en carbone. Personnages retirés des flancs (Cris : « c'est moche les persos comme ça ») ; Derek et Nina restent par leur prénom et leur couleur. Vitres laissées en verre noir (Cris : « ne colore pas les vitres non plus »).
+- ✅ Demande de Cris : « Prépare la V4 ». Archivées hors dépôt (`docs/prive/livrees/<voiture>/versions/v4-2026-12-26/`), moteur commun dans `docs/prive/livrees/_v4/`. Versions précédentes gardées.
+- ✅ Dessin, après quatre retours de Cris (petits bustes « moches », vitres à ne pas peindre, prénoms en double et personnages à garder, lignes et capot trop sages) : griffures, vague et éclats blancs dans l'esprit des versions précédentes, bords nets ; capot déchiré du centre vers les ailes ; Derek et Nina en médaillons (porte de la BMW, toit à l'endroit vu du dessus nez vers le haut ; aileron uni, jugé trop chargé avec les visages), un prénom par côté ; vitres en verre noir ; supports d'aileron en carbone.
 - ❌ Corrigé : les vues de côté et de dessus étaient mélangées texel par texel (écart de 0,6 % de la longueur sur les ailes arrière, 0,01 % après) ; bords lissés.
 - ✅ Contrôle automatique (logos, plaques officielles, fichiers) : les deux voitures passent ; un logo masqué exprès est refusé.
-- ⚠️ Rien vu en jeu. La carte à 5 matières est en option, à essayer à part.
+- ⚠️ La carte à 5 matières est en option, à essayer à part (pas encore vue en jeu).
 
-**Prochaine étape** : juger les deux V4 en jeu, puis la carte à 5 matières, avant d'étendre aux 54 autres. Pour l'app, inchangée.
+- ✅ Retours de Cris en regardant le jeu : prénoms supprimés, aileron tout carbone, médaillons entre la porte et l'aile arrière (BMW), éclats blancs retirés puis remis (« ça manque de couleurs, le blanc apportait quelque chose »), plus nets, avec plus de rose et de cyan sur le capot et les flancs, aucun texte coupé (adresse du site ajoutée au contrôle).
+- 🐛 Le jeu affichait la BMW **2025**, pas la 2024 : plaque et afficheur au milieu de la porte cachaient visage et logo. V4 propre à la BMW 2025 ajoutée (3 livrées au total).
+- 🐛 Trait du capot tordu : repères de côté et du dessus mélangés. Repères du dessus seuls, pointes hors des creux et des prises d'air, contrôle du trait entier.
+- ⏳ BMW 2025 posée dans le dossier du jeu (anciens fichiers sauvegardés). Vue en jeu avant la reprise du trait et le retrait du blanc ; dernière version pas encore vue en jeu. Rouler avec demande un abonnement RaceControl Pro ; l'éditeur de livrée s'ouvre sans.
+
+- ✅ Style V4 validé par Cris sur les aperçus (« Elle me plaît »).
+
+- ✅ Groupe 1 étendu à la demande de Cris (« Lance le groupe ») : Ferrari 296, Corvette Z06, Aston Martin Vantage et Mercedes-AMG, 12 variantes (plaques différentes selon l'année et le championnat). Réglages par voiture dans `_v4/cfg_lmgt3.py`, recherche des places libres dans `_v4/placer.py`. Les 12 passent le contrôle, complété d'un test « logo fondu dans sa couleur ». Pas encore vues en jeu.
+
+**Prochaine étape** : avis de Cris sur le groupe 1, puis les autres LMGT3 ; revoir en jeu la BMW 2025, la Porsche et une voiture du groupe 1 ; carte à cinq matières à essayer.
 
 ### 2026-12-26 (livrées) — Analyse des 56 livrées aux couleurs de l'app, rien modifié
 

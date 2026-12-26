@@ -111,6 +111,17 @@ export const CHANGELOG: ChangelogEntry[] = [
             },
           },
           {
+            theme: "voice",
+            text: {
+              en: "Pit wall ambience: distant cars and a wheel gun behind the engineer's voice, never on urgent alerts. Off by default, in Engineer / spotter › Sound and radio effect.",
+              fr: "Ambiance du stand : voitures au loin et pistolet à roues derrière la voix de l'ingénieur, jamais sur les alertes urgentes. À activer dans Ingénieur / spotter › Son et effet radio.",
+              es: "Ambiente del muro: coches a lo lejos y pistola de ruedas tras la voz del ingeniero, nunca en alertas urgentes. Actívalo en Ingeniero / spotter › Sonido y efecto de radio.",
+              de: "Boxenmauer-Atmosphäre: ferne Autos und Schlagschrauber hinter der Stimme des Ingenieurs, nie bei dringenden Warnungen. Aktivieren unter Ingenieur / Spotter › Klang und Funkeffekt.",
+              it: "Atmosfera del muretto: auto in lontananza e pistola per le ruote dietro la voce dell'ingegnere, mai sugli avvisi urgenti. Si attiva in Ingegnere / spotter › Suono ed effetto radio.",
+              pt: "Ambiente do pit wall: carros ao longe e pistola de rodas atrás da voz do engenheiro, nunca em alertas urgentes. Ative em Engenheiro / spotter › Som e efeito de rádio.",
+            },
+          },
+          {
             theme: "overlays",
             text: {
               en: "Race control overlay: distance to your pit box, slow or stopped cars ahead, and wait or go when rejoining after an off. Same alerts as the engineer.",
@@ -145,12 +156,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI race analysis: the whole race is read, with a table per stint, not only the first 24 laps.",
-              fr: "Analyse IA d'après-course : toute la course est lue, avec un tableau par relais, et plus seulement les 24 premiers tours.",
-              es: "Análisis IA tras la carrera: se lee toda la carrera, con una tabla por relevo, no solo las 24 primeras vueltas.",
-              de: "KI-Rennanalyse: Das ganze Rennen wird gelesen, mit einer Tabelle pro Stint, nicht nur die ersten 24 Runden.",
-              it: "Analisi IA dopo gara: legge tutta la gara, con una tabella per stint, non solo i primi 24 giri.",
-              pt: "Análise IA pós-corrida: a corrida inteira é lida, com uma tabela por stint, não só as 24 primeiras voltas.",
+              en: "AI race analysis: the whole race is read, with a table per stint, not only the first 24 laps. Telemetry: an answer about a corner shows its speed curve.",
+              fr: "Analyse IA d'après-course : toute la course est lue, avec un tableau par relais, et plus seulement les 24 premiers tours. Télémétrie : une réponse sur un virage montre sa courbe de vitesse.",
+              es: "Análisis IA tras la carrera: se lee toda la carrera, con una tabla por relevo, no solo las 24 primeras vueltas. Telemetría: una respuesta sobre una curva muestra su velocidad.",
+              de: "KI-Rennanalyse: Das ganze Rennen wird gelesen, mit einer Tabelle pro Stint, nicht nur die ersten 24 Runden. Telemetrie: Eine Antwort zu einer Kurve zeigt deren Tempoverlauf.",
+              it: "Analisi IA dopo gara: legge tutta la gara, con una tabella per stint, non solo i primi 24 giri. Telemetria: una risposta su una curva ne mostra la velocità.",
+              pt: "Análise IA pós-corrida: a corrida inteira é lida, com uma tabela por stint, não só as 24 primeiras voltas. Telemetria: uma resposta sobre uma curva mostra a velocidade.",
             },
           },
           {
@@ -288,6 +299,50 @@ export const CHANGELOG: ChangelogEntry[] = [
               de: "Telemetrie: Die Liste öffnet sich nach dem ersten Mal sofort und meldet einen fehlenden Spielordner, und eine Kurve ohne Bremsen bekommt nicht mehr den Zeitverlust der Kurve davor.",
               it: "Telemetria: la lista si apre subito dopo la prima volta e avvisa se manca la cartella del gioco, e una curva fatta senza frenare non prende più il tempo perso nella curva precedente.",
               pt: "Telemetria: a lista abre na hora depois da primeira vez e avisa se falta a pasta do jogo, e uma curva feita sem frear não fica mais com o tempo perdido na curva anterior.",
+            },
+          },
+          {
+            theme: "telemetry",
+            text: {
+              en: "3D Studio: new look in the app's colours. One colour per lap, lines and braking points painted on the track, throttle or brake shown next to each car.",
+              fr: "Studio 3D : nouvel habillage aux couleurs de l'app. Une couleur par tour, lignes et points de freinage peints sur la piste, gaz ou frein à côté de chaque voiture.",
+              es: "Studio 3D: nuevo aspecto con los colores de la app. Un color por vuelta, trazadas y frenadas pintadas en la pista, gas o freno junto a cada coche.",
+              de: "3D-Studio: neuer Look in den Farben der App. Eine Farbe pro Runde, Linien und Bremspunkte auf der Strecke, Gas oder Bremse neben jedem Auto.",
+              it: "Studio 3D: nuovo aspetto con i colori dell'app. Un colore per giro, traiettorie e frenate dipinte sulla pista, gas o freno accanto a ogni auto.",
+              pt: "Studio 3D: novo visual com as cores do app. Uma cor por volta, traçados e frenagens pintados na pista, acelerador ou freio ao lado de cada carro.",
+            },
+          },
+          {
+            theme: "telemetry",
+            text: {
+              en: "3D Studio: compare up to four laps, see in metres where you brake, release, slow most and reach full throttle, and the track's relief in the overview.",
+              fr: "Studio 3D : jusqu'à quatre tours comparés, écarts en mètres au freinage, au frein lâché, au point le plus lent et à fond, relief en vue d'ensemble.",
+              es: "Studio 3D: hasta cuatro vueltas comparadas, diferencias en metros al frenar, soltar el freno, en el punto más lento y a fondo, y relieve del circuito.",
+              de: "3D-Studio: bis zu vier Runden im Vergleich, Abstände in Metern bei Bremsen, Lösen, langsamstem Punkt und Vollgas, Höhenprofil in der Übersicht.",
+              it: "Studio 3D: fino a quattro giri a confronto, distacchi in metri su frenata, rilascio, punto più lento e gas a fondo, rilievo del circuito.",
+              pt: "Studio 3D: até quatro voltas comparadas, diferenças em metros na frenagem, ao soltar o freio, no ponto mais lento e a fundo, e relevo da pista.",
+            },
+          },
+          {
+            theme: "setups",
+            text: {
+              en: "Pit debrief: shows the share of the load transfer taken by the front in corners, and how it moved since the previous stint.",
+              fr: "Bilan au box : montre la part du transfert de charge prise par l'avant en virage, et son évolution depuis le relais d'avant.",
+              es: "Balance en boxes: muestra la parte de la transferencia de carga del eje delantero en curva y su cambio desde el relevo anterior.",
+              de: "Boxen-Bilanz: zeigt den Anteil der Vorderachse an der Lastverlagerung in Kurven und die Änderung seit dem vorigen Stint.",
+              it: "Bilancio ai box: mostra la quota del trasferimento di carico sull'avantreno in curva e la variazione dallo stint precedente.",
+              pt: "Debrief de box: mostra a parte da transferência de carga na dianteira nas curvas e a mudança desde o stint anterior.",
+            },
+          },
+          {
+            theme: "telemetry",
+            text: {
+              en: "Corner numbers: Le Mans, Silverstone ELMS and Paul Ricard 1A now follow the official WEC and ELMS maps. Le Mans goes up to 33: Tertre Rouge is turn 8, Arnage turn 22.",
+              fr: "Numéros de virages : Le Mans, Silverstone ELMS et Paul Ricard 1A suivent les cartes officielles WEC et ELMS. Le Mans va jusqu'à 33 : Tertre Rouge est le virage 8, Arnage le 22.",
+              es: "Números de curva: Le Mans, Silverstone ELMS y Paul Ricard 1A siguen los mapas oficiales WEC y ELMS. Le Mans llega a 33: Tertre Rouge es la curva 8 y Arnage la 22.",
+              de: "Kurvennummern: Le Mans, Silverstone ELMS und Paul Ricard 1A folgen den offiziellen WEC- und ELMS-Karten. Le Mans geht bis 33: Tertre Rouge ist Kurve 8, Arnage Kurve 22.",
+              it: "Numeri delle curve: Le Mans, Silverstone ELMS e Paul Ricard 1A seguono le mappe ufficiali WEC ed ELMS. Le Mans arriva a 33: Tertre Rouge è la curva 8, Arnage la 22.",
+              pt: "Números das curvas: Le Mans, Silverstone ELMS e Paul Ricard 1A seguem os mapas oficiais WEC e ELMS. Le Mans vai até 33: Tertre Rouge é a curva 8, Arnage a 22.",
             },
           },
           {

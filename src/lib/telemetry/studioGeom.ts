@@ -254,3 +254,19 @@ export function smoothTrack(pts: readonly Pt[], half = 3): Pt[] {
   }
   return cur;
 }
+
+/** Valeurs `rv` (mesurées aux distances `rd`) relues aux distances `target` : deux tours alignés mètre par mètre. */
+export function resampleByDist(target: readonly number[], rd: readonly number[], rv: readonly number[]): number[] {
+  const out = new Array<number>(target.length);
+  let j = 0;
+  for (let k = 0; k < target.length; k++) {
+    const d = target[k];
+    while (j < rd.length - 1 && rd[j + 1] < d) j++;
+    const d0 = rd[j];
+    const d1 = rd[j + 1] ?? d0;
+    const v0 = rv[j];
+    const v1 = rv[j + 1] ?? v0;
+    out[k] = v0 + (v1 - v0) * (d1 > d0 ? (d - d0) / (d1 - d0) : 0);
+  }
+  return out;
+}

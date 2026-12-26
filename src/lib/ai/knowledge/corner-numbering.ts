@@ -64,8 +64,27 @@ function containsWords(hay: string, needle: string): boolean {
   return ` ${hay} `.includes(` ${needle} `);
 }
 
+/** Le Mans : nom anglais du guide de freinage → nom de la fiche officielle (celui de l'ACO). */
+const GUIDE_TO_OFFICIAL: Record<string, string> = {
+  "dunlop chicane": "Chicane Dunlop",
+  esses: "Esses de la Forêt",
+  "mulsanne chicane 1": "Chicane 1",
+  "mulsanne chicane 2": "Chicane 2",
+  "mulsanne corner": "Mulsanne",
+  "porsche curves": "Virages Porsche",
+  "ford chicane": "Chicane Ford",
+};
+
+/** Nom officiel d'un virage que le guide appelle autrement, s'il est sur la fiche ; sinon null. */
+export function officialNameFor(guideName: string, groups: OfficialGroup[]): string | null {
+  const name = GUIDE_TO_OFFICIAL[plain(guideName)];
+  return name && groups.some((g) => g.name === name) ? name : null;
+}
+
 /** Virage officiel désigné par un fragment de nom, s'il est unique. */
 function groupFor(part: string, groups: OfficialGroup[]): OfficialGroup | null {
+  const same = officialNameFor(part, groups);
+  if (same) return groups.find((g) => g.name === same) ?? null;
   const base = plain(part.replace(/\(.*?\)/g, ""));
   const alt = plain(/\((.*?)\)/.exec(part)?.[1] ?? "");
   const keys = [base, alt].filter((k) => k.length >= 4);

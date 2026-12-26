@@ -24,10 +24,10 @@ import { StudioRadar } from "./StudioRadar";
 // Three.js n'est chargé qu'à l'ouverture de la vue 3D.
 const StudioMap3D = lazy(() => import("./StudioMap3D").then((m) => ({ default: m.StudioMap3D })));
 import type { BrakeMark, CamMode } from "./StudioMap3D";
-import { distanceGapAt, indexAtOrAfter, makeProjection, projectPoints } from "@/lib/telemetry/studioGeom";
-import { LINE_MODES, type LineMode } from "@/lib/telemetry/studio3d";
+import { distanceGapAt, indexAtOrAfter, makeProjection, projectPoints, resampleByDist } from "@/lib/telemetry/studioGeom";
+import { carModel, EXTRA_COLORS, LAP_COLORS, LINE_MODES, type LineMode } from "@/lib/telemetry/studio3d";
 import { drivingRadar, focusGroups } from "@/lib/telemetry/drivingRadar";
-import { brakeZoneEvidence, type BrakeZoneEvidence } from "@/lib/telemetry/brakeZone";
+import { brakeZoneEvidence, cornerMarkers, markerGaps, MARKERS, type BrakeZoneEvidence, type LapTrace } from "@/lib/telemetry/brakeZone";
 import type { CornerAnalysis, LapAnalysis } from "@/lib/telemetry/analysis";
 import type { TrackSurface } from "@/lib/telemetry/trackSurface";
 import type { TelemetryChannelData, TelemetryMeta } from "@/lib/api";
@@ -38,6 +38,17 @@ import { usePageState } from "@/lib/usePageState";
 
 type Phase = "braking" | "mid" | "exit";
 
+/** Tour ajouté à la comparaison (même fichier que mon tour ou que la référence). */
+export interface StudioExtraLap {
+  key: string;
+  lap: number;
+  driver: string;
+  lapTime: number | null;
+  carName: string;
+  carClass: string;
+  data: TelemetryChannelData;
+}
+
 export interface StudioProps {
   /** Étiquette d'un virage détecté : numéro du circuit (« T8-9 »), le même que dit l'ingénieur. */
   cornerName: (n: number) => string;
@@ -47,6 +58,8 @@ export interface StudioProps {
   refMeta: TelemetryMeta | null;
   data: TelemetryChannelData;
   refData: TelemetryChannelData | null;
+  /** Tours en plus de la référence (deux au plus) ; affichés seulement avec une référence. */
+  extras: StudioExtraLap[];
   lap: number | null;
   refLap: number | null;
   lapTime: number | null;
@@ -118,6 +131,9 @@ export function TelemetryStudio(p: StudioProps) {
   const refSusp = useMemo(() => refData?.channels.find((c) => c.name === "Susp Pos")?.values ?? null, [refData]);
   const refSpeed = useMemo(() => refData?.channels.find((c) => c.name === "Ground Speed")?.values[0] ?? null, [refData]);
 
+  const refThrottle = useMemo(() => refData?.channels.find((c) => c.name === "Throttle Pos")?.values[0] ?? null, [refData]);
+  const refBrake = useMemo(() => refData?.channels.find((c) => c.name === "Brake Pos")?.values[0] ?? null, [refData]);
+
   const [tab, setTab] = useState<"telemetry" | "tyres" | "analysis">("telemetry");
   // Panneau des courbes : étroit par défaut (la carte garde la place, circuit entier visible), élargi à la demande.
   const [panelOpen, setPanelOpen] = usePageState<boolean>("telemetry.studioPanel", false);
@@ -129,7 +145,7 @@ export function TelemetryStudio(p: StudioProps) {
   const [ghost, setGhost] = useState(true);
   // Vue 3D : caméra suivie, couleur de la trajectoire, synchro du fantôme ; choix mémorisés.
   const [camMode, setCamMode] = usePageState<CamMode>("telemetry.studioCam", "chase", { persist: true, allowed: ["chase", "heli", "tv", "onboard"] });
-  const [lineMode, setLineMode] = usePageState<LineMode>("telemetry.studioLine", "pedals", { persist: true, allowed: LINE_MODES });
+  const [lineMode, setLineMode] = usePageState<LineMode>("telemetry.studioLineColor", "lap", { persist: true, allowed: LINE_MODES });
   const [ghostSync, setGhostSync] = usePageState<"time" | "dist">("telemetry.studioGhostSync", "time", { persist: true, allowed: ["time", "dist"] });
   const [loop, setLoop] = useState(false);
   const [viewMeters, setViewMeters] = useState(420);
@@ -214,6 +230,35 @@ export function TelemetryStudio(p: StudioProps) {
         ? indexAtOrAfter(refData.dist, (refData.dist[0] ?? 0) + curDist)
         : indexAtOrAfter(refData.time, (refData.time[0] ?? 0) + curTime)
       : null;
+  // Tours ajoutés : géométrie dans la même projection, canaux relus aux distances de mon tour.
+  const extraLaps = useMemo(() => {
+    if (!compare || !compare.delta.length) return [];
+    const proj = makeProjection(lat, lon);
+    if (!proj) return [];
+    const refTime = data.time.map((v, k) => v - compare.delta[k]);
+    return p.extras.flatMap((x, k) => {
+      const la = ch(x.data, "GPS Latitude");
+      const lo = ch(x.data, "GPS Longitude");
+      if (la.length < 2 || lo.length < 2 || x.data.dist.length < 2) return [];
+      const time = resampleByDist(data.dist, x.data.dist, x.data.time);
+      const raw = time.map((v, q) => v - refTime[q]);
+      return [
+        {
+          ...x,
+          color: EXTRA_COLORS[p.theme][k] ?? EXTRA_COLORS[p.theme][0],
+          pts: projectPoints(proj, la, lo),
+          elevation: p.elevation.length ? resampleByDist(x.data.dist, data.dist, p.elevation) : [],
+          model: carModel(x.carName, x.carClass),
+          /** Écart cumulé de ce tour face à la référence (s), sur l'axe de mon tour. */
+          delta: raw.map((v) => v - raw[0]),
+          map: Object.fromEntries(x.data.channels.map((c) => [c.name, resampleByDist(data.dist, x.data.dist, c.values[0])])) as Record<string, number[]>,
+          trace: { dist: x.data.dist, speed: ch(x.data, "Ground Speed"), brake: ch(x.data, "Brake Pos"), throttle: ch(x.data, "Throttle Pos") } as LapTrace,
+        },
+      ];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.extras, data, compare, p.elevation, p.theme]);
+
   // Écart cumulé rapporté au début du tour (les horloges du fichier sont absolues).
   const deltaRel = useMemo(() => {
     if (!compare || !compare.delta.length) return null;
@@ -282,8 +327,25 @@ export function TelemetryStudio(p: StudioProps) {
   }, [view3d]);
 
   // Encart du virage choisi : mesures face à la référence.
-  const curTrace = { dist: data.dist, speed: ch(data, "Ground Speed"), brake };
-  const refTrace = refData ? { dist: refData.dist, speed: ch(refData, "Ground Speed"), brake: ch(refData, "Brake Pos") } : null;
+  const curTrace: LapTrace = { dist: data.dist, speed: ch(data, "Ground Speed"), brake, throttle };
+  const refTrace: LapTrace | null = refData
+    ? { dist: refData.dist, speed: ch(refData, "Ground Speed"), brake: ch(refData, "Brake Pos"), throttle: ch(refData, "Throttle Pos") }
+    : null;
+  // Quatre repères du virage choisi (freinage, frein lâché, point lent, à fond), tour par tour.
+  const markers = useMemo(() => {
+    const c = cur?.corner;
+    if (!c || !refTrace) return null;
+    const next = corners.find((x) => x.brakeDist > c.apexDist);
+    const end = next?.brakeDist ?? data.dist[n - 1] ?? 0;
+    const ref = cornerMarkers(c, refTrace, end);
+    const laps = [
+      { key: "me", color: LAP_COLORS[p.theme].me, title: p.lap != null ? t("telemetry.lapN", { n: p.lap }) : "", at: cornerMarkers(c, curTrace, end, true) },
+      ...extraLaps.map((x) => ({ key: x.key, color: x.color as string, title: t("telemetry.lapN", { n: x.lap }), at: cornerMarkers(c, x.trace, end) })),
+    ].map((l) => ({ ...l, gaps: markerGaps(l.at, ref) }));
+    const rows = MARKERS.filter((k) => laps.some((l) => l.gaps[k] != null));
+    return { ref, laps, rows };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur?.corner, data, refData, extraLaps, analysis, p.theme, p.lap, t]);
   const evidence: BrakeZoneEvidence | null =
     cur?.corner && refTrace ? brakeZoneEvidence(cur.corner, curTrace, refTrace) : null;
 
@@ -304,7 +366,10 @@ export function TelemetryStudio(p: StudioProps) {
         key: "delta",
         ch: "",
         unit: "s",
-        series: [{ label: "delta", values: deltaRel ?? compare.delta, color: "#c084fc", scale: "delta", unit: "s", width: 2, fill: "rgba(192,132,252,0.18)" }],
+        series: [
+          { label: "delta", values: deltaRel ?? compare.delta, color: "#c084fc", scale: "delta", unit: "s", width: 2, fill: "rgba(192,132,252,0.18)" },
+          ...extraLaps.map((x) => ({ label: `delta ${x.lap}`, values: x.delta, color: x.color, scale: "delta", unit: "s", width: 1.3 })),
+        ],
       });
     }
     for (const c of CH) {
@@ -316,11 +381,12 @@ export function TelemetryStudio(p: StudioProps) {
       ];
       const r = compare?.map[c.ch];
       if (r) series.push({ label: `${c.key} ref`, values: shown(r), color: p.theme === "dark" ? "#e2e8f0" : "#334155", scale: c.key, unit: c.unit, dash: [2, 3], width: 1.2 });
+      for (const e of extraLaps) if (e.map[c.ch]) series.push({ label: `${c.key} ${e.lap}`, values: shown(e.map[c.ch]), color: e.color, scale: c.key, unit: c.unit, width: 1.2 });
       out.push({ key: c.key, ch: c.ch, unit: c.unit, series, range: c.range });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, compare, deltaRel, p.theme, units]);
+  }, [data, compare, deltaRel, p.theme, units, extraLaps]);
 
   // ── Synthèse (onglet Analyse) ─────────────────────────────────────────────
   const radar = useMemo(
@@ -343,11 +409,12 @@ export function TelemetryStudio(p: StudioProps) {
     .sort((a, b) => (a.focusRank ?? 0) - (b.focusRank ?? 0));
   const groups = focusGroups(zones.map((z) => ({ n: z.n, timeLost: z.timeLost, phase: p.dominantPhase(z.phaseLoss) })));
 
-  const evidenceLines = (c: CornerAnalysis): string[] => {
+  /** `speeds` : vitesses seulement (l'encart montre déjà le freinage dans le tableau des repères). */
+  const evidenceLines = (c: CornerAnalysis, speeds = false): string[] => {
     if (!refTrace) return [];
     const e = brakeZoneEvidence(c, curTrace, refTrace);
     const out: string[] = [];
-    if (e.refBrakeDist != null) {
+    if (!speeds && e.refBrakeDist != null) {
       const d = Math.round(e.brakeDist - e.refBrakeDist);
       if (d <= -5) out.push(t("studio.evBrakeEarly", { m: -d }));
       else if (d >= 5) out.push(t("studio.evBrakeLate", { m: d }));
@@ -364,6 +431,8 @@ export function TelemetryStudio(p: StudioProps) {
   };
 
   const sign = (v: number | null, dec = 3) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(dec)}`);
+  /** Écart signé en mètres (ou pieds) : « −12 m ». */
+  const meters = (v: number) => (v === 0 ? fmtUnit("dist", 0) : `${v > 0 ? "+" : "−"}${fmtUnit("dist", Math.abs(v))}`);
   const lossColor = (v: number | null) => (v == null ? "text-muted-foreground" : v > 0.0005 ? "text-red-500" : "text-emerald-500");
   // Panneaux « verre » opaques (la carte ne transparaît pas dessous), selon le thème de l'app.
   const dark = p.theme === "dark";
@@ -407,9 +476,9 @@ export function TelemetryStudio(p: StudioProps) {
     return (
       <div className={cn(glass, "min-w-0 flex-1 px-3 py-2")}>
         <div className="flex items-center gap-2 text-xs">
-          <span className={cn("truncate font-semibold", me ? "text-primary" : "text-foreground")}>{name}</span>
+          <span className="truncate font-semibold" style={{ color: LAP_COLORS[p.theme][who] }}>{name}</span>
           <span className="text-muted-foreground">{lapN != null ? t("telemetry.lapN", { n: lapN }) : ""}</span>
-          <span className={cn("ml-auto font-mono font-semibold tabular-nums", !me && "text-purple-400")}>{formatTime(time)}</span>
+          <span className="ml-auto font-mono font-semibold tabular-nums">{formatTime(time)}</span>
         </div>
         <div className="mt-1.5 flex items-center gap-2 text-micro tabular-nums">
           <span className="w-7 text-right">{Math.round(thr ?? 0)}%</span>
@@ -459,6 +528,31 @@ export function TelemetryStudio(p: StudioProps) {
               ? t("studio.brakeLate", { n: p.cornerName(b.n), m: b.gap })
               : t("studio.brakeSame", { n: p.cornerName(b.n) }),
   }));
+  // Virage choisi : ses trois autres repères, peints plus court, avec l'écart en clair.
+  const minorMarks: BrakeMark[] = (["release", "slow", "full"] as const).flatMap((k) => {
+    const at = markers?.laps[0].at[k];
+    if (!markers || at == null) return [];
+    const ref = markers.ref[k];
+    const gap = markers.laps[0].gaps[k];
+    return [
+      {
+        idx: indexAtOrAfter(data.dist, at),
+        refIdx: ref != null && refData ? indexAtOrAfter(refData.dist, ref) : null,
+        label: `${t(`studio.mk_${k}`)}${gap ? ` ${meters(gap)}` : ""}`,
+        minor: true,
+      },
+    ];
+  });
+  const extraIdx = (x: (typeof extraLaps)[number]) =>
+    ghostSync === "dist"
+      ? indexAtOrAfter(x.data.dist, (x.data.dist[0] ?? 0) + curDist)
+      : indexAtOrAfter(x.data.time, (x.data.time[0] ?? 0) + curTime);
+  const extraViews = extraLaps.map((x, rank) => {
+    const gap = distanceGapAt(data.time[i] ?? 0, data.dist[i] ?? 0, t0, d0, x.data.time, x.data.dist);
+    const lead = delta != null ? delta - (x.delta[i] ?? 0) : null;
+    const text = ghostSync === "dist" ? (lead != null ? `${sign(lead)} s` : "") : gap != null ? `${gap > 0 ? "+" : ""}${fmtUnit("dist", gap)}` : "";
+    return { ...x, rank, idx: ghost ? extraIdx(x) : null, label: `${t("telemetry.lapN", { n: x.lap })} ${text}`.trim() };
+  });
   const sectorStarts = useMemo(() => sectors.slice(1).map((s) => s.from), [sectors]);
   const ghostLabel =
     ghostSync === "dist"
@@ -506,14 +600,17 @@ export function TelemetryStudio(p: StudioProps) {
             refWheelSpeed={refWheelSpeed}
             refSusp={refSusp}
             refSpeed={refSpeed}
+            refThrottle={refThrottle}
+            refBrake={refBrake}
             dist={data.dist}
             delta={deltaRel}
-            lineMode={lineMode === "delta" && !deltaRel ? "pedals" : lineMode}
+            lineMode={lineMode === "delta" && !deltaRel ? "lap" : lineMode}
             idx={Math.min(Math.max(0, p.idx), Math.max(0, n - 1))}
             ghostIdx={ghost ? ghostIdx : null}
             ghostLabel={ghostLabel}
             corners={cornerMarks}
-            brakeMarks={brakeMarks}
+            brakeMarks={[...brakeMarks, ...minorMarks]}
+            extras={extraViews}
             sectorStarts={sectorStarts}
             viewMeters={viewMeters}
             chase={chase}
@@ -538,6 +635,7 @@ export function TelemetryStudio(p: StudioProps) {
           brake={brake}
           idx={Math.min(Math.max(0, p.idx), Math.max(0, n - 1))}
           ghostIdx={ghost ? ghostIdx : null}
+          extras={extraViews}
           corners={cornerMarks}
           viewMeters={viewMeters}
           chase={chase}
@@ -641,12 +739,43 @@ export function TelemetryStudio(p: StudioProps) {
               {cur.loss != null && <span className={cn("ml-auto font-mono font-semibold", lossColor(cur.loss))}>{sign(cur.loss)} s</span>}
             </div>
             {evidence ? (
-              <ul className="mt-2 list-disc space-y-0.5 pl-4 text-muted-foreground">
-                {evidenceLines(cur.corner).map((l) => (
-                  <li key={l}>{l}</li>
-                ))}
-                {evidenceLines(cur.corner).length === 0 && <li>{t("studio.evNone")}</li>}
-              </ul>
+              <>
+                {markers && markers.rows.length > 0 && (
+                  <table className="mt-2 w-full tabular-nums" title={t("studio.mkHint")}>
+                    {markers.laps.length > 1 && (
+                      <thead>
+                        <tr className="text-micro">
+                          <th />
+                          {markers.laps.map((l) => (
+                            <th key={l.key} className="pl-2 text-right font-semibold" style={{ color: l.color }}>
+                              {l.title}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                    )}
+                    <tbody>
+                      {markers.rows.map((k) => (
+                        <tr key={k}>
+                          <td className="py-px text-muted-foreground">{t(`studio.mk_${k}`)}</td>
+                          {markers.laps.map((l) => (
+                            <td key={l.key} className="whitespace-nowrap py-px pl-2 text-right font-mono font-semibold">
+                              {l.gaps[k] == null ? "—" : meters(l.gaps[k]!)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {markers && markers.rows.length > 0 && <p className="mt-1 text-micro text-muted-foreground">{t("studio.mkHint")}</p>}
+                <ul className="mt-2 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                  {evidenceLines(cur.corner, !!markers?.rows.length).map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                  {!markers?.rows.length && evidenceLines(cur.corner).length === 0 && <li>{t("studio.evNone")}</li>}
+                </ul>
+              </>
             ) : (
               <p className="mt-2 text-muted-foreground">{t("studio.noRef")}</p>
             )}
@@ -710,7 +839,7 @@ export function TelemetryStudio(p: StudioProps) {
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1" title={t("studio.lineHint")}>
+              <div className="flex flex-wrap items-center gap-1" title={t("studio.lineHint")}>
                 {LINE_MODES.map((m) => (
                   <button
                     key={m}
@@ -718,7 +847,7 @@ export function TelemetryStudio(p: StudioProps) {
                     disabled={m === "delta" && !deltaRel}
                     onClick={() => setLineMode(m)}
                     className={cn(
-                      "flex-1 rounded border px-1 py-0.5 disabled:opacity-40",
+                      "flex-1 basis-[30%] whitespace-nowrap rounded border px-1 py-0.5 disabled:opacity-40",
                       lineMode === m ? "border-primary bg-primary/15 text-foreground" : "border-border hover:text-foreground",
                     )}
                   >
@@ -740,6 +869,20 @@ export function TelemetryStudio(p: StudioProps) {
           {driverCard("me")}
           {compare && driverCard("ref")}
         </div>
+        {extraLaps.length > 0 && (
+          <div className={cn(glass, "flex flex-col gap-1 px-3 py-2 text-xs")}>
+            {extraLaps.map((x) => (
+              <div key={x.key} className="flex items-center gap-2">
+                <span className="truncate font-semibold" style={{ color: x.color }}>
+                  {t("telemetry.lapN", { n: x.lap })}
+                </span>
+                <span className="min-w-0 truncate text-muted-foreground">{x.driver}</span>
+                <span className="ml-auto font-mono font-semibold tabular-nums">{x.lapTime != null ? formatTime(x.lapTime) : "—"}</span>
+                <span className={cn("w-16 text-right font-mono tabular-nums", lossColor(x.delta[i] ?? null))}>{sign(x.delta[i] ?? null)}</span>
+              </div>
+            ))}
+          </div>
+        )}
         <div className={cn(glass, "flex min-h-0 flex-1 flex-col")}>
           <div className="flex border-b border-border/60 text-sm">
             {(["telemetry", "tyres", "analysis"] as const).map((k) => (

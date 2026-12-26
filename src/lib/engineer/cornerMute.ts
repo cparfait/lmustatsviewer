@@ -17,7 +17,7 @@
  * (garde de la file vocale, `mutedCornerStore.ts`).
  */
 
-import { CORNER_LANDMARKS, CORNER_TABLE } from "@/data/cornerNames";
+import { CORNER_TABLE } from "@/data/cornerNames";
 import { detectTrackCorners, officialCornerLabels } from "@/lib/trackCorners";
 import type { Pt } from "@/lib/trackMapGeom";
 import { latinRx, latinize } from "@/lib/latinize";
@@ -150,7 +150,7 @@ const SHORT_NO = new Set(["prima", "le mans", "cota", "sunset"]);
 /** Nom dit (sans accents) → nom officiel, les plus longs d'abord. */
 const SPOKEN_NAMES: [string, string][] = (() => {
   const out = new Map<string, string>(Object.entries(NICKNAMES));
-  for (const c of [...CORNER_TABLE, ...CORNER_LANDMARKS].flatMap((tbl) => tbl.corners)) {
+  for (const c of CORNER_TABLE.flatMap((tbl) => tbl.corners)) {
     if (!c.name) continue;
     const full = fold(c.name);
     out.set(full, c.name);

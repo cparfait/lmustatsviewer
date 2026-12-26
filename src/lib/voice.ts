@@ -28,6 +28,7 @@ import {
 } from "@/lib/radioFx";
 import { invoke } from "@tauri-apps/api/core";
 import { normalizeGainFor } from "@/lib/loudness";
+import { ambienceFits } from "@/lib/pitAmbience";
 import i18n from "i18next";
 import { dictLang } from "@/i18n/dicts";
 import { appLog, isTauri } from "@/lib/api";
@@ -291,6 +292,11 @@ export interface SpeakOpts {
    * temps (serveur local lent) au lieu du délai radio de 3 s.
    */
   patient?: boolean;
+  /**
+   * Ambiance du stand sous la voix (D-113) : `true` / `false` l'impose ; sinon toute
+   * annonce qui n'est ni critique ni du spotter y a droit.
+   */
+  ambience?: boolean;
   /** Voix locale seulement (bouton « Tester » de la voix Piper / système). */
   localOnly?: boolean;
   /** Enregistrement embarqué, diffusé avec les mêmes réglages qu'une annonce. */
@@ -645,6 +651,11 @@ function base64ToArrayBuffer(b64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+/** Durée d'ambiance à prévoir pour cette annonce ; 0 = sans ambiance. */
+function ambienceSeconds(item: QueueItem, seconds: number): number {
+  return ambienceFits(item.priority, item.opts?.ambience) ? seconds + 1 : 0;
+}
+
 /** Lecture via Web Speech (repli ou moteur « système »). */
 function playSpeech(item: QueueItem) {
   if (!speechSupported()) {
@@ -694,7 +705,8 @@ function playSpeech(item: QueueItem) {
     pump();
   };
   current = pb;
-  radioStart();
+  // Durée inconnue d'avance : large, le fondu de fin coupe de toute façon.
+  radioStart(true, ambienceSeconds(item, item.text.length * 0.12));
   window.speechSynthesis.speak(u);
 }
 
@@ -780,7 +792,7 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
     pump();
   };
   current = pb;
-  radioStart(!pw);
+  radioStart(!pw, ambienceSeconds(item, buffer.duration));
   // Démarre après le bip d'ouverture (~130 ms) pour l'enchaînement « bip → voix » ;
   // sans habillage radio, il n'y a pas de bip à attendre.
   src.start(ctx.currentTime + (radio ? 0.13 : 0));
@@ -1651,7 +1663,9 @@ export function announce(text: string, lang: string, onEnd?: () => void, opts?: 
  * Ne pas l'employer pour une alerte ni pour « Répète » (qui peut rejouer une alerte).
  */
 export function announceAnswer(text: string, lang: string, onEnd?: () => void, opts?: { patient?: boolean }) {
-  announce(text, lang, onEnd, { cloudOk: true, patient: opts?.patient === true });
+  const patient = opts?.patient === true;
+  // Longue lecture hors course (Coach IA) : pas un échange radio, pas d'ambiance.
+  announce(text, lang, onEnd, { cloudOk: true, patient, ambience: !patient });
 }
 
 /** Phrase toujours dite en voix locale (Piper / voix système) : ni paquet ni voix en ligne. */
@@ -1709,5 +1723,5 @@ export function repeatLast(): boolean {
  * test de la voix locale, même quand la voix en ligne dit aussi les alertes.
  */
 export function previewVoice(text: string, lang: string, opts?: { localOnly?: boolean }) {
-  announce(text, lang, undefined, opts?.localOnly ? { localOnly: true } : undefined);
+  announce(text, lang, undefined, { localOnly: opts?.localOnly === true, ambience: true });
 }

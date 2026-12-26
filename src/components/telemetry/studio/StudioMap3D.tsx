@@ -5,10 +5,17 @@
  * - piste reconstruite (vraie largeur) posée sur le relief, vibreurs aux virages
  *   (à la corde et à l'extérieur de la sortie, placés par la géométrie : le jeu
  *   ne donne pas leur emplacement), ligne de départ en damier, lignes de secteur ;
- * - trajectoire colorée au choix : pédales, vitesse, rapport, gain / perte face
- *   à la référence (`lib/telemetry/studio3d`) ; référence en pointillés ;
- * - repères de freinage : poteau à mon point de freinage et à celui de la
- *   référence, étiquette sur le virage choisi et le suivant ;
+ * - décor sobre (D-111) : bleu nuit de l'app, bords blancs, fondu au loin ; la couleur est
+ *   gardée pour les tours ;
+ * - trajectoires en rubans posés au sol, une couleur par tour ; la mienne peut aussi
+ *   se colorer par pédales, vitesse, rapport, gain / perte (`lib/telemetry/studio3d`) ;
+ * - repères de freinage : barre peinte en travers de la trajectoire, la mienne et celle
+ *   de la référence, étiquette sur le virage choisi et le suivant ; sur le virage choisi,
+ *   aussi frein lâché, point le plus lent et retour à fond (barres courtes) ;
+ * - jusqu'à deux tours de plus (ligne et voiture translucide, une couleur chacun) ;
+ * - vue d'ensemble : murs sous la piste, le relief du circuit se lit (D-112) ;
+ * - à côté de chaque voiture : accélérateur ou frein (%), ma vitesse et mon rapport,
+ *   l'écart de la référence ;
  * - voiture animée : roues qui tournent à la vitesse, roues avant qui braquent
  *   (sens appris sur le tour), disques qui rougeoient et feu stop au freinage ;
  *   fantôme de la référence, écart affiché au-dessus ;
@@ -43,7 +50,11 @@ import {
   bodySlip,
   carModel,
   groundHeights,
+  LAP_COLORS,
+  pedalShown,
   pitchAt,
+  ribbonMesh,
+  roadHeights,
   kerbRuns,
   lineColors,
   nearestPointIndex,
@@ -51,13 +62,28 @@ import {
   tvStations,
   wheelSlipRatio,
   wheelTravel,
+  wallMesh,
   type LineMode,
+  type P3,
+  type Rgb,
 } from "@/lib/telemetry/studio3d";
 
 const Z_SCALE = 1; // relief à l'échelle réelle
 const WHEEL_R = 0.34; // rayon des roues du modèle (m)
 const MAX_STEER = 0.42; // braquage affiché à fond de volant (rad), un peu forcé pour se lire
 const BASE_FOV = 50;
+// Recul de la vue d'ensemble (hauteur, distance), en part de la taille du circuit : il tient entier à l'écran.
+const OVERVIEW = [0.8, 0.95] as const;
+// Ordre dans l'image : contrôle souris (−1), voitures, caméra, étiquettes, puis leur placement à
+// l'écran (0). Placées avant la caméra, les étiquettes flottaient ~100 px trop haut en poursuite.
+const CAR_FRAME = -0.75;
+const CAMERA_FRAME = -0.5;
+const TAG_FRAME = -0.25;
+const LINE_W = 0.45; // largeur des trajectoires peintes au sol (m)
+const LINE_W_ONBOARD = 0.18; // vue embarquée : l'œil est à 1 m du sol
+const EDGE_W = 0.22; // largeur des lignes de bord de piste (m)
+const BAR_HALF = 2.4; // demi-longueur d'une barre de freinage (m)
+const BAR_W = 0.4; // épaisseur d'une barre de freinage (m)
 // Roulis et tangage réels (1° au plus en GT) multipliés pour se voir à l'écran.
 const BODY_GAIN = 3;
 const LOCK_SLIP = -0.15; // roue 15 % plus lente que la voiture : blocage
@@ -73,6 +99,24 @@ export interface BrakeMark {
   refIdx?: number | null;
   /** Texte de l'étiquette (virage choisi et suivant seulement). */
   label?: string | null;
+  /** Repère secondaire (frein lâché, point le plus lent, à fond) : barre plus courte. */
+  minor?: boolean;
+}
+
+/** Tour ajouté à la comparaison, au-delà de la référence. */
+export interface ExtraLap {
+  key: string;
+  pts: Pt[];
+  /** Altitude (m) de chaque point de `pts`. */
+  elevation: number[];
+  color: string;
+  /** Position de sa voiture dans `pts` ; `null` = voiture masquée. */
+  idx: number | null;
+  label: string;
+  /** Rang parmi les tours ajoutés : leurs étiquettes s'empilent au lieu de se couvrir. */
+  rank: number;
+  /** Modèle 3D (`carModel`). */
+  model: string;
 }
 
 export interface StudioMap3DProps {
@@ -99,6 +143,9 @@ export interface StudioMap3DProps {
   refWheelSpeed?: number[][] | null;
   refSusp?: number[][] | null;
   refSpeed?: number[] | null;
+  /** Pédales de la référence (%), indexées comme `refPts`. */
+  refThrottle?: number[] | null;
+  refBrake?: number[] | null;
   /** Distance (m) de chaque échantillon (couleur « gain / perte »). */
   dist: number[];
   /** Écart cumulé face à la référence (s), rapporté au début du tour. */
@@ -110,6 +157,7 @@ export interface StudioMap3DProps {
   ghostLabel?: string | null;
   corners: { idx: number; label: string; focus?: boolean; active?: boolean }[];
   brakeMarks?: BrakeMark[];
+  extras?: ExtraLap[];
   /** Index du début de chaque secteur après le premier. */
   sectorStarts?: number[];
   viewMeters: number;
@@ -277,14 +325,13 @@ function nearestSection(surface: { left: Pt[]; right: Pt[] }, p: Pt): number {
 }
 
 /**
- * Vibreurs rouge et blanc (bandes de 2,5 m), posés au bord du ruban, côté
+ * Vibreurs en deux gris (bandes de 2,5 m ; le rouge est réservé au freinage), posés au bord du ruban, côté
  * extérieur, une géométrie pour tout le circuit (couleur par sommet).
  */
-function kerbGeometry(surface: { left: Pt[]; right: Pt[] }, sy: Float64Array, apexes: Pt[]): THREE.BufferGeometry | null {
+function kerbGeometry(surface: { left: Pt[]; right: Pt[] }, sy: Float64Array, apexes: Pt[], tones: [number, number]): THREE.BufferGeometry | null {
   const pos: number[] = [];
   const col: number[] = [];
-  const RED = [0.8, 0.1, 0.12];
-  const WHITE = [0.92, 0.92, 0.92];
+  const [A, B] = tones.map((v) => [v, v, v]);
   for (const apex of apexes) {
     for (const run of kerbRuns(surface.left, surface.right, apex)) {
       const edge = run.side === "left" ? surface.left : surface.right;
@@ -307,7 +354,7 @@ function kerbGeometry(surface: { left: Pt[]; right: Pt[] }, sy: Float64Array, ap
         };
         const qa = quad(a);
         const qb = quad(b);
-        const c = Math.floor(s / 2.5) % 2 === 0 ? RED : WHITE;
+        const c = Math.floor(s / 2.5) % 2 === 0 ? A : B;
         pos.push(...qa.inner, ...qa.outer, ...qb.inner, ...qa.outer, ...qb.outer, ...qb.inner);
         for (let v = 0; v < 6; v++) col.push(...c);
         s += Math.hypot(edge[b].x - edge[a].x, edge[b].y - edge[a].y);
@@ -482,24 +529,67 @@ function CarBox({ color, opacity = 1 }: { color: string; opacity?: number }) {
   );
 }
 
-/** Poteau de freinage : mât fin, panneau en haut. */
-function BrakePole({ at, color, label, dark }: { at: THREE.Vector3; color: string; label?: string | null; dark: boolean }) {
+/** Couleurs par sommet attendues en espace linéaire (sinon les teintes sortent délavées). */
+const linear = (c: Rgb): Rgb => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace).toArray() as Rgb;
+
+/**
+ * Ruban peint au sol. Dessiné après la piste et les voitures (`order`), sans écrire la profondeur :
+ * les rubans se superposent dans l'ordre voulu, et une voiture ou une bosse devant les cache.
+ */
+function Ribbon({ points, width, color, colors, closed, order }: { points: P3[]; width: number; color?: string; colors?: Rgb[]; closed?: boolean; order: number }) {
+  const geometry = useMemo(() => {
+    const { position, index } = ribbonMesh(points, width, closed);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    if (colors) {
+      const col = new Float32Array(points.length * 6);
+      for (let i = 0; i < points.length; i++) {
+        const c = colors[i] ?? colors[colors.length - 1];
+        col.set([...c, ...c], i * 6);
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    }
+    g.setIndex(index);
+    return g;
+  }, [points, width, closed, colors]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <group position={at}>
-      <mesh position={[0, 2, 0]}>
-        <cylinderGeometry args={[0.08, 0.08, 4, 8]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.35} />
-      </mesh>
-      <mesh position={[0, 4.2, 0]}>
-        <boxGeometry args={[0.9, 0.6, 0.9]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.5} />
-      </mesh>
+    <mesh geometry={geometry} renderOrder={order}>
+      <meshBasicMaterial
+        key={colors ? "vertex" : "flat"}
+        color={colors ? "#ffffff" : color}
+        vertexColors={!!colors}
+        side={THREE.DoubleSide}
+        toneMapped={false}
+        depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-4}
+        polygonOffsetUnits={-4}
+      />
+    </mesh>
+  );
+}
+
+/** Repère de freinage : barre peinte en travers de la trajectoire, étiquette au-dessus. */
+function BrakeBar({ at, heading, color, label, dark, minor }: { at: THREE.Vector3; heading: number; color: string; label?: string | null; dark: boolean; minor?: boolean }) {
+  const half = minor ? BAR_HALF * 0.55 : BAR_HALF;
+  const points = useMemo<P3[]>(() => {
+    const nx = -Math.sin(heading) * half;
+    const nz = Math.cos(heading) * half;
+    return [
+      [at.x - nx, at.y, at.z - nz],
+      [at.x + nx, at.y, at.z + nz],
+    ];
+  }, [at.x, at.y, at.z, heading, half]);
+  return (
+    <>
+      <Ribbon points={points} width={minor ? BAR_W * 0.6 : BAR_W} color={color} order={5} />
       {label && (
-        <Html position={[0, 5.4, 0]} center zIndexRange={[6, 0]} style={{ pointerEvents: "none" }}>
+        <Html position={[at.x, at.y + 1.6, at.z]} center zIndexRange={[6, 0]} style={{ pointerEvents: "none" }}>
           <span
             className={
-              "whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-semibold shadow " +
-              (dark ? "border-white/20 bg-black/75 text-white" : "border-slate-300 bg-white/90 text-slate-800")
+              "whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-semibold shadow " +
+              (dark ? "bg-black/75 text-white" : "bg-white/90 text-slate-800")
             }
             style={{ borderLeft: `3px solid ${color}` }}
           >
@@ -507,7 +597,149 @@ function BrakePole({ at, color, label, dark }: { at: THREE.Vector3; color: strin
           </span>
         </Html>
       )}
+    </>
+  );
+}
+
+/**
+ * Étiquette d'une voiture (accélérateur ou frein en %, `children` devant), à côté d'elle, à sa droite ou à sa gauche à l'écran :
+ * l'écart suit l'angle de vue (voiture vue de côté = étiquette plus loin).
+ */
+function PedalTag({
+  car,
+  side,
+  color,
+  dark,
+  index,
+  throttle,
+  brake,
+  text,
+  children,
+  below,
+}: {
+  car: React.RefObject<THREE.Group | null>;
+  side: 1 | -1;
+  color: string;
+  dark: boolean;
+  /** Index affiché (lissé) de cette voiture. */
+  index: () => number | null | undefined;
+  throttle: readonly number[];
+  brake: readonly number[];
+  text: { throttle: string; brake: string };
+  children?: React.ReactNode;
+  /** Seconde ligne, sous l'étiquette. */
+  below?: React.ReactNode;
+}) {
+  const anchor = useRef<THREE.Group>(null);
+  const el = useRef<HTMLSpanElement>(null);
+  const v = useMemo(() => ({ right: new THREE.Vector3(), fwd: new THREE.Vector3() }), []);
+  useFrame(({ camera }) => {
+    const g = car.current;
+    const a = anchor.current;
+    const i = index();
+    if (!g || !a || i == null) return;
+    v.right.setFromMatrixColumn(camera.matrixWorld, 0);
+    v.fwd.set(0, 0, 1).applyQuaternion(g.quaternion);
+    const along = Math.min(1, Math.abs(v.right.dot(v.fwd)));
+    const reach = along * 2.5 + Math.sqrt(1 - along * along) * 1.05 + 0.35;
+    a.position.copy(g.position).addScaledVector(v.right, reach * side);
+    a.position.y += 0.7;
+    const p = pedalShown(valAt(throttle, i), valAt(brake, i));
+    const label = `${text[p.pedal]} ${p.pct} %`;
+    if (el.current && el.current.textContent !== label) el.current.textContent = label;
+  }, TAG_FRAME);
+  return (
+    <group ref={anchor}>
+      <Html zIndexRange={[6, 0]} style={{ pointerEvents: "none", transform: side > 0 ? "translateY(-50%)" : "translate(-100%, -50%)" }}>
+        <span
+          className={
+            "flex items-baseline gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums " +
+            (dark ? "bg-[#081122]/85 text-white" : "bg-white/90 text-slate-800")
+          }
+        >
+          {children}
+          <span ref={el} style={{ color }} />
+        </span>
+        {below}
+      </Html>
     </group>
+  );
+}
+
+/** Murs sous les deux bords de piste (vue d'ensemble) : plus clairs sur les points hauts, fondus dans le sol. */
+function ReliefWalls({ edges, base, dark }: { edges: P3[][]; base: number; dark: boolean }) {
+  const geometry = useMemo(() => {
+    const [low, high, foot] = (dark ? ["#16233f", "#4a6596", "#0a1428"] : ["#b4bdcc", "#8794aa", "#dbe1ea"]).map((c) => new THREE.Color(c));
+    const pos: number[] = [];
+    const col: number[] = [];
+    const index: number[] = [];
+    for (const edge of edges) {
+      const w = wallMesh(edge, base);
+      const at = pos.length / 3;
+      for (const v of w.position) pos.push(v);
+      for (const u of w.top) {
+        const c = low.clone().lerp(high, u);
+        col.push(c.r, c.g, c.b, foot.r, foot.g, foot.b);
+      }
+      for (const k of w.index) index.push(at + k);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(index);
+    return g;
+  }, [edges, base, dark]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry}>
+      <meshBasicMaterial vertexColors side={THREE.DoubleSide} toneMapped={false} />
+    </mesh>
+  );
+}
+
+/** Un tour de plus : sa ligne peinte au sol et sa voiture translucide, avec son étiquette. */
+function ExtraLapView({ lap, road, surface, lineW, thin, dark }: { lap: ExtraLap; road: { sy: Float64Array } | null; surface: { left: Pt[]; right: Pt[] } | null; lineW: number; thin: number; dark: boolean }) {
+  const pts = useMemo(() => smoothTrack(lap.pts), [lap.pts]);
+  const cum = useMemo(() => cumulative(pts), [pts]);
+  const ground = useMemo(() => {
+    if (!road || !surface) return lap.elevation.map((e) => (e ?? 0) * Z_SCALE);
+    const centers = surface.left.map((L, i) => ({ x: (L.x + surface.right[i].x) / 2, y: (L.y + surface.right[i].y) / 2 }));
+    return groundHeights(pts, centers, road.sy);
+  }, [road, surface, pts, lap.elevation]);
+  const line = useMemo<P3[]>(() => {
+    const y = road && surface ? roadHeights(pts, surface.left, surface.right, road.sy, ground) : ground;
+    return pts.map((p, k) => [p.x, (y[k] ?? 0) + 0.08, p.y]);
+  }, [road, surface, pts, ground]);
+  const group = useRef<THREE.Group>(null);
+  const shown = useRef<number | null>(null);
+  useFrame((_, delta) => {
+    const g = group.current;
+    if (!g || lap.idx == null) return;
+    const prev = shown.current;
+    const f = prev == null || Math.abs(lap.idx - prev) > pts.length * 0.05 ? lap.idx : prev + (lap.idx - prev) * (1 - Math.exp(-Math.min(delta, 0.1) / 0.08));
+    shown.current = f;
+    g.position.copy(p3(pts, ground, f));
+    g.rotation.set(-pitchAt(ground, cum, f), -headingAtDist(pts, cum, f, 8) + Math.PI / 2, 0, "YXZ");
+  }, CAR_FRAME);
+  if (pts.length < 2) return null;
+  return (
+    <>
+      <Ribbon points={line} width={lineW} color={lap.color} order={3} />
+      <Line points={line} color={lap.color} lineWidth={thin} toneMapped={false} renderOrder={3} />
+      {lap.idx != null && (
+        <group ref={group}>
+          <Car color={lap.color} opacity={0.45} model={lap.model} />
+          <Html position={[0, 1.9, 0]} center zIndexRange={[7, 0]} style={{ pointerEvents: "none" }}>
+            <span
+              className={"block whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold shadow " + (dark ? "bg-black/75 text-white" : "bg-white/90 text-slate-800")}
+              style={{ borderLeft: `3px solid ${lap.color}`, transform: `translateY(${-30 - lap.rank * 19}px)` }}
+            >
+              {lap.label}
+            </span>
+          </Html>
+        </group>
+      )}
+    </>
   );
 }
 
@@ -654,7 +886,7 @@ function Animator({
     } else {
       h.gi = null;
     }
-  });
+  }, CAR_FRAME);
   return null;
 }
 
@@ -715,7 +947,7 @@ function CameraRig({
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
     if (!chase && wasChase.current !== chase) {
-      camera.position.set(center.x, center.y + size * 0.6, center.z + size * 0.75);
+      camera.position.set(center.x, center.y + size * OVERVIEW[0], center.z + size * OVERVIEW[1]);
       camera.lookAt(center);
       controls?.target.copy(center);
     }
@@ -831,7 +1063,7 @@ function CameraRig({
     const look = new THREE.Vector3(car.x + fx * back * 0.6, car.y, car.z + fz * back * 0.6);
     target.current.lerp(look, k(0.25));
     camera.lookAt(target.current);
-  });
+  }, CAMERA_FRAME);
   return null;
 }
 
@@ -854,12 +1086,19 @@ function learnSteerSign(pts: Pt[], cum: number[], steering: number[]): number {
 }
 
 export function StudioMap3D(props: StudioMap3DProps) {
-  const { elevation, refElevation, surface, throttle, brake, theme } = props;
+  const { elevation, refElevation, throttle, brake, theme } = props;
   // GPS lissé (marches d'escalier vues de près sinon) ; même nombre de points, indices inchangés.
   const pts = useMemo(() => smoothTrack(props.pts), [props.pts]);
   const refPts = useMemo(() => (props.refPts ? smoothTrack(props.refPts) : null), [props.refPts]);
+  // Bords lissés de la même façon (dents de scie du GPS) ; même nombre de sections.
+  const surface = useMemo(
+    () => (props.surface ? { ...props.surface, left: smoothTrack(props.surface.left, 5), right: smoothTrack(props.surface.right, 5) } : null),
+    [props.surface],
+  );
   const dark = theme === "dark";
-  const bg = dark ? "#05070c" : "#dfe7ef";
+  // Décor bleu nuit de l'app, sans autre teinte : la couleur est gardée pour les tours.
+  const bg = dark ? "#060c18" : "#eceff4";
+  const lap = LAP_COLORS[theme];
   const cum = useMemo(() => cumulative(pts), [pts]);
   // Comportement de la voiture d'après la télémétrie : roues, suspensions, glisse (estimée).
   const wheelSpeed = props.wheelSpeed;
@@ -915,13 +1154,20 @@ export function StudioMap3D(props: StudioMap3DProps) {
     return groundHeights(refPts, centers, road.sy);
   }, [road, surface, refPts, refElevation]);
 
+  // Lignes peintes : posées sur les triangles mêmes de la piste.
+  const paintY = useMemo(() => (road && surface ? roadHeights(pts, surface.left, surface.right, road.sy, ground) : ground), [road, surface, pts, ground]);
+  const refPaintY = useMemo(
+    () => (refPts && road && surface ? roadHeights(refPts, surface.left, surface.right, road.sy, refGround) : refGround),
+    [road, surface, refPts, refGround],
+  );
+
   // Trajectoire colorée selon le mode, juste au-dessus du ruban.
   const traj = useMemo(() => {
-    const n = Math.min(pts.length, ground.length || pts.length);
+    const n = Math.min(pts.length, paintY.length || pts.length);
     const points: [number, number, number][] = [];
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity, sumY = 0;
     for (let i = 0; i < n; i++) {
-      const y = ground[i] ?? 0;
+      const y = paintY[i] ?? 0;
       points.push([pts[i].x, y + 0.08, pts[i].y]);
       minX = Math.min(minX, pts[i].x);
       maxX = Math.max(maxX, pts[i].x);
@@ -933,22 +1179,22 @@ export function StudioMap3D(props: StudioMap3DProps) {
     const center = new THREE.Vector3((minX + maxX) / 2, n ? sumY / n : 0, (minZ + maxZ) / 2);
     const size = Math.max(maxX - minX, maxZ - minZ) || 100;
     return { points, n, center, size, minY: Number.isFinite(minY) ? minY : 0 };
-  }, [pts, ground]);
+  }, [pts, paintY]);
 
   const colors = useMemo(
     () =>
       lineColors(
         props.lineMode,
-        { throttle, brake, speed: props.speed, gear: props.gear, delta: props.delta, dist: props.dist },
+        { throttle, brake, speed: props.speed, gear: props.gear, delta: props.delta, dist: props.dist, lapColor: lap.me },
         traj.n,
-      ),
-    [props.lineMode, throttle, brake, props.speed, props.gear, props.delta, props.dist, traj.n],
+      ).map(linear),
+    [props.lineMode, throttle, brake, props.speed, props.gear, props.delta, props.dist, traj.n, lap.me],
   );
 
   const refLine = useMemo(() => {
     if (!refPts || refPts.length < 2) return null;
-    return refPts.map((p, k) => [p.x, (refGround[k] ?? 0) + 0.12, p.y] as [number, number, number]);
-  }, [refPts, refGround]);
+    return refPts.map((p, k) => [p.x, (refPaintY[k] ?? 0) + 0.08, p.y] as [number, number, number]);
+  }, [refPts, refPaintY]);
 
   useEffect(() => () => road?.geometry.dispose(), [road]);
 
@@ -959,7 +1205,7 @@ export function StudioMap3D(props: StudioMap3DProps) {
   const sectorKey = (props.sectorStarts ?? []).join(",");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const apexPts = useMemo(() => props.corners.map((c) => pointAt(pts, c.idx)), [apexKey, pts]);
-  const kerbs = useMemo(() => (surface && road ? kerbGeometry(surface, road.sy, apexPts) : null), [surface, road, apexPts]);
+  const kerbs = useMemo(() => (surface && road ? kerbGeometry(surface, road.sy, apexPts, dark ? [0.07, 0.32] : [0.35, 0.85]) : null), [surface, road, apexPts, dark]);
   useEffect(() => () => kerbs?.dispose(), [kerbs]);
   const lines = useMemo(() => {
     if (!surface || !road || pts.length < 3) return null;
@@ -1006,6 +1252,7 @@ export function StudioMap3D(props: StudioMap3DProps) {
     }),
     [t],
   );
+  const pedalText = useMemo(() => ({ throttle: t("studio.pedalGas"), brake: t("studio.ch_brake") }), [t]);
   const [manual, setManual] = useState(false);
   const pressing = useRef(false);
   // Nouveau mode de caméra : cadrage automatique.
@@ -1019,11 +1266,25 @@ export function StudioMap3D(props: StudioMap3DProps) {
   const ghostIdx = refPts && props.ghostIdx != null && refPts.length > 1 ? props.ghostIdx : null;
   const ghostStart = ghostIdx != null && refPts ? p3(refPts, refGround, ghostIdx) : null;
 
-  const roadColor = dark ? "#2a3547" : "#b9c3d1";
-  const edgeColor = dark ? "#64748b" : "#8391a5";
-  const groundY = (road?.minY ?? traj.minY) - 2;
+  const roadColor = dark ? "#26334b" : "#a3abb9";
+  const edgeColor = dark ? "#dfe6ee" : "#ffffff";
   const S = traj.size;
+  // Vue d'ensemble : le sol descend, la piste devient une maquette posée dessus (murs de relief).
+  const groundY = (road?.minY ?? traj.minY) - (props.chase ? 2 : Math.max(2, S * 0.015));
+  const edges = useMemo(() => (road ? [road.left, road.right] : null), [road]);
   const onboard = props.chase && props.camMode === "onboard";
+  // De loin, un ruban de 45 cm passe sous le pixel : un trait fin de même couleur garde la ligne visible.
+  const wide = !props.chase || (props.camMode !== "tv" && !onboard && props.viewMeters > 800);
+  const thin = wide ? 2.5 : 1;
+  const lineW = onboard ? LINE_W_ONBOARD : LINE_W;
+  // Fondu : la piste s'efface au loin, jamais la voiture suivie (vue de haut = plus loin d'elle).
+  const fog: [number, number] = !props.chase
+    ? [S * 2, S * 6]
+    : props.camMode === "heli"
+      ? [Math.max(80, props.viewMeters), Math.max(350, props.viewMeters * 3)]
+      : props.camMode === "tv"
+        ? [250, 900]
+        : [Math.max(60, props.viewMeters * 0.2), Math.max(420, props.viewMeters * 1.6)];
 
   const wheel = (e: React.WheelEvent) => {
     if (!props.chase || manual || !props.onZoomWheel) return;
@@ -1039,11 +1300,11 @@ export function StudioMap3D(props: StudioMap3DProps) {
   if (n < 2) return <div className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">GPS —</div>;
 
   return (
-    <div className="absolute inset-0" onWheel={wheel}>
+    <div className="absolute inset-0 isolate" onWheel={wheel}>
       <Canvas
         shadows
         camera={{
-          position: [traj.center.x, traj.center.y + S * 0.6, traj.center.z + S * 0.75],
+          position: [traj.center.x, traj.center.y + S * OVERVIEW[0], traj.center.z + S * OVERVIEW[1]],
           fov: BASE_FOV,
           near: 0.3,
           far: S * 8,
@@ -1051,13 +1312,12 @@ export function StudioMap3D(props: StudioMap3DProps) {
         gl={{ antialias: true }}
       >
         <color attach="background" args={[bg]} />
-        {/* Brume : le circuit se fond au loin, la profondeur se lit. */}
-        <fog attach="fog" args={[bg, props.chase ? Math.max(150, props.viewMeters * 1.2) : S * 2, props.chase ? Math.max(600, props.viewMeters * 4) : S * 6]} />
-        <hemisphereLight args={[dark ? "#b8c6ff" : "#ffffff", dark ? "#1a2416" : "#a7b59a", dark ? 0.7 : 0.9]} />
+        <fog attach="fog" args={[bg, ...fog]} />
+        <hemisphereLight args={["#ffffff", dark ? "#1d2a44" : "#b9bfcc", dark ? 1.1 : 1.1]} />
         <ambientLight intensity={dark ? 0.25 : 0.35} />
         <directionalLight
           ref={light}
-          intensity={dark ? 1.1 : 1.4}
+          intensity={dark ? 1.6 : 1.6}
           castShadow
           shadow-mapSize={[1024, 1024]}
           shadow-camera-left={-14}
@@ -1069,25 +1329,26 @@ export function StudioMap3D(props: StudioMap3DProps) {
           shadow-bias={-0.0004}
         />
 
-        {/* Sol (herbe discrète) sous le circuit ; clic = aller au point du tour. */}
+        {/* Sol uni sous le circuit ; clic = aller au point du tour. */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[traj.center.x, groundY, traj.center.z]} onClick={seek}>
           <planeGeometry args={[S * 6, S * 6]} />
-          <meshStandardMaterial color={dark ? "#0a110d" : "#cfdccb"} roughness={1} />
+          <meshBasicMaterial color={dark ? "#081122" : "#e1e6ed"} toneMapped={false} />
         </mesh>
-        <gridHelper
-          args={[S * 6, Math.round((S * 6) / 50), dark ? "#121c18" : "#c3d0c0", dark ? "#121c18" : "#c3d0c0"]}
-          position={[traj.center.x, groundY + 0.02, traj.center.z]}
-        />
 
         {road && (
           <>
             <mesh geometry={road.geometry} receiveShadow onClick={seek}>
               <meshStandardMaterial color={roadColor} side={THREE.DoubleSide} roughness={0.95} />
             </mesh>
-            <Line points={road.left} color={edgeColor} lineWidth={1.5} />
-            <Line points={road.right} color={edgeColor} lineWidth={1.5} />
+            {[road.left, road.right].map((edge, k) => (
+              <group key={k}>
+                <Ribbon points={edge} width={EDGE_W} color={edgeColor} order={1} />
+                <Line points={edge} color={edgeColor} lineWidth={1} toneMapped={false} transparent opacity={wide ? 0.55 : 0.8} />
+              </group>
+            ))}
           </>
         )}
+        {!props.chase && edges && <ReliefWalls edges={edges} base={groundY} dark={dark} />}
         {kerbs && (
           <mesh geometry={kerbs} receiveShadow>
             <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.8} />
@@ -1100,63 +1361,51 @@ export function StudioMap3D(props: StudioMap3DProps) {
             </mesh>
             {lines.sectors.map((s) => (
               <group key={s.key}>
-                <Line points={s.points} color="#facc15" lineWidth={3} />
+                <Ribbon points={s.points} width={0.5} color={edgeColor} order={2} />
                 <Html position={s.at} center zIndexRange={[4, 0]} style={{ pointerEvents: "none" }}>
-                  <span className="rounded bg-yellow-400/90 px-1 font-mono text-[9px] font-bold text-black">{s.label}</span>
+                  <span className={"rounded px-1 font-mono text-[9px] font-bold " + (dark ? "bg-white/85 text-black" : "bg-slate-700/85 text-white")}>{s.label}</span>
                 </Html>
               </group>
             ))}
           </>
         )}
 
-        <Line points={traj.points} vertexColors={colors} lineWidth={props.chase ? 4 : 2.5} />
+        {/* Une couleur par tour : rubans au sol, la mienne par-dessus. */}
         {refLine && (
-          <Line points={refLine} color={dark ? "#e2e8f0" : "#334155"} lineWidth={1.2} dashed dashSize={4} gapSize={4} transparent opacity={0.7} />
+          <>
+            <Ribbon points={refLine} width={lineW} color={lap.ref} order={3} />
+            <Line points={refLine} color={lap.ref} lineWidth={wide ? 1.5 : thin} toneMapped={false} renderOrder={3} />
+          </>
         )}
+        {(props.extras ?? []).map((x) => (
+          <ExtraLapView key={x.key} lap={x} road={road} surface={surface} lineW={lineW} thin={wide ? 1.5 : thin} dark={dark} />
+        ))}
+        <Ribbon points={traj.points} width={lineW} colors={colors} order={4} />
+        <Line points={traj.points} vertexColors={colors} lineWidth={thin} toneMapped={false} renderOrder={4} />
 
-        {/* Repères de freinage : ambre = moi, violet = référence. */}
+        {/* Repères de freinage, à la couleur de chaque tour. */}
         {(props.brakeMarks ?? []).map((b, k) => (
           <group key={k}>
-            <BrakePole at={p3(pts, ground, b.idx)} color="#f59e0b" label={b.label} dark={dark} />
-            {refPts && b.refIdx != null && (
-              <BrakePole at={p3(refPts, refGround, b.refIdx)} color="#c084fc" dark={dark} />
+            {refPts && refCum && b.refIdx != null && (
+              <BrakeBar at={p3(refPts, refPaintY, b.refIdx, 0.1)} heading={headingAtDist(refPts, refCum, b.refIdx, 8)} color={lap.ref} dark={dark} minor={b.minor} />
             )}
+            <BrakeBar at={p3(pts, paintY, b.idx, 0.1)} heading={headingAtDist(pts, cum, b.idx, 8)} color={lap.me} label={b.label} dark={dark} minor={b.minor} />
           </group>
         ))}
 
-        {/* Fantôme de la référence, translucide, écart au-dessus. */}
+        {/* Fantôme de la référence, translucide. */}
         {ghostStart && refPts && (
           <group ref={ghostRef} position={ghostStart}>
-            <Car color="#c084fc" opacity={0.45} live={ghostLive} model={carModel(props.refCarName ?? props.carName, props.refCarClass ?? props.carClass)} />
-            {props.ghostLabel && (
-              <Html position={[0, 3, 0]} center zIndexRange={[6, 0]} style={{ pointerEvents: "none" }}>
-                <span className="whitespace-nowrap rounded-full bg-purple-500/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white shadow">
-                  {props.ghostLabel}
-                </span>
-              </Html>
-            )}
+            <Car color={lap.ref} opacity={0.45} live={ghostLive} model={carModel(props.refCarName ?? props.carName, props.refCarClass ?? props.carClass)} />
           </group>
         )}
         <group ref={carRef} position={car} rotation={[0, -carHeading + Math.PI / 2, 0]} visible={!onboard}>
-          <Car color="#FFB400" live={carLive} model={carModel(props.carName, props.carClass)} />
-          {!onboard && (
-            <Html position={[0, 2.8, 0]} center zIndexRange={[7, 0]} style={{ pointerEvents: "none" }}>
-              <span className="flex items-baseline gap-1 whitespace-nowrap rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-300 shadow">
-                <span ref={speedEl} className="tabular-nums" />
-                <span className="text-[9px] text-white/60">{unitName("speed")}</span>
-                <span ref={gearEl} className="text-white" />
-              </span>
-              <span
-                ref={gripEl}
-                className="mt-0.5 block whitespace-nowrap rounded px-1 py-px text-center font-sans text-[10px] font-semibold text-white shadow"
-                style={{ display: "none" }}
-              />
-            </Html>
-          )}
+          <Car color={lap.me} live={carLive} model={carModel(props.carName, props.carClass)} />
         </group>
 
-        {/* Numéros de virage, toujours face à l'écran. */}
+        {/* Numéros de virage, face à l'écran ; caméra suivie : seulement ceux des environs (le reste est dans le fondu). */}
         {props.corners.map((c) => {
+          if (props.chase && !c.active && Math.hypot(pts[c.idx].x - car.x, pts[c.idx].y - car.z) > Math.max(500, props.viewMeters * 1.2)) return null;
           const p = p3(pts, ground, c.idx, 6);
           return (
             <Html key={c.label} position={p} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
@@ -1166,7 +1415,7 @@ export function StudioMap3D(props: StudioMap3DProps) {
                   (c.active
                     ? "border-primary bg-primary text-primary-foreground"
                     : c.focus
-                      ? "border-amber-400 bg-black/70 text-amber-300"
+                      ? "border-primary bg-black/70 text-white"
                       : dark
                         ? "border-white/30 bg-black/60 text-white"
                         : "border-slate-400 bg-white/85 text-slate-800")
@@ -1210,6 +1459,45 @@ export function StudioMap3D(props: StudioMap3DProps) {
           refSlide={refSlide}
           gripText={gripText}
         />
+        {/* À côté des voitures : la mienne à droite (vitesse, rapport, pédale), la référence à gauche (écart, pédale). */}
+        {!onboard && (
+          <PedalTag
+            car={carRef}
+            side={1}
+            color={lap.me}
+            dark={dark}
+            index={() => head.current.fi}
+            throttle={throttle}
+            brake={brake}
+            text={pedalText}
+            below={
+              <span
+                ref={gripEl}
+                className="mt-0.5 block w-fit whitespace-nowrap rounded px-1 py-px font-sans text-[10px] font-semibold text-white shadow"
+                style={{ display: "none" }}
+              />
+            }
+          >
+            <span>
+              <span ref={speedEl} /> <span className="text-[9px] opacity-60">{unitName("speed")}</span>
+            </span>
+            <span ref={gearEl} />
+          </PedalTag>
+        )}
+        {ghostStart && (
+          <PedalTag
+            car={ghostRef}
+            side={-1}
+            color={lap.ref}
+            dark={dark}
+            index={() => head.current.gi}
+            throttle={props.refThrottle ?? []}
+            brake={props.refBrake ?? []}
+            text={pedalText}
+          >
+            {props.ghostLabel && <span>{props.ghostLabel}</span>}
+          </PedalTag>
+        )}
         <CameraRig
           head={head}
           pts={pts}

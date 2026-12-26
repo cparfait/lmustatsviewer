@@ -15,6 +15,7 @@ import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText 
 import type { SessionListRow, SetupGroup, SetupSummary, TrackCarSummaryRow } from "@/lib/api";
 import { communityCarIndexText, communityCombos, communityCompareTable, isCommunityCarQuestion, isSetupQuestion, leaderboardCombos, mentionKeywords, mostDrivenCombos, normalizeSpokenClasses, ohneSpeedText, pickBaseSetup, playerVsLeaderText, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
 import { parseCoachChart, splitCharts } from "@/lib/ai/coachCharts";
+import { citedCorners, cornerSpeedChart, type ChartCorner } from "@/lib/ai/cornerCharts";
 import type { PaceBenchmark } from "@/lib/ohne_speed";
 import { addHrefLink, addLapLink, addTrackMention, communityComboHref, splitAnswer, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
@@ -233,6 +234,22 @@ export function run(): void {
     ok(carIdx.includes("Ferrari 296: 70 driver entries on 2 layouts · pace 100.10% (worst layout 100.40%) · pace rank 1/2"), "rythme et rang");
     // Graphiques dans les réponses : bloc ```chart``` retiré du texte, validé, borné.
     const chartAns = 'Tes records :\n```chart\n{"type":"bar","title":"Records","unit":"lap","labels":["Spa","Monza"],"series":[{"name":"Toi","values":[138.2,"107,9"]}]}\n```\nÀ bientôt.\n```json\n{"objectives":[]}\n```';
+    // Courbes tirées des données : virages cités dans la réponse, dans l'ordre où elle en parle.
+    const cc = (n: number, short: string, title: string): ChartCorner => ({ n, short, title, brakeDist: 200, apexDist: 300 });
+    const spaTurns = [cc(1, "T1", "La Source (T1)"), cc(2, "T2-4", "Eau Rouge / Raidillon (T2-4)"), cc(5, "T10", "Pouhon (T10)"), cc(6, "C6", "C6")];
+    const cited = (s: string) => citedCorners(s, spaTurns).map((c) => c.short);
+    eq(cited("Au Pouhon tu lèves trop, puis à La Source tu freines tôt."), ["T10", "T1"], "noms, dans l'ordre de la réponse");
+    eq(cited("Freine plus tard en T3."), ["T2-4"], "numéro compris dans un groupe");
+    eq(cited("Le T10 est propre."), ["T10"], "T10 n'est pas T1");
+    eq(cited("À EAU ROUGE, garde le pied."), ["T2-4"], "sans la casse");
+    eq(cited("Ton rythme est régulier, 6 tours propres."), [], "aucun virage cité : aucune courbe");
+    eq(cited("La Source, Raidillon, Pouhon").length, 2, "deux courbes au plus");
+    const tr = { dist: Array.from({ length: 100 }, (_, i) => i * 10), speed: Array.from({ length: 100 }, (_, i) => 100 + Math.abs(i - 30)) };
+    const names = { title: "x", me: "Tour", ref: "Réf", unit: "km/h", convert: (v: number) => v };
+    const drawn = cornerSpeedChart(spaTurns[0], tr, tr, names);
+    eq([drawn?.series.length, drawn?.labels[0], drawn?.labels[40]], [2, "-160", "180"], "mètres autour du point le plus lent");
+    eq(cornerSpeedChart(spaTurns[0], tr, null, names)?.series.length, 1, "sans référence : mon tour seul");
+    eq(cornerSpeedChart(spaTurns[0], { dist: [], speed: [] }, null, names), null, "sans trace : pas de courbe");
     const sc = splitCharts(chartAns);
     eq(sc.charts.length, 1, "un graphique lu");
     ok(sc.charts[0].unit === "lap" && sc.charts[0].series[0].values[1] === 107.9, "valeur « 107,9 » lue");

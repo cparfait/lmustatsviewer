@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { previewVoice } from "@/lib/voice";
 import { getMessageText } from "@/lib/voiceMessages";
 
-export function VoiceTestButton() {
+/** `text` : phrase plus longue (ambiance du stand : le temps d'entendre passer une voiture). */
+export function VoiceTestButton({ text }: { text?: string }) {
   const { t, i18n } = useTranslation();
   return (
     <Button
@@ -19,7 +20,7 @@ export function VoiceTestButton() {
       variant="outline"
       className="h-8 shrink-0 gap-1.5"
       onClick={() =>
-        previewVoice(getMessageText(i18n.language.slice(0, 2), "vFlagGreen").split("|")[0].trim(), i18n.language)
+        previewVoice(text ?? getMessageText(i18n.language.slice(0, 2), "vFlagGreen").split("|")[0].trim(), i18n.language)
       }
     >
       <Play className="h-3.5 w-3.5" />

@@ -105,6 +105,7 @@ import { VoiceDownloads } from "@/components/VoiceDownloads";
 import { SpeechModels } from "@/components/onboarding/SpeechModels";
 import { usePiperPick } from "@/lib/usePiperPick";
 import { RADIO_STYLES, toRadioStyle } from "@/lib/radioFx";
+import { MAX_AMBIENCE_VOLUME } from "@/lib/pitAmbience";
 import { ThemePicker } from "@/components/ThemePicker";
 import { system, config as configApi, indexer, queries } from "@/lib/api";
 import { isTauri } from "@/lib/api";
@@ -537,6 +538,8 @@ export function ConfigV2() {
   const micReady = useAppStore((s) => s.micReady);
   const wakeWordEnabled = useAppStore((s) => s.wakeWordEnabled);
   const radioStyleSetting = useAppStore((s) => s.radioStyle);
+  const pitAmbience = useAppStore((s) => s.pitAmbience);
+  const pitAmbienceVolume = useAppStore((s) => s.pitAmbienceVolume);
   const pttBeeps = useAppStore((s) => s.pttBeeps);
   const indexing = useAppStore((s) => s.indexing);
   const indexReport = useAppStore((s) => s.indexReport);
@@ -1830,6 +1833,46 @@ export function ConfigV2() {
                                   phrase du paquet (drapeau vert), pour que Derek la dise lui-même
                                   au lieu de Piper ; la voix de l'ordinateur ou en ligne la dit aussi. */}
                               <VoiceTestButton />
+                            </div>
+                          </div>
+                        )}
+                        {/* Ambiance du stand sous la voix (D-113) : fait partie de l'effet radio. */}
+                        {voiceRadio && (
+                          <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium leading-tight">
+                                <HelpTip content={t("config.pitAmbienceTip")}>{t("config.pitAmbience")}</HelpTip>
+                              </div>
+                              <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
+                                {t("config.pitAmbienceDesc")}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {pitAmbience && (
+                                <>
+                                  <input
+                                    type="range"
+                                    min={0}
+                                    max={MAX_AMBIENCE_VOLUME}
+                                    step={0.05}
+                                    value={pitAmbienceVolume}
+                                    aria-label={t("config.pitAmbienceVolume")}
+                                    onChange={(e) =>
+                                      void useAppStore.getState().setPitAmbienceVolume(Number(e.target.value))
+                                    }
+                                    className="w-32 accent-primary cursor-pointer"
+                                  />
+                                  <span className="text-xs tabular-nums w-10 text-right text-muted-foreground">
+                                    {Math.round(pitAmbienceVolume * 100)}%
+                                  </span>
+                                </>
+                              )}
+                              <Switch
+                                checked={pitAmbience}
+                                onCheckedChange={(v) => void useAppStore.getState().setPitAmbience(v)}
+                                className="shrink-0"
+                              />
+                              <VoiceTestButton text={t("onboardingVoice.testCapabilities")} />
                             </div>
                           </div>
                         )}

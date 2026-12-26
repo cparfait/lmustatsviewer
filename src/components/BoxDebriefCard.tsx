@@ -21,6 +21,7 @@ export function BoxDebriefCard() {
   const [busy, setBusy] = useState(false);
   if (!p) return null;
   const w = p.report.worst;
+  const shift = p.report.frontTransfer != null && p.prevTransfer != null ? p.report.frontTransfer - p.prevTransfer : null;
 
   const apply = async () => {
     if (!p.entry || !p.svm || !p.rec || !w) return;
@@ -55,6 +56,12 @@ export function BoxDebriefCard() {
           <X className="h-4 w-4" />
         </button>
       </div>
+      {p.report.frontTransfer != null && (
+        <p className="mb-1.5 text-xs text-muted-foreground">
+          {t("lab.debrief.transfer", { front: p.report.frontTransfer.toFixed(1) })}
+          {shift != null && Math.abs(shift) >= 0.5 && ` ${t("lab.debrief.transferDiff", { d: `${shift > 0 ? "+" : "−"}${Math.abs(shift).toFixed(1)}` })}`}
+        </p>
+      )}
       {!w ? (
         <p className="text-muted-foreground">{t("lab.debrief.balanced", { laps: p.report.laps })}</p>
       ) : (

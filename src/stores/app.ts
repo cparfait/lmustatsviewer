@@ -20,7 +20,8 @@ import { initVoiceOverrides, segmentTemplates } from "@/lib/voiceMessages";
 import { METRIC, gameUnits, parseUnitChoice, resolveUnits, setUnits, type UnitChoice, type Units } from "@/lib/units";
 import { initCommandOverrides } from "@/lib/spotterCommands";
 import { setAsciiSetupNames } from "@/lib/setupVersion";
-import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, MAX_BEEP_VOLUME, setBeepVolume, type RadioStyle } from "@/lib/radioFx";
+import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, MAX_BEEP_VOLUME, setBeepVolume, setPitAmbience, setPitAmbienceVolume, type RadioStyle } from "@/lib/radioFx";
+import { MAX_AMBIENCE_VOLUME } from "@/lib/pitAmbience";
 import { resetRecordsDigestCache } from "@/lib/ai/context/records-context";
 import { setRaceStopSource } from "@/lib/lmuRest";
 import { setFreeFallbackSource } from "@/lib/ai/freeFallback";
@@ -274,6 +275,10 @@ interface AppState {
   classPositions: boolean;
   /** Profil de l'effet radio : `pitwall` « Radio stand » (défaut), profils plus sales, ou `classic` (historique). */
   radioStyle: RadioStyle;
+  /** Ambiance du stand sous la voix de l'ingénieur (D-113, défaut coupée). */
+  pitAmbience: boolean;
+  /** Volume de cette ambiance par rapport à la voix (0–2, défaut 1). */
+  pitAmbienceVolume: number;
   /** Bips du push-to-talk (1000 Hz ouverture / 700 Hz envoi). */
   pttBeeps: boolean;
   /**
@@ -516,6 +521,8 @@ interface AppState {
   setAnnounceEverywhere: (v: boolean) => Promise<void>;
   setClassPositions: (v: boolean) => Promise<void>;
   setRadioStyleSetting: (s: RadioStyle) => Promise<void>;
+  setPitAmbience: (v: boolean) => Promise<void>;
+  setPitAmbienceVolume: (v: number) => Promise<void>;
   setPttBeeps: (v: boolean) => Promise<void>;
   setRadioQuietZones: (v: boolean) => Promise<void>;
   setRadioPhases: (v: boolean) => Promise<void>;
@@ -656,6 +663,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   announceEverywhere: true,
   classPositions: true,
   radioStyle: "pitwall",
+  pitAmbience: false,
+  pitAmbienceVolume: 1,
   pttBeeps: true,
   radioQuietZones: true,
   radioPhases: true,
@@ -795,6 +804,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     const voiceRadio = cfg.voice_radio !== "false";
     // « Radio stand » par défaut ; « Classique » seulement si choisi explicitement.
     const radioStyle: RadioStyle = toRadioStyle(cfg.voice_radio_style);
+    const pitAmbience = cfg.voice_pit_ambience === "true";
+    const pitAmbienceVolume =
+      cfg.voice_pit_ambience_volume != null && Number(cfg.voice_pit_ambience_volume) >= 0
+        ? Math.min(MAX_AMBIENCE_VOLUME, Number(cfg.voice_pit_ambience_volume))
+        : 1;
     // Fournisseurs custom : définitions (JSON non secret) + clé chiffrée chacun.
     const aiCustomProviders: CustomProviderDef[] = (() => {
       try {
@@ -882,6 +896,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     setBeepVolume(beepVolume);
     setRadioEnabled(voiceRadio);
     setRadioStyle(radioStyle);
+    setPitAmbienceVolume(pitAmbienceVolume);
+    void setPitAmbience(pitAmbience);
     setSpeechReplay(cfg.voice_replay !== "false");
     setTalkSilence(cfg.voice_quiet_zones !== "false");
     initVoiceOverrides(cfg.voice_overrides);
@@ -1004,6 +1020,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       announceEverywhere: cfg.voice_everywhere !== "false",
       classPositions: cfg.voice_class_positions !== "false",
       radioStyle,
+      pitAmbience,
+      pitAmbienceVolume,
       pttBeeps: cfg.ptt_beeps !== "false",
       radioQuietZones: cfg.voice_quiet_zones !== "false",
       radioPhases: cfg.voice_race_phases !== "false",
@@ -1581,6 +1599,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     setRadioStyle(s);
     await config.set("voice_radio_style", s);
     set({ radioStyle: s });
+  },
+
+  setPitAmbience: async (v) => {
+    void setPitAmbience(v);
+    await config.set("voice_pit_ambience", v ? "true" : "false");
+    set({ pitAmbience: v });
+  },
+
+  setPitAmbienceVolume: async (v) => {
+    setPitAmbienceVolume(v);
+    await config.set("voice_pit_ambience_volume", String(v));
+    set({ pitAmbienceVolume: v });
   },
 
   setPttBeeps: async (v) => {

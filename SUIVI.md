@@ -143,7 +143,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-91 | Partage de setups actif avec le partage de classement, plus d'option à part (2026-12-18) | [D-91-partage-de-setups-avec-le-classement.md](docs/decisions/D-91-partage-de-setups-avec-le-classement.md) |
 | D-92 | Perte au stand mesurée à l'horloge de la séance sur les tours touchés par l'arrêt, à chaque arrêt, même enchaînés (2026-12-18) | [D-92-perte-au-stand-mesuree-dans-la-voie.md](docs/decisions/D-92-perte-au-stand-mesuree-dans-la-voie.md) |
 | D-93 | Données de course de la communauté : arrêts, conso et usure en résumé, dernier recours après les mesures du joueur (2026-12-18) | [D-93-donnees-de-course-de-la-communaute.md](docs/decisions/D-93-donnees-de-course-de-la-communaute.md) |
-| D-94 | Un seul numéro de virage partout (radio, carte, télémétrie), posé à sa position et contrôlé sur le tracé ; quatre tracés de plus livrés avec l'app (2026-12-18) | [D-94-numeros-de-virages-uniques.md](docs/decisions/D-94-numeros-de-virages-uniques.md) |
+| D-94 | Un seul numéro de virage partout (radio, carte, télémétrie), posé à sa position et contrôlé sur le tracé ; quatre tracés de plus livrés avec l'app ; sources WEC, ELMS, IMSA ou circuit, jamais la F1 (2026-12-18, précisé le 2026-12-26) | [D-94-numeros-de-virages-uniques.md](docs/decisions/D-94-numeros-de-virages-uniques.md) |
 | D-95 | Page d'administration du site à l'adresse `/cris` : connexion Steam réservée, lecture seule (2026-12-18) | [D-95-page-d-administration-du-site.md](docs/decisions/D-95-page-d-administration-du-site.md) |
 | D-96 | Zones de freinage de la communauté : quelques nombres par virage sur le meilleur tour, jamais la télémétrie (2026-12-18) | [D-96-zones-de-freinage-de-la-communaute.md](docs/decisions/D-96-zones-de-freinage-de-la-communaute.md) |
 | D-97 | Métrique ou impérial partout : tout reste calculé et envoyé en métrique, conversion à l'affichage, à la saisie et à la voix (2026-12-18) | [D-97-metrique-ou-imperial.md](docs/decisions/D-97-metrique-ou-imperial.md) |
@@ -160,6 +160,9 @@ Construire la **V3** de LMU Stats Viewer :
 | D-108 | Niveau OhneSpeed : la feuille OhneSpeed par défaut, la base communautaire au choix (2026-12-19) | [D-108-niveau-ohnespeed-sur-la-feuille.md](docs/decisions/D-108-niveau-ohnespeed-sur-la-feuille.md) |
 | D-109 | Course au temps : les arrêts à venir du leader et du joueur sont déduits du temps restant (2026-12-22) | [D-109-arrets-a-venir-course-au-temps.md](docs/decisions/D-109-arrets-a-venir-course-au-temps.md) |
 | D-110 | Supertonic 3 essayé et écarté : Derek sous Piper reste la voix (2026-12-26) | [D-110-supertonic-3-ecarte.md](docs/decisions/D-110-supertonic-3-ecarte.md) |
+| D-111 | Studio 3D : décor sobre, une couleur par tour (rose et cyan de l'app), lignes et repères peints au sol (2026-12-26) | [D-111-studio-3d-habillage.md](docs/decisions/D-111-studio-3d-habillage.md) |
+| D-112 | Studio : quatre repères par virage, quatre tours au plus, relief ; courbes du coach tirées des données ; transfert de charge au box (2026-12-26) | [D-112-studio-quatre-tours-et-reperes.md](docs/decisions/D-112-studio-quatre-tours-et-reperes.md) |
+| D-113 | Ambiance du stand derrière l'ingénieur : sons calculés par l'app, jamais ceux du jeu, coupée par défaut, jamais sur l'urgent (2026-12-26) | [D-113-ambiance-du-stand.md](docs/decisions/D-113-ambiance-du-stand.md) |
 
 ---
 

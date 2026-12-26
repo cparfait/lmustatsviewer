@@ -10,8 +10,19 @@
  *   - un **« roger beep »** double à la fin de la transmission.
  *
  * Tout est synthétisé à la volée (oscillateurs + bruit blanc filtré) : aucun
- * fichier audio, hors-ligne.
+ * fichier audio, hors-ligne. L'ambiance du stand (option, D-113) vient de `pitAmbience.ts`.
  */
+
+import {
+  MAX_AMBIENCE_VOLUME,
+  buildAmbienceBank,
+  nextScene,
+  playAmbience,
+  refreshAmbienceBank,
+  type AmbienceBank,
+  type AmbiencePlayback,
+  type AmbienceScene,
+} from "@/lib/pitAmbience";
 
 let ctx: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
@@ -298,12 +309,90 @@ function fadeStatic(c: AudioContext, when: number) {
   staticGain = null;
 }
 
+// ── Ambiance du stand (option, coupée par défaut) ────────────────────────────
+
+let ambienceOn = false;
+let ambienceVolume = 1;
+let ambienceGain: GainNode | null = null;
+let ambienceBank: AmbienceBank | null = null;
+let ambienceBuild: Promise<void> | null = null;
+let ambience: AmbiencePlayback | null = null;
+let ambienceScene: AmbienceScene | null = null;
+
+/** Prépare les sons dès l'activation : le premier message les trouve prêts. */
+function prepareAmbience(): Promise<void> {
+  if (ambienceBank) return Promise.resolve();
+  const c = ac();
+  if (!c) return Promise.resolve();
+  ambienceBuild ??= buildAmbienceBank(c)
+    .then((b) => {
+      ambienceBank = b;
+    })
+    .catch(() => {
+      /* sans ambiance : la voix passe quand même */
+    })
+    .finally(() => {
+      ambienceBuild = null;
+    });
+  return ambienceBuild;
+}
+
+export function setPitAmbience(on: boolean): Promise<void> {
+  ambienceOn = on;
+  if (on) return prepareAmbience();
+  ambience?.stop();
+  ambience = null;
+  return Promise.resolve();
+}
+
+/** Volume de l'ambiance par rapport à la voix (0 – `MAX_AMBIENCE_VOLUME`). */
+export function setPitAmbienceVolume(v: number) {
+  ambienceVolume = Math.max(0, Math.min(MAX_AMBIENCE_VOLUME, v));
+  if (ambienceGain) ambienceGain.gain.value = ambienceVolume;
+}
+
+/**
+ * Bande passante de l'ambiance : plus de grave que la voix, sinon un moteur d'endurance perd
+ * son grondement et ne garde que le sifflement (« trop F1 ») ; aigus adoucis, c'est loin.
+ */
+function radioBand(): { low: number; high: number } {
+  return { low: 90, high: Math.min(2600, style === "classic" ? 2700 : PROFILES[style].high) };
+}
+
+function startAmbience(c: AudioContext, seconds: number) {
+  ambience?.stop();
+  ambience = null;
+  if (!ambienceOn || ambienceVolume <= 0) return;
+  if (!ambienceBank) {
+    void prepareAmbience(); // pas prête : ce message part sans
+    return;
+  }
+  if (!ambienceGain) {
+    ambienceGain = c.createGain();
+    ambienceGain.gain.value = ambienceVolume;
+    ambienceGain.connect(master(c));
+  }
+  ambienceScene = nextScene(ambienceScene);
+  ambience = playAmbience(c, ambienceBank, ambienceGain, c.currentTime, seconds, radioBand(), ambienceScene);
+}
+
+function fadeAmbience(when: number) {
+  if (!ambience) return;
+  ambience.fade(when);
+  ambience = null;
+  // Une voiture neuve pour la suite : la banque ne tourne jamais en rond.
+  setTimeout(() => {
+    if (ambienceOn && ambienceBank && ctx) refreshAmbienceBank(ctx, ambienceBank);
+  }, 400);
+}
+
 /**
  * Début de transmission : clic + bip d'ouverture + souffle entrant. `withStatic`
  * à false (profil « Radio stand », souffle déjà dans le tampon de voix) : bips
- * seuls, sans lit de souffle.
+ * seuls, sans lit de souffle. `ambienceSeconds` : durée prévue du message, avec
+ * l'ambiance du stand dessous si elle est activée (0 = jamais, message urgent).
  */
-export function radioStart(withStatic = true) {
+export function radioStart(withStatic = true, ambienceSeconds = 0) {
   if (!enabled) return;
   const c = ac();
   if (!c) return;
@@ -313,6 +402,7 @@ export function radioStart(withStatic = true) {
   // Lit de souffle discret sous la voix (le « côté casque ») — niveau bas pour ne
   // pas couvrir la parole ; démarre avec la voix (~130 ms après le bip).
   if (withStatic) startStatic(c, t0 + 0.13, 0.02);
+  if (ambienceSeconds > 0) startAmbience(c, ambienceSeconds);
 }
 
 /** Fin de transmission : « roger beep » double + fondu du souffle. */
@@ -327,18 +417,23 @@ export function radioEnd() {
   beep(c, 1700, t0, 0.05, 0.1);
   beep(c, 1250, t0 + 0.08, 0.08, 0.1);
   fadeStatic(c, t0);
+  fadeAmbience(t0);
 }
 
 /** Coupe le souffle sans « roger beep » (cas d'une annonce interrompue). */
 export function radioInterrupt() {
   const c = ac();
-  if (c) fadeStatic(c, c.currentTime);
-  else stopStaticNow();
+  if (c) {
+    fadeStatic(c, c.currentTime);
+    fadeAmbience(c.currentTime);
+  } else cancelRadio();
 }
 
 /** Coupe immédiatement toute l'ambiance (désactivation / changement de session). */
 export function cancelRadio() {
   stopStaticNow();
+  ambience?.stop();
+  ambience = null;
 }
 
 // ── Profil « Radio stand » (défaut) ──────────────────────────────────────────

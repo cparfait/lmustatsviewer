@@ -7,6 +7,7 @@
  * ce qui manque pour une analyse fine par virage.
  */
 
+import { COACH_CHART_HINT } from "../coachCharts";
 import { formatTime } from "../../utils";
 import type { TelemetryMeta, TelemetryChannelData } from "../../api";
 import { cachedConfigFlag, FLAG_OFFICIAL_LAPS } from "../../configFlag";
@@ -207,5 +208,6 @@ export function buildTelemetryContext(
   }
   if (!setupText || !setupText.trim()) lines.push("- Car setup (.svm): not linked.");
 
+  lines.push("", "## Charts", COACH_CHART_HINT);
   return { text: lines.join("\n"), carClass: info.car_class, hasLaps: laps.length > 0 };
 }

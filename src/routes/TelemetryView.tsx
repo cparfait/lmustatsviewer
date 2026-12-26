@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { TelemetryLabPanel } from "@/components/TelemetryLabPanel";
 import { TelemetryLoading } from "@/components/telemetry/TelemetryLoading";
 import { TelemetrySetupCard } from "@/components/telemetry/TelemetrySetupCard";
-import { Loader2, ArrowLeft, Play, Pause, ChevronDown, ChevronUp, LocateFixed, AlertTriangle, Link2, Clapperboard } from "lucide-react";
+import { Loader2, ArrowLeft, Play, Pause, ChevronDown, ChevronUp, LocateFixed, AlertTriangle, Link2, Clapperboard, X } from "lucide-react";
 import { cornerLabels, cornersFromLap, gpsOutline } from "@/lib/telemetry/cornerNumbers";
 import { TelemetryStudio } from "@/components/telemetry/studio/TelemetryStudio";
 import { Card, CardContent } from "@/components/ui/card";
@@ -67,6 +67,8 @@ import { sessionTypeLabel } from "@/lib/sessionLabels";
 import { FLAG_CHASSIS_LANES, FLAG_CORNER_BUBBLE, FLAG_EVIDENCE_CARDS, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_PEAK_PEDALS, FLAG_TELEM_LINK, useConfigFlag } from "@/lib/configFlag";
 import { completeLaps, fastestOfficialLap, lapStatuses } from "@/lib/telemetry/officialLaps";
 import { brakeZoneEvidence } from "@/lib/telemetry/brakeZone";
+import { resampleByDist } from "@/lib/telemetry/studioGeom";
+import { EXTRA_COLORS, MAX_EXTRAS } from "@/lib/telemetry/studio3d";
 import { axleLane, RIDE_TO_MM } from "@/lib/telemetry/chassisLanes";
 import { cornerAdvice } from "@/lib/telemetry/cornerAdvice";
 
@@ -206,6 +208,9 @@ function cornerZoomWindow(
   const end = Math.min(dist[dist.length - 1] ?? 0, (dist[apexIdx] ?? 0) + 150);
   return end > start ? [start, end] : null;
 }
+
+/** Clé d'un tour ajouté à la comparaison. */
+const extraKeyOf = (e: { path: string; lap: number }) => `${e.path}|${e.lap}`;
 
 export function TelemetryView() {
   const { t } = useTranslation();
@@ -495,25 +500,56 @@ export function TelemetryView() {
     };
   }, [refPath, refLap, viewChannels]);
 
+  // Tours ajoutés à la comparaison (vue Studio) : pris dans l'enregistrement ou dans celui de la référence.
+  const [extraLaps, setExtraLaps] = useState<{ path: string; lap: number }[]>([]);
+  const [extraData, setExtraData] = useState<Record<string, TelemetryChannelData>>({});
+  useEffect(() => {
+    setExtraLaps([]);
+    setExtraData({});
+  }, [path, refPath]);
+  useEffect(() => {
+    let cancelled = false;
+    for (const e of extraLaps) {
+      const key = extraKeyOf(e);
+      telemetry
+        .getChannels(e.path, viewChannels, e.lap, 4000)
+        .then((d) => !cancelled && setExtraData((prev) => ({ ...prev, [key]: d })))
+        .catch(() => !cancelled && setExtraLaps((prev) => prev.filter((x) => extraKeyOf(x) !== key)));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [extraLaps, viewChannels]);
+  const studioExtras = useMemo(
+    () =>
+      extraLaps.flatMap((e) => {
+        const m = e.path === path ? meta : refMeta;
+        const d = extraData[extraKeyOf(e)];
+        // Devenu mon tour ou la référence : déjà affiché.
+        const shown = (e.path === path && e.lap === lap) || (e.path === refPath && e.lap === refLap);
+        if (!m || !d || shown) return [];
+        const info = m.laps.find((l) => l.lap === e.lap);
+        return [
+          {
+            key: extraKeyOf(e),
+            lap: e.lap,
+            driver: m.info.driver,
+            lapTime: (officialOn ? info?.game_time : null) ?? info?.duration ?? null,
+            carName: m.info.car_model || m.info.car_name,
+            carClass: m.info.car_class,
+            data: d,
+          },
+        ];
+      }),
+    [extraLaps, extraData, meta, refMeta, path, refPath, lap, refLap, officialOn],
+  );
+
   // ── Comparaison (réalignement par distance) ──────────────────────────────────
   const compare = useMemo(() => {
     if (lap === null || !data || !refData) return null;
     const target = data.dist;
     if (target.length < 2 || refData.dist.length < 2) return null;
-    const resample = (rd: number[], rv: number[]): number[] => {
-      const out = new Array<number>(target.length);
-      let j = 0;
-      for (let k = 0; k < target.length; k++) {
-        const d = target[k];
-        while (j < rd.length - 1 && rd[j + 1] < d) j++;
-        const d0 = rd[j];
-        const d1 = rd[j + 1] ?? d0;
-        const v0 = rv[j];
-        const v1 = rv[j + 1] ?? v0;
-        out[k] = v0 + (v1 - v0) * (d1 > d0 ? (d - d0) / (d1 - d0) : 0);
-      }
-      return out;
-    };
+    const resample = (rd: number[], rv: number[]): number[] => resampleByDist(target, rd, rv);
     const map: Record<string, number[]> = {};
     refData.channels.forEach((c) => {
       map[c.name] = resample(refData.dist, c.values[0]);
@@ -773,6 +809,25 @@ export function TelemetryView() {
     const ch = (n: string) => refData.channels.find((c) => c.name === n)?.values[0] ?? [];
     return { dist: refData.dist, speed: ch("Ground Speed"), brake: ch("Brake Pos") };
   }, [refData, comparing]);
+
+  // Traces remises au coach IA : il parle d'un virage, l'app en dessine la vitesse.
+  const coachTraces = useMemo(
+    () =>
+      curTrace && corners.length
+        ? {
+            cur: curTrace,
+            ref: refTrace,
+            corners: corners.map((c) => ({
+              n: c.n,
+              short: cornerNames.short.get(c.n) ?? `T${c.n}`,
+              title: cornerNames.full.get(c.n) ?? `T${c.n}`,
+              brakeDist: c.brakeDist,
+              apexDist: c.apexDist ?? curTrace.dist[c.apexIdx] ?? c.brakeDist,
+            })),
+          }
+        : null,
+    [curTrace, refTrace, corners, cornerNames],
+  );
 
   // ── « Ton ingénieur » sur le virage choisi (réglage) : faits mesurés + piste à essayer ──
   const cornerBubble = useMemo(() => {
@@ -1046,6 +1101,55 @@ export function TelemetryView() {
                       })}
                   />
                 )}
+                {/* Troisième et quatrième tours, dans le Studio seulement. */}
+                {studio && refPath && refMeta && refLap !== null && (
+                  <>
+                    {extraLaps.map((e, k) => (
+                      <div key={extraKeyOf(e)} className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-xs">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: EXTRA_COLORS[theme][k] }} />
+                        <span className="truncate">{t("telemetry.lapN", { n: e.lap })}</span>
+                        <button
+                          type="button"
+                          onClick={() => setExtraLaps((prev) => prev.filter((x) => x !== e))}
+                          className="ml-auto text-muted-foreground hover:text-foreground"
+                          aria-label={t("studio.removeLap")}
+                          title={t("studio.removeLap")}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {extraLaps.length < MAX_EXTRAS && (
+                      <Select
+                        value=""
+                        onValueChange={(v) => {
+                          const cut = v.indexOf("|");
+                          if (cut < 0) return;
+                          const from = v.slice(0, cut) === "ref" ? refPath : path;
+                          if (from) setExtraLaps((prev) => [...prev, { path: from, lap: Number(v.slice(cut + 1)) }]);
+                        }}
+                        ariaLabel={t("studio.addLap")}
+                        className="h-8 border-border"
+                        options={[
+                          { value: "", label: t("studio.addLap") },
+                          ...[
+                            { src: "ref", file: refPath, m: refMeta },
+                            ...(refPath !== path ? [{ src: "cur", file: path, m: meta }] : []),
+                          ].flatMap(({ src, file, m }) =>
+                            m.laps
+                              .filter((l) => !(file === path && l.lap === lap) && !(file === refPath && l.lap === refLap) && !extraLaps.some((e) => e.path === file && e.lap === l.lap))
+                              .map((l) => ({
+                                value: `${src}|${l.lap}`,
+                                label:
+                                  `${t("telemetry.lapN", { n: l.lap })} — ${formatGap((officialOn ? l.game_time : null) ?? l.duration)}` +
+                                  (refPath !== path ? ` · ${src === "ref" ? t("telemetry.refCol") : t("telemetry.sameSession")}` : ""),
+                              })),
+                          ),
+                        ]}
+                      />
+                    )}
+                  </>
+                )}
                 {refMismatch && (
                   <div className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-600 dark:text-amber-400">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -1068,6 +1172,7 @@ export function TelemetryView() {
         refMeta={refMeta}
         data={data}
         refData={comparing ? refData : null}
+        extras={studioExtras}
         lap={lap}
         refLap={refLap}
         lapTime={lapDetail?.cur.lap ?? null}
@@ -1183,7 +1288,7 @@ export function TelemetryView() {
         {aiCoachEnabled && meta && (
           <Card>
             <CardContent className="p-3">
-              <TelemetryCoachPanel meta={meta} analysis={analysis} />
+              <TelemetryCoachPanel meta={meta} analysis={analysis} traces={coachTraces} />
             </CardContent>
           </Card>
         )}

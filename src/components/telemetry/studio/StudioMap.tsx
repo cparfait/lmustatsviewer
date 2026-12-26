@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LAP_COLORS } from "@/lib/telemetry/studio3d";
 import {
   bounds,
   cumulative,
@@ -37,6 +38,8 @@ export interface StudioMapProps {
   idx: number;
   /** Index du fantôme (référence au même instant) dans `refPts`. */
   ghostIdx?: number | null;
+  /** Tours ajoutés à la comparaison : ligne fine et rond de la même couleur. */
+  extras?: { key: string; pts: Pt[]; color: string; idx: number | null }[];
   corners: { idx: number; label: string; focus?: boolean; active?: boolean }[];
   /** Largeur visible (m) en poursuite. */
   viewMeters: number;
@@ -130,6 +133,18 @@ export function StudioMap(props: StudioMapProps) {
     return { runs, road, ref };
   }, [pts, refPts, surface, throttle, brake]);
 
+  const extraKey = (props.extras ?? []).map((x) => x.key).join("|");
+  const extraPaths = useMemo(
+    () =>
+      (props.extras ?? []).map((x) => {
+        const path = new Path2D();
+        if (x.pts.length > 1) pathOf(x.pts, 0, x.pts.length - 1, path);
+        return path;
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [extraKey, pts],
+  );
+
   const headingRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -216,6 +231,13 @@ export function StudioMap(props: StudioMapProps) {
       ctx.lineWidth = px(2);
       ctx.stroke(paths.road);
     }
+    // Tours ajoutés, sous la mienne : elle garde ses couleurs de pédales lisibles.
+    (props.extras ?? []).forEach((x, k) => {
+      if (!extraPaths[k]) return;
+      ctx.strokeStyle = x.color;
+      ctx.lineWidth = px(2);
+      ctx.stroke(extraPaths[k]);
+    });
     // Trajectoire « néon » : halo large translucide sous le trait net.
     const lw = props.chase ? 6 : 3.5;
     ctx.globalAlpha = 0.22;
@@ -240,9 +262,18 @@ export function StudioMap(props: StudioMapProps) {
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
+    for (const x of props.extras ?? []) {
+      const at = x.idx != null ? x.pts[x.idx] : null;
+      if (!at) continue;
+      ctx.strokeStyle = x.color;
+      ctx.lineWidth = px(2.5);
+      ctx.beginPath();
+      ctx.arc(at.x, at.y, px(8), 0, Math.PI * 2);
+      ctx.stroke();
+    }
     const ghost = refPts && props.ghostIdx != null ? refPts[props.ghostIdx] : null;
     if (ghost) {
-      ctx.strokeStyle = pal.ref;
+      ctx.strokeStyle = LAP_COLORS[theme].ref;
       ctx.lineWidth = px(2.5);
       ctx.setLineDash([px(3), px(3)]);
       ctx.beginPath();
@@ -255,9 +286,9 @@ export function StudioMap(props: StudioMapProps) {
     ctx.translate(car.x, car.y);
     ctx.rotate(heading);
     const L = px(28);
-    ctx.shadowColor = "rgba(255,180,0,0.8)";
+    ctx.shadowColor = `${LAP_COLORS[theme].me}cc`;
     ctx.shadowBlur = 16;
-    ctx.fillStyle = "rgba(255,180,0,0.16)";
+    ctx.fillStyle = `${LAP_COLORS[theme].me}29`;
     ctx.beginPath();
     ctx.arc(0, 0, L * 0.9, 0, Math.PI * 2);
     ctx.fill();
@@ -267,7 +298,7 @@ export function StudioMap(props: StudioMapProps) {
     ctx.lineTo(-L * 0.25, 0);
     ctx.lineTo(-L * 0.45, -L * 0.34);
     ctx.closePath();
-    ctx.fillStyle = "#FFB400";
+    ctx.fillStyle = LAP_COLORS[theme].me;
     ctx.fill();
     ctx.strokeStyle = dark ? "#0A0E1A" : "#ffffff";
     ctx.lineWidth = px(2);

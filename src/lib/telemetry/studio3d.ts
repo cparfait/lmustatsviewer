@@ -9,8 +9,22 @@
 
 import type { Pt } from "./studioGeom";
 
-export type LineMode = "pedals" | "speed" | "gear" | "delta";
-export const LINE_MODES: LineMode[] = ["pedals", "speed", "gear", "delta"];
+/** `lap` : une couleur par tour (la mienne, celle de la référence), sans lecture des pédales (D-111). */
+export type LineMode = "lap" | "pedals" | "speed" | "gear" | "delta";
+export const LINE_MODES: LineMode[] = ["lap", "pedals", "speed", "gear", "delta"];
+
+/** Couleur de chaque tour (rose et cyan de l'app) : trajectoire, voiture, repères de freinage et étiquettes. */
+export const LAP_COLORS = {
+  dark: { me: "#ff5475", ref: "#00b4d8" },
+  light: { me: "#e8436a", ref: "#0284a8" },
+} as const;
+
+/** Tours ajoutés à la comparaison (au-delà de la référence), deux au plus : orange et vert citron. */
+export const EXTRA_COLORS = {
+  dark: ["#ff9f2e", "#a3e635"],
+  light: ["#c2600a", "#4d7c0f"],
+} as const;
+export const MAX_EXTRAS = 2;
 
 export type Rgb = [number, number, number];
 
@@ -68,10 +82,16 @@ export interface LineInputs {
   /** Écart cumulé face à la référence (s) ; absent → pas de mode « delta ». */
   delta?: readonly number[] | null;
   dist: readonly number[];
+  /** Couleur de mon tour (mode « lap »). */
+  lapColor?: string;
 }
 
-/** Couleur de chaque point de la trajectoire selon le mode ; freinage toujours en rouge. */
+/**
+ * Couleur de chaque point de la trajectoire selon le mode ; freinage toujours en rouge,
+ * sauf en mode « lap » (une seule couleur : le freinage se lit sur la barre au sol).
+ */
 export function lineColors(mode: LineMode, inp: LineInputs, n: number): Rgb[] {
+  if (mode === "lap") return new Array<Rgb>(n).fill(hex(inp.lapColor ?? LAP_COLORS.dark.me));
   const out = baseColors(mode, inp, n);
   for (let i = 0; i < n; i++) if ((inp.brake[i] ?? 0) > BRAKE_ON) out[i] = PEDAL.brake;
   return out;
@@ -113,6 +133,48 @@ function baseColors(mode: LineMode, inp: LineInputs, n: number): Rgb[] {
     out[i] = (inp.throttle[i] ?? 0) > 5 ? PEDAL.throttle : PEDAL.coast;
   }
   return out;
+}
+
+export type P3 = [number, number, number];
+
+/**
+ * Ruban à plat posé le long de `points` (deux sommets par point : gauche puis droite,
+ * à `width / 2` m de l'axe, à la même hauteur que lui). Un point répété garde la direction du précédent.
+ * `closed` : le dernier point rejoint le premier.
+ */
+export function ribbonMesh(points: readonly P3[], width: number, closed = false): { position: Float32Array; index: number[] } {
+  const n = points.length;
+  const position = new Float32Array(n * 6);
+  const index: number[] = [];
+  if (n < 2) return { position, index };
+  const at = (i: number) => points[closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i))];
+  let nx = 0;
+  let nz = 0;
+  for (let i = 0; i < n; i++) {
+    const a = at(i - 1);
+    const b = at(i + 1);
+    const tx = b[0] - a[0];
+    const tz = b[2] - a[2];
+    const len = Math.hypot(tx, tz);
+    if (len > 1e-6) {
+      nx = (tz / len) * (width / 2);
+      nz = (-tx / len) * (width / 2);
+    }
+    const [x, y, z] = points[i];
+    position.set([x + nx, y, z + nz, x - nx, y, z - nz], i * 6);
+  }
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = i * 2;
+    const c = ((i + 1) % n) * 2;
+    index.push(a, a + 1, c, a + 1, c + 1, c);
+  }
+  return { position, index };
+}
+
+/** Pédale à afficher à côté d'une voiture : le frein dès qu'il est appuyé, sinon l'accélérateur (%). */
+export function pedalShown(throttle: number | undefined, brake: number | undefined): { pedal: "throttle" | "brake"; pct: number } {
+  const pct = (v: number | undefined) => Math.round(Math.min(100, Math.max(0, v ?? 0)));
+  return (brake ?? 0) > BRAKE_ON ? { pedal: "brake", pct: pct(brake) } : { pedal: "throttle", pct: pct(throttle) };
 }
 
 /** Index du point de `pts` le plus proche de (x, y). */
@@ -315,6 +377,61 @@ export function groundHeights(pts: readonly Pt[], centers: readonly Pt[], sy: Ar
     out.push(sy[hit.k] + (sy[j] - sy[hit.k]) * t);
   }
   return out;
+}
+
+/**
+ * Hauteur exacte du ruban de piste sous chaque point : triangle qui le contient, parmi les
+ * sections voisines de la plus proche. Hors piste → `fallback`. Sert aux lignes peintes, qui
+ * passeraient sinon sous la piste dans un virage en pente.
+ */
+export function roadHeights(
+  pts: readonly Pt[],
+  left: readonly Pt[],
+  right: readonly Pt[],
+  sy: ArrayLike<number>,
+  fallback: readonly number[],
+): number[] {
+  const m = Math.min(left.length, right.length, sy.length);
+  if (m < 3) return fallback.slice();
+  const inTri = (p: Pt, a: Pt, b: Pt, c: Pt, ya: number, yb: number, yc: number): number | null => {
+    const det = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+    if (Math.abs(det) < 1e-9) return null;
+    const u = ((b.y - c.y) * (p.x - c.x) + (c.x - b.x) * (p.y - c.y)) / det;
+    const v = ((c.y - a.y) * (p.x - c.x) + (a.x - c.x) * (p.y - c.y)) / det;
+    return u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6 ? null : u * ya + v * yb + (1 - u - v) * yc;
+  };
+  const d2 = (p: Pt, k: number) => ((left[k].x + right[k].x) / 2 - p.x) ** 2 + ((left[k].y + right[k].y) / 2 - p.y) ** 2;
+  let prev = -1;
+  return pts.map((p, i) => {
+    const scan = (lo: number, hi: number) => {
+      let k = 0;
+      let bd = Infinity;
+      for (let q = lo; q <= hi; q++) {
+        const j = ((q % m) + m) % m;
+        const d = d2(p, j);
+        if (d < bd) {
+          bd = d;
+          k = j;
+        }
+      }
+      return { k, d: bd };
+    };
+    let hit = prev < 0 ? scan(0, m - 1) : scan(prev - 40, prev + 40);
+    if (prev >= 0 && hit.d > 30 * 30) hit = scan(0, m - 1);
+    prev = hit.k;
+    // La plus haute des surfaces trouvées : à la corde d'une épingle, les sections se recouvrent.
+    let y: number | null = null;
+    for (let q = hit.k - 8; q <= hit.k + 8; q++) {
+      const a = ((q % m) + m) % m;
+      const b = (a + 1) % m;
+      for (const h of [
+        inTri(p, left[a], right[a], left[b], sy[a], sy[a], sy[b]),
+        inTri(p, right[a], right[b], left[b], sy[a], sy[b], sy[b]),
+      ])
+        if (h != null && (y == null || h > y)) y = h;
+    }
+    return y ?? fallback[i] ?? 0;
+  });
 }
 
 /** Index fractionnaire au mètre `s` d'une distance cumulée croissante. */
@@ -557,4 +674,27 @@ export function bodySlip(
     out.push(Math.max(-1.2, Math.min(1.2, (d[i] - drift) * fade)));
   }
   return out;
+}
+
+/**
+ * Mur vertical sous un bord de piste fermé, du bord jusqu'à `base` : le relief du circuit se lit
+ * en vue d'ensemble. Sommets par paires (haut, bas) ; `top` (0 → 1) = hauteur du bord dans le
+ * relief du tour, pour éclaircir les points hauts.
+ */
+export function wallMesh(edge: readonly P3[], base: number): { position: Float32Array; index: number[]; top: number[] } {
+  const n = edge.length;
+  const position = new Float32Array(n * 6);
+  const index: number[] = [];
+  let max = base;
+  for (const p of edge) max = Math.max(max, p[1]);
+  const span = Math.max(1, max - base);
+  const top = edge.map((p) => Math.max(0, p[1] - base) / span);
+  edge.forEach(([x, y, z], i) => {
+    position.set([x, Math.max(y, base), z, x, base, z], i * 6);
+    if (i + 1 < n) {
+      const a = i * 2;
+      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  });
+  return { position, index, top };
 }

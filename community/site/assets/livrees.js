@@ -13,11 +13,11 @@ const LIVERIES = [
   { car: "Oreca 07", year: 2025, cls: "LMP2", img: "oreca-07-2025", id: "6b3058633a77a02d452c493f" },
   { car: "Ginetta G61-LT-P325 Evo", year: 2026, cls: "LMP3", img: "ginetta-g61-evo-2026", id: "6b306d943a77a02d452c4a38" },
   { car: "Duqueine D09", year: 2026, cls: "LMP3", img: "duqueine-d09-2026", id: "6b30cb9c3a77a02d452c4c99" },
-  { car: "Porsche 911 GT3 R LMGT3", year: 2026, cls: "LMGT3", img: "porsche-911-lmgt3-2026", id: "6b2fe94d89e5b1dd3a16de05" },
+  { car: "Porsche 911 GT3 R LMGT3", year: 2026, cls: "LMGT3", img: "porsche-911-lmgt3-2026", id: "6b31201d3a77a02d452c52ad" },
   { car: "BMW M4 LMGT3", year: 2025, cls: "LMGT3", img: "bmw-m4-lmgt3-2025", id: "6b30422c3a77a02d452c4764" },
-  { car: "McLaren 720S LMGT3 Evo", year: 2026, cls: "LMGT3", img: "mclaren-720s-lmgt3-2026", id: "6b2ff3713a77a02d452c42db" },
-  { car: "Ferrari 296 LMGT3 Evo", year: 2026, cls: "LMGT3", img: "ferrari-296-lmgt3-2026", id: "6b2fee723a77a02d452c42a9" },
-  { car: "Lexus RC F LMGT3", year: 2026, cls: "LMGT3", img: "lexus-rcf-lmgt3-2026", id: "6b2ff5523a77a02d452c42f6" },
+  { car: "McLaren 720S LMGT3 Evo", year: 2026, cls: "LMGT3", img: "mclaren-720s-lmgt3-2026", id: "6b313bea9cabfae9d586f872" },
+  { car: "Ferrari 296 LMGT3 Evo", year: 2026, cls: "LMGT3", img: "ferrari-296-lmgt3-2026", id: "6b311d323a77a02d452c5258" },
+  { car: "Lexus RC F LMGT3", year: 2026, cls: "LMGT3", img: "lexus-rcf-lmgt3-2026", id: "6b3129cd3a77a02d452c53a6" },
   { car: "Ferrari 488 GTE Evo", year: 2023, cls: "LMGTE", img: "ferrari-488-gte-2023", id: "6b30f21e3a77a02d452c4ebd" },
   { car: "Porsche 911 RSR-19", year: 2023, cls: "LMGTE", img: "porsche-911-rsr-19-2023", id: "6b30f2e23a77a02d452c4ec3" },
   { car: "Chevrolet Camaro ZL1", year: 2023, cls: "Innovative", img: "chevrolet-camaro-zl1-2023", id: "6b30f1543a77a02d452c4eaa" },
@@ -31,7 +31,7 @@ let cls = CLASSES.find((c) => c === new URLSearchParams(location.search).get("cl
 
 function card(l, i) {
   return `<a class="lv-card" href="https://www.racecontrol.gg/liveries/${esc(l.id)}" target="_blank" rel="noopener noreferrer">
-      <span class="lv-photo"><img src="/assets/img/liveries/${esc(l.img)}.webp?v=1" width="1104" height="402" alt="${esc(`${l.car} ${l.year}`)}"${i > 3 ? ' loading="lazy"' : ""}></span>
+      <span class="lv-photo"><img src="/assets/img/liveries/${esc(l.img)}.webp?v=3" width="1104" height="402" alt="${esc(`${l.car} ${l.year}`)}"${i > 3 ? ' loading="lazy"' : ""}></span>
       <span class="lv-body">
         <span class="lv-name"><span class="logo-slot">${carImg(l.car)}</span><span>${esc(l.car)} <span class="lv-year">${esc(String(l.year))}</span></span></span>
         ${classBadge(l.cls)}

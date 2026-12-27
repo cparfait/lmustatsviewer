@@ -3,6 +3,30 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-27 (McLaren, bas de caisse en carbone) — 5 livrées refaites, doublons supprimés, site à jour
+
+- ✅ Remarque de Cris : la lame horizontale du bas de caisse des McLaren était peinte. Elle est maintenant en carbone, les flancs gardent leur couleur (règle valable pour toutes les livrées).
+- ✅ Demande de Cris : « Fais les 4 étapes ». Les 4 anciennes publiques 2026 du 26 décembre (Lexus, McLaren, Ferrari 296, Porsche) sont supprimées.
+- ✅ 5 McLaren renvoyées (2024, 2025, 2025 ELMS, 2026, 2026 ELMS), lame regardée dans le jeu avant chaque envoi. Les 5 à lame colorée sont supprimées, seulement après l'arrivée des nouvelles.
+- ✅ Contrôle sur RaceControl : 73 livrées, aucun doublon, les publiques sont intactes.
+- ✅ McLaren 2026 republiée, lien et photo du site changés. En ligne : `2026-12-27_1737 c878d16+modifié`, serveur 116 / 0, test de bout en bout OK, 16 liens valides.
+- ⚠️ Toujours déployé depuis `c878d16` : les changements serveur de l'audit (`bf77741`, migration 15) ne sont **pas** en production.
+- ⚠️ Sur le serveur, `.source/VERSION` est un vieux reste d'octobre. Le bon fichier est `VERSION`, à la racine du dossier de déploiement.
+
+**Prochaine étape** : essais en piste, puis déploiement du serveur de l'audit.
+
+### 2026-12-27 (LMGT3 corrigées) — 38 livrées renvoyées, 4 republiées, site à jour
+
+- ✅ Accord de Cris : anciennes versions supprimées d'abord (34), puis renvoi depuis le jeu. Chaque voiture regardée avant l'envoi (dessus et deux côtés).
+- ✅ Contrôle sur RaceControl : 77 livrées dans l'équipe, les 38 renvoyées y sont.
+- ⚠️ La McLaren 2026 ELMS manquait malgré le message « Transfert réussi » du jeu : renvoyée. Toujours vérifier sur RaceControl, pas seulement dans le jeu.
+- ✅ Republiées en public : Lexus RC F, McLaren 720S, Ferrari 296 et Porsche 911 (2026).
+- ✅ Page Livrées du site : 4 liens et 4 photos remplacés. En ligne : `2026-12-27_1634 c878d16+modifié`, serveur 116 / 0, test de bout en bout OK.
+- ⚠️ Déployé depuis `c878d16` et non depuis `main` : les changements serveur de l'audit (`bf77741`, migration 15) ne sont **pas** en production.
+- ❌ Restent en double, publiques : les 4 anciennes versions 2026. Suppression définitive à confirmer par Cris.
+
+**Prochaine étape** : ✅ anciennes publiques supprimées le jour même, voir l'entrée « McLaren, bas de caisse en carbone ».
+
 ### 2026-12-27 (corrections de l'audit) — Tous les points corrigés sauf trois
 
 - ✅ Demande de Cris : « corrige tout ». Points du rapport `docs/audits/AUDIT-2026-12-27.md`, cochés un par un.

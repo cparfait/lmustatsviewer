@@ -405,10 +405,17 @@
       return;
     }
 
-    fetch("https://api.github.com/repos/" + window.LMUSV.repo + "/releases?per_page=" + MAX, {
-      headers: { Accept: "application/vnd.github+json" }
-    })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    var json = function (r) { return r.ok ? r.json() : Promise.reject(r.status); };
+
+    // Notre serveur d'abord (liste gardée en mémoire) : GitHub limite chaque adresse, et un
+    // robot de recherche n'y voyait qu'une erreur. GitHub en direct reste le secours.
+    fetch("/api/v1/releases")
+      .then(json)
+      .catch(function () {
+        return fetch("https://api.github.com/repos/" + window.LMUSV.repo + "/releases?per_page=" + MAX, {
+          headers: { Accept: "application/vnd.github+json" }
+        }).then(json);
+      })
       .then(function (json) {
         releases = normalise(json);
         try { sessionStorage.setItem(SS_LIST, JSON.stringify({ t: Date.now(), data: releases })); } catch (e) { /* ignoré */ }

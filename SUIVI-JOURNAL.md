@@ -3,6 +3,43 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-27 (livrées en ligne et page « Livrées » du site) — 13 publiques, page en ligne
+
+- ✅ Demande de Cris : « Envoie les 29 », puis « je te laisse faire la suite ». 22 Hypercars, 3 LMP2 et 4 LMP3 envoyées depuis le jeu, chacune regardée de dessus et des deux côtés avant l'envoi.
+- ✅ Relu sur le site : 72 livrées dans l'équipe, les 29 modèles présents avec la bonne année. À ce moment-là, seules les deux BMW M4 2025 étaient publiques.
+- ✅ Règle de Cris appliquée : le plat du bas reste en carbone, les côtés gardent leur couleur. Lame avant passée en carbone sur Peugeot 2023, Toyota (3), Ginetta et Ligier.
+- ✅ Corrigé avant envoi : éclats de couleur à la base de la cabine, taches sombres au-dessus du médaillon, bande blanche coupée des Peugeot, ailettes avant rouges des GR010 (aplat du gabarit, sans texte).
+- ✅ Duqueine, Valkyrie et Genesis : parties d'abord avec un défaut (hachures ou taches sur le dessus des pontons), versions corrigées renvoyées par Cris le matin et vues sur le site.
+- ✅ Publiées à sa demande : Oreca 07 LMP2 2025, Duqueine D09 LMP3 2026, Valkyrie 2026 et Genesis 2026 (versions corrigées), avec sa description courte, reprise aussi sur la BMW M4 2025 définitive.
+- ✅ 7 doublons supprimés dans le jeu (Cris : « Supprime les 7 »), chacun relu sur le site : 68 livrées pour 68 modèles. Repère : la liste du jeu suit celle du site, de la plus récente à la plus ancienne.
+- ✅ « Publie les voitures les plus utilisées » : 8 de plus, d'après les classements du site (toutes aides, somme des pilotes par tracé). LMGT3 : Porsche 911 2026, McLaren 2026, Ferrari 296 Evo 2026, Lexus 2026. Hypercar : Ferrari 499P 2025, BMW M Hybrid V8 2026, Porsche 963 2025. LMP3 : Ginetta 2026. Le classement ne dit pas l'année : la plus récente envoyée a été prise.
+- ✅ Page `community/site/livrees.html` (+ `assets/livrees.js`, photos dans `assets/img/liveries/`) : 13 livrées, filtre par catégorie, lien vers la fiche RaceControl, 9 langues, menu, pied de page et sitemap. Ajouter une livrée = une photo et une ligne dans `livrees.js`.
+- ✅ Vérifié : clair, sombre, mobile, menu dans les 9 langues de 360 à 1920 px, tests de l'API (110 sur 110).
+- ✅ Déployé le 27/12 à la demande de Cris (« Mets-la en ligne »), version `2026-12-27_1023 0a26652+livrees`, API « healthy », test de bout en bout tout OK.
+- ✅ Écart trouvé avant l'envoi : la production venait du commit `0a26652` (22/12), absent d'ici et de GitHub (notes de version relayées par `api/src/releases.ts`, titres et langue des pages posés par `seo.ts`). La page a donc été ajoutée à une copie de la production, pour ne rien effacer.
+- ✅ Demande de Cris : « Réunis les deux ». Fusion à trois dans ce dossier (ancêtre `2772a9c`), sans conflit : code du 22/12, page « Livrées » et ajouts du 19/12 (`POST /hello`, version lue à chaque visite, ligne du pilote teintée). API 116 / 0, typage OK. Caches : site.css v103, site.js v107.
+- ⚠️ **Fusion commitée (branche `feat/site-livrees`), ni poussée ni déployée.** Les ajouts du 19/12 restent absents en ligne jusqu'au prochain déploiement, à lancer d'ici. L'exemplaire d'où vient `0a26652` est périmé : le remettre à jour depuis GitHub avant tout envoi.
+- ⚠️ Les 4 LMGT3 publiées aujourd'hui sont les versions envoyées le 26, pas les corrigées. Les renvoyer changera leur lien : page à mettre à jour.
+- ⚠️ Lamborghini envoyée avec sa lame avant peinte (avant l'extension de la règle). À vérifier aussi sur les premières envoyées.
+- ⚠️ Petits points isolés de l'autre couleur sur les Alpine.
+- ⚠️ Un même gabarit sert parfois à plusieurs années : une seule année envoyée par gabarit.
+- ✅ Aucun code de l'app touché (site seulement). Fichiers des livrées dans `docs/prive/livrees/` (hors dépôt).
+
+**Prochaine étape** : pousser la fusion, puis redéployer le site d'ici. Ensuite : 27 LMGT3 corrigées à renvoyer, autres années.
+
+### 2026-12-26 (livrées, corrections de Cris) — BMW 2025 définitive en ligne, LMP2, LMP3 et Hypercars redessinées
+
+- ✅ BMW 2025 définitive envoyée depuis le jeu et publiée : https://www.racecontrol.gg/liveries/6b30422c3a77a02d452c4764 (nom, description, image, accès public relus après rechargement). Logo parallèle aux plaques, aile arrière en couleur pleine, trait blanc au bord de chaque courbe.
+- ⚠️ Erreur de suppression : l'exemplaire de 20 h 04 (`6b300fcd…`) a été supprimé à la place de celui de 18 h 50. Il était affecté à deux équipes et avait un favori, et sa suppression devait être reconfirmée par Cris. C'est irréversible. Cause : le jeu ne range pas les livrées dans l'ordre du site et n'affiche ni nom ni date.
+- ⚠️ Anciennes BMW 2025 encore présentes : 17 h 16 (`6b2fe879…`), 18 h 50 (`6b2ffe7d…`), 22 h 17 (`6b302f1a…`, publique). Ne plus supprimer d'après la position dans le jeu.
+- ✅ 27 autres LMGT3 : aile arrière corrigée et traits blancs au bord des courbes, contrôles passés, regardées des deux côtés, archivées. Pas renvoyées : les versions en ligne sont les anciennes.
+- ⚙️ LMP2 (3), LMP3 (4) et Hypercars (22) : ailes avant unies, une seule vague de la roue avant au-dessus de la roue arrière. Regardées de côté, de dessus et de trois quarts, plaques intactes, archivées. Pas encore vues dans le jeu, rien d'envoyé.
+- ⚠️ Camaro ZL1 (Innovative) : pas de gabarit sur ce PC, livrée non faite.
+- ✅ Disque C saturé pendant les rendus : cache de l'app et anciens fichiers de compilation supprimés à la demande de Cris (installateurs et sauvegardes gardés). La prochaine compilation sera plus longue.
+- ✅ Aucun code de l'app touché.
+
+**Prochaine étape** : sur accord de Cris, envoyer les 27 LMGT3 et les 29 LMP et Hypercars depuis le jeu. Trouver un moyen sûr de reconnaître un exemplaire dans le jeu avant toute autre suppression.
+
 ### 2026-12-26 (ambiance du stand, moment de la séance) — Pas de voiture en fond avant le départ (D-113)
 
 - ✅ Remarque de Cris : des messages d'avant-course ou de tour de chauffe avaient des voitures en fond. Le fond ne regardait que le type de message.

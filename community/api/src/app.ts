@@ -53,7 +53,8 @@ import {
 import { brakeFigures } from "./brakes.js";
 import { raceFigures, saveMeasures } from "./racedata.js";
 import { briefing, carIndex, patchEffect, rivalStatus, tierReferences, TIER_TOP_N } from "./insights.js";
-import { applyMeta, comboMeta, injectHead, isIndexedPage, readMetaTexts, robotsTxt, seoHeadLinks, sitemapXml, type MetaTexts } from "./seo.js";
+import { fetchReleases, releaseCache, type ReleaseFetcher } from "./releases.js";
+import { applyLang, applyMeta, comboMeta, injectHead, isIndexedPage, pageLang, pageMeta, readMetaTexts, robotsTxt, seoHeadLinks, sitemapXml, type MetaTexts } from "./seo.js";
 import {
   deleteSetup,
   exportShared,
@@ -126,6 +127,8 @@ export interface AppOptions {
   steamVerify?: SteamVerifier;
   /** Lecture des avatars Steam (remplacée dans les tests). */
   steamAvatars?: AvatarFetcher;
+  /** Lecture des notes de version sur GitHub (remplacée dans les tests). */
+  releases?: ReleaseFetcher;
   /**
    * Connexion Steam obligatoire pour envoyer des sessions (défaut : oui). Désactivable
    * pour les tests et la pile locale (`REQUIRE_STEAM=0`), jamais en production.
@@ -569,6 +572,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return c.json(await carIndex(db, q.data.class, filtersOf(q.data)));
   });
 
+  // Notes de version (page `/changelog.html`), relayées de GitHub avec un cache.
+  const releases = releaseCache(opts.releases ?? fetchReleases);
+  v1.get("/releases", publicRead, async (c) => {
+    const list = await releases();
+    return list ? c.json(list) : c.json({ error: "unavailable" }, 503);
+  });
+
   v1.get("/patch", publicRead, async (c) => {
     const v = z.string().regex(/^\d{1,2}\.\d{2}$/);
     const q = viewFilters
@@ -776,10 +786,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       }
       return c.body(await sitemap.xml, 200, { "Content-Type": "application/xml; charset=utf-8" });
     });
-    // Textes des titres (combo) : lus une fois dans le dictionnaire du site.
+    // Textes des titres : lus une fois dans les dictionnaires du site.
     let metaTexts: MetaTexts = {};
     try {
-      metaTexts = readMetaTexts(readFileSync(join(opts.siteDir, "assets", "site.js"), "utf8"));
+      metaTexts = readMetaTexts(
+        readFileSync(join(opts.siteDir, "assets", "site.js"), "utf8"),
+        readFileSync(join(opts.siteDir, "assets", "js", "i18n.js"), "utf8"),
+      );
     } catch {
       /* site sans dictionnaire : titres laissés au JavaScript */
     }
@@ -798,8 +811,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const links = seoHeadLinks(publicUrl, c.req.path, search);
       const headers = new Headers(c.res.headers);
       headers.delete("content-length");
-      let html = injectHead(await c.res.text(), links);
-      if (c.req.path === "/combo.html") html = applyMeta(html, comboMeta(metaTexts, search, unofficial));
+      const meta = c.req.path === "/combo.html" ? comboMeta(metaTexts, search, unofficial) : pageMeta(metaTexts, c.req.path, search);
+      const html = applyMeta(applyLang(injectHead(await c.res.text(), links), pageLang(search)), meta);
       // Remise à zéro d'abord : sinon Hono recopie les en-têtes d'origine (dont la longueur).
       c.res = undefined;
       c.res = new Response(html, { status: 200, headers });

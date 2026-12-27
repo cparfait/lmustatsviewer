@@ -15,12 +15,13 @@ const INDEXED_PAGES: Record<string, { canonicalPath: string; identity: string[] 
   "/classements.html": { canonicalPath: "/classements.html", identity: [] },
   "/changelog.html": { canonicalPath: "/changelog.html", identity: [] },
   "/setups.html": { canonicalPath: "/setups.html", identity: [] },
+  "/livrees.html": { canonicalPath: "/livrees.html", identity: [] },
   "/combo.html": { canonicalPath: "/combo.html", identity: ["track", "course", "class"] },
   "/pilote.html": { canonicalPath: "/pilote.html", identity: ["tag"] },
 };
 
 /** Pages fixes listées dans le sitemap (les classements y sont ajoutés un par un). */
-const SITEMAP_PAGES = ["/", "/classements.html", "/setups.html", "/changelog.html"];
+const SITEMAP_PAGES = ["/", "/classements.html", "/setups.html", "/livrees.html", "/changelog.html"];
 
 export function isIndexedPage(path: string): boolean {
   return path in INDEXED_PAGES;
@@ -36,11 +37,27 @@ function pageUrl(publicUrl: string, path: string, params: [string, string][], la
   return `${publicUrl}${path}${s ? `?${s}` : ""}`;
 }
 
+/**
+ * Langue de l'adresse SANS `?lang=` pour un robot. `?lang=en` donne la même page : elle désigne
+ * donc l'adresse courte comme canonique, sinon Google voit deux pages anglaises en double.
+ */
+const DEFAULT_LANG = "en";
+
+/** Langue demandée par l'adresse (`?lang=`), anglais si absente ou inconnue. */
+export function pageLang(search: URLSearchParams): string {
+  const lang = search.get("lang")?.toLowerCase();
+  return SITE_LANGS.includes(lang as never) ? lang! : DEFAULT_LANG;
+}
+
+/** Adresse d'une page dans une langue : sans `?lang=` pour la langue par défaut. */
+const langUrl = (publicUrl: string, path: string, params: [string, string][], lang: string) =>
+  pageUrl(publicUrl, path, params, lang === DEFAULT_LANG ? undefined : lang);
+
 /** Variantes d'une page : `x-default` (langue devinée par le navigateur) puis une par langue. */
 function alternates(publicUrl: string, path: string, params: [string, string][]) {
   return [
     { hreflang: "x-default", href: pageUrl(publicUrl, path, params) },
-    ...SITE_LANGS.map((l) => ({ hreflang: l, href: pageUrl(publicUrl, path, params, l) })),
+    ...SITE_LANGS.map((l) => ({ hreflang: l, href: langUrl(publicUrl, path, params, l) })),
   ];
 }
 
@@ -51,8 +68,7 @@ export function seoHeadLinks(publicUrl: string, path: string, search: URLSearchP
   const params = page.identity
     .map((k) => [k, search.get(k) ?? ""] as [string, string])
     .filter(([, v]) => v);
-  const lang = search.get("lang")?.toLowerCase();
-  const canonical = pageUrl(publicUrl, page.canonicalPath, params, SITE_LANGS.includes(lang as never) ? lang : undefined);
+  const canonical = langUrl(publicUrl, page.canonicalPath, params, pageLang(search));
   return [
     `<link rel="canonical" href="${escapeXml(canonical)}">`,
     `<meta property="og:url" content="${escapeXml(canonical)}">`,
@@ -75,26 +91,58 @@ export function injectHead(html: string, links: string): string {
  * pages combo/pilote rendues sont la même coquille vide et il les fusionne comme doublons.
  * La règle la plus longue l'emporte : ces `Allow` priment sur `Disallow: /api/`.
  */
-const ROBOTS_API_READS = ["status", "stats", "combos", "tiers", "cars", "patch", "drivers", "avatar/", "notches"];
+const ROBOTS_API_READS = ["status", "stats", "combos", "tiers", "cars", "patch", "drivers", "avatar/", "notches", "releases",
+  // Page Setups : la liste et ses filtres seulement (`$` = fin d'adresse), ni `mine` ni `item`.
+  "setups$", "setups?", "setups/facets"];
 
-/** Textes `meta.*` du site, par langue (lus dans `site/assets/site.js`, seule source des textes). */
+/** Textes de titre du site, par langue (lus dans ses dictionnaires, seule source des textes). */
 export type MetaTexts = Record<string, Record<string, string>>;
 
-/** Extrait les clés `meta.*` du dictionnaire `I18N` de `site.js` (une section `  xx: {` par langue). */
-export function readMetaTexts(siteJs: string): MetaTexts {
+/**
+ * Extrait les clés de titre et de description des dictionnaires du site (`assets/site.js`,
+ * `assets/js/i18n.js` ; une section `  xx: {` par langue).
+ */
+export function readMetaTexts(...sources: string[]): MetaTexts {
   const out: MetaTexts = {};
-  const parts = siteJs.split(/^ {2}([a-z]{2}): \{$/m);
-  for (let i = 1; i + 1 < parts.length; i += 2) {
-    const lang = parts[i];
-    if (!SITE_LANGS.includes(lang as never)) continue;
-    const texts: Record<string, string> = {};
-    for (const m of parts[i + 1].matchAll(/"(meta\.[A-Za-z]+)":\s*("(?:[^"\\]|\\.)*")/g)) texts[m[1]] = JSON.parse(m[2]);
-    out[lang] = texts;
-  }
+  for (const source of sources) readDictionary(source, out);
   return out;
 }
 
+function readDictionary(source: string, out: MetaTexts): void {
+  const parts = source.split(/^ {2}([a-z]{2}): \{\r?$/m);
+  for (let i = 1; i + 1 < parts.length; i += 2) {
+    const lang = parts[i];
+    if (!SITE_LANGS.includes(lang as never)) continue;
+    const texts = (out[lang] ??= {});
+    for (const m of parts[i + 1].matchAll(/"(meta\.[A-Za-z]+|cl\.meta[A-Za-z]+|su\.title|su\.lead|lv\.title|lv\.lead)":\s*("(?:[^"\\]|\\.)*")/g)) texts[m[1]] = JSON.parse(m[2]);
+  }
+}
+
 const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+
+/** Clés du titre et de la description des pages fixes ; `suffix` : ajouté au titre. */
+const PAGE_META: Record<string, { title: string; description: string; suffix?: string }> = {
+  "/": { title: "meta.title", description: "meta.description" },
+  "/index.html": { title: "meta.title", description: "meta.description" },
+  "/classements.html": { title: "meta.lbTitle", description: "meta.lbDesc" },
+  "/changelog.html": { title: "cl.metaTitle", description: "cl.metaDescription" },
+  "/setups.html": { title: "su.title", description: "su.lead", suffix: " — LMU Stats Viewer" },
+  "/livrees.html": { title: "lv.title", description: "lv.lead", suffix: " — LMU Stats Viewer" },
+};
+
+/** Titre et description d'une page fixe dans la langue de l'adresse, ou `null` (textes du HTML gardés). */
+export function pageMeta(texts: MetaTexts, path: string, search: URLSearchParams): { title: string; description: string } | null {
+  const keys = PAGE_META[path];
+  const dict = texts[pageLang(search)];
+  const title = keys && dict?.[keys.title];
+  const description = keys && dict?.[keys.description];
+  return title && description ? { title: title + (keys.suffix ?? ""), description } : null;
+}
+
+/** Langue annoncée par `<html lang>` : celle de l'adresse, pas celle du fichier. */
+export function applyLang(html: string, lang: string): string {
+  return html.replace(/(<html\b[^>]*? lang=")[^"]*(")/, (_, a: string, b: string) => `${a}${lang}${b}`);
+}
 
 /**
  * Titre et description d'une page combo, comme les écrit `combo.js` (mêmes clés, mêmes
@@ -117,8 +165,7 @@ export function comboMeta(
   const cls = search.get("class") ?? "";
   // Mêmes bornes que l'API (`comboQuery`) : au-delà, la page garde son titre générique.
   if (!course || course.length > 120 || cls.length > 32) return null;
-  const lang = search.get("lang")?.toLowerCase() ?? "";
-  const dict = texts[lang] ?? texts.en;
+  const dict = texts[pageLang(search)] ?? texts.en;
   const all = cls ? "" : "All";
   const title = dict?.[`meta.comboTitle${all}`];
   const description = dict?.[`meta.comboDesc${all}`];
@@ -137,10 +184,10 @@ export function applyMeta(html: string, meta: { title: string; description: stri
   const t = escapeXml(meta.title);
   const d = escapeXml(meta.description);
   return html
-    .replace(/<title>[^<]*<\/title>/, () => `<title>${t}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*(")/, (_, a: string, b: string) => `${a}${d}${b}`)
-    .replace(/(<meta property="og:title" content=")[^"]*(")/, (_, a: string, b: string) => `${a}${t}${b}`)
-    .replace(/(<meta property="og:description" content=")[^"]*(")/, (_, a: string, b: string) => `${a}${d}${b}`);
+    .replace(/(<title[^>]*>)[^<]*<\/title>/, (_, a: string) => `${a}${t}</title>`)
+    .replace(/(<meta name="description"[^>]*? content=")[^"]*(")/, (_, a: string, b: string) => `${a}${d}${b}`)
+    .replace(/(<meta property="og:title"[^>]*? content=")[^"]*(")/, (_, a: string, b: string) => `${a}${t}${b}`)
+    .replace(/(<meta property="og:description"[^>]*? content=")[^"]*(")/, (_, a: string, b: string) => `${a}${d}${b}`);
 }
 
 export function robotsTxt(publicUrl: string): string {

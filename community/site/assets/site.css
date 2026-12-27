@@ -144,7 +144,7 @@ h2 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); letter-spacing: -.028em; }
 }
 
 /* ── Composants (issus des maquettes validées) ── */
-:root { --c-hyper: #f87171; --c-lmp2: #60a5fa; --c-lmp3: #c084fc; --c-gt3: #4ade80; --c-gte: #fb923c; --purple-best: #b388ff; }
+:root { --c-hyper: #f87171; --c-lmp2: #60a5fa; --c-lmp3: #c084fc; --c-gt3: #4ade80; --c-gte: #fb923c; --c-innov: #facc15; --purple-best: #b388ff; }
 /* ── Briques communes ───────────────────────────────────────────────── */
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
@@ -467,11 +467,13 @@ html { scrollbar-color: var(--border) transparent; }
 /* Badges de classe : GTE coloré, jamais coupés, contraste renforcé en thème clair. */
 .cls { white-space: nowrap; }
 .cls-gte { color: var(--c-gte); background: rgba(251,146,60,.15); }
+.cls-innov { color: var(--c-innov); background: rgba(250,204,21,.15); }
 [data-theme="light"] .cls-hyper { color: #c62828; }
 [data-theme="light"] .cls-lmp2 { color: #1d5fc4; }
 [data-theme="light"] .cls-lmp3 { color: #7e3fc9; }
 [data-theme="light"] .cls-gt3 { color: #15803d; }
 [data-theme="light"] .cls-gte { color: #c2570c; }
+[data-theme="light"] .cls-innov { color: #a16207; }
 
 /* Barres de filtres : chaque liste prend la largeur de sa valeur (et non de sa plus
    longue option), commandes plus basses → la barre tient sur moins de lignes. */
@@ -524,6 +526,7 @@ h1.skeleton, .kpi b.skeleton { display: inline-block; min-width: 55%; }
 #combo[data-cls="lmp2"] { --cc: var(--c-lmp2); }
 #combo[data-cls="lmp3"] { --cc: var(--c-lmp3); }
 #combo[data-cls="gte"] { --cc: var(--c-gte); }
+#combo[data-cls="innov"] { --cc: var(--c-innov); }
 #combo .histo .bar { fill: color-mix(in srgb, var(--cc) 55%, transparent); }
 #combo .histo .bar:hover { fill: color-mix(in srgb, var(--cc) 85%, transparent); }
 #combo .histo .bar.lit { fill: var(--amber); }
@@ -651,10 +654,10 @@ h1.skeleton, .kpi b.skeleton { display: inline-block; min-width: 55%; }
 
 /* Couleur de chaque classe (barres de fréquentation). */
 .cc-hyper { --cc: var(--c-hyper); } .cc-lmp2 { --cc: var(--c-lmp2); } .cc-lmp3 { --cc: var(--c-lmp3); }
-.cc-gt3 { --cc: var(--c-gt3); } .cc-gte { --cc: var(--c-gte); }
+.cc-gt3 { --cc: var(--c-gt3); } .cc-gte { --cc: var(--c-gte); } .cc-innov { --cc: var(--c-innov); }
 [data-theme="light"] .cc-hyper { --cc: #e5484d; } [data-theme="light"] .cc-lmp2 { --cc: #2f7bf0; }
 [data-theme="light"] .cc-lmp3 { --cc: #9b5de5; } [data-theme="light"] .cc-gt3 { --cc: #1faa55; }
-[data-theme="light"] .cc-gte { --cc: #f07b1d; }
+[data-theme="light"] .cc-gte { --cc: #f07b1d; } [data-theme="light"] .cc-innov { --cc: #ca8a04; }
 
 /* Une carte par circuit (même présentation que la page Classements de l'app). */
 .cgroup { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 2px rgba(16,24,48,.05); animation: rise .3s var(--ease) both; }
@@ -927,7 +930,7 @@ h1 .cflag { width: 28px; height: 21px; margin-right: 10px; border-radius: 3px; v
 .av-ini { display: inline-grid; place-items: center; color: #fff; font-size: .55rem; font-weight: 800; line-height: 1; letter-spacing: .02em; }
 .avatar .av-ini.av-lg { display: grid; font-size: 1.45rem; }
 .av-ini.dot-hyper { background: var(--c-hyper); } .av-ini.dot-lmp2 { background: var(--c-lmp2); } .av-ini.dot-lmp3 { background: var(--c-lmp3); }
-.av-ini.dot-gt3 { background: var(--c-gt3); } .av-ini.dot-gte { background: var(--c-gte); }
+.av-ini.dot-gt3 { background: var(--c-gt3); } .av-ini.dot-gte { background: var(--c-gte); } .av-ini.dot-innov { background: var(--c-innov); }
 
 /* Une image par pilote : avatar ou initiales neutres, drapeau en pastille sur le coin.
    Marges verticales négatives : les lignes ne grandissent pas. */
@@ -1167,7 +1170,7 @@ body.cmp-open .fdrop-list { z-index: 110; max-height: 320px !important; }
 .fdrop-logo img { max-width: 18px !important; max-height: 18px !important; width: auto !important; height: auto !important; }
 .cls-dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
 .cls-dot.dot-hyper { background: var(--c-hyper); } .cls-dot.dot-lmp2 { background: var(--c-lmp2); } .cls-dot.dot-lmp3 { background: var(--c-lmp3); }
-.cls-dot.dot-gt3 { background: var(--c-gt3); } .cls-dot.dot-gte { background: var(--c-gte); }
+.cls-dot.dot-gt3 { background: var(--c-gt3); } .cls-dot.dot-gte { background: var(--c-gte); } .cls-dot.dot-innov { background: var(--c-innov); }
 
 /* Bouton « i » de la barre du tableau et son menu d'explications (page Classements). */
 .info-btn { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85); color: #fff; font: 800 .78rem/1 Georgia, serif; font-style: italic; cursor: pointer; }

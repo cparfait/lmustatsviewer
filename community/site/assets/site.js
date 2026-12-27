@@ -1206,7 +1206,7 @@ document.addEventListener("error", (e) => {
  */
 const CLASS_LABELS = { Hypercar: "Hypercar", Hyper: "Hypercar", LMP2_WEC: "LMP2", "LMP2 WEC": "LMP2", LMP2_ELMS: "LMP2 ELMS", "LMP2 ELMS": "LMP2 ELMS", LMP2: "LMP2", LMP3: "LMP3", GT3: "LMGT3", GTE: "LMGTE", Innovative: "Innovative" };
 const classLabel = (c) => (c ? CLASS_LABELS[c] ?? c : c);
-const classKey = (c) => (/hyper|lmh|lmdh/i.test(c) ? "hyper" : /p2/i.test(c) ? "lmp2" : /p3/i.test(c) ? "lmp3" : /gt3/i.test(c) ? "gt3" : "gte");
+const classKey = (c) => (/hyper|lmh|lmdh/i.test(c) ? "hyper" : /p2/i.test(c) ? "lmp2" : /p3/i.test(c) ? "lmp3" : /gt3/i.test(c) ? "gt3" : /innov/i.test(c) ? "innov" : "gte");
 function classBadge(c) {
   const k = classKey(c);
   return `<span class="cls cls-${k}">${esc(classLabel(c).toUpperCase())}</span>`;

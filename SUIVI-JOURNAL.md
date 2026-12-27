@@ -3,6 +3,21 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-27 (4 GTE et Camaro) — 5 livrées installées, 3 publiées et en ligne sur le site
+
+- ✅ Demande de Cris : « Fais les 4 GTE », « et la inovative ». Ferrari 488 GTE Evo, Porsche 911 RSR-19, Aston Martin Vantage AMR, Corvette C8.R et Chevrolet Camaro ZL1 dessinées dans le style des autres.
+- ✅ Corrections de Cris : bloc de couleur retiré de la porte de l'Aston ; capot en couleurs unies, sans traits bleu nuit, avec un seul éclat blanc par côté (Camaro et Corvette, étendu aux trois autres GTE pour rester assorti).
+- ✅ Les cinq regardées dans le jeu (dessus et deux côtés) puis transférées dans l'équipe LMU Stats Viewer.
+- ✅ Défauts vus seulement dans le jeu, corrigés avant l'envoi : adresse de la Camaro cachée par une ailette, adresse hachée sur l'aile de l'Aston (déplacée sous le logo), points isolés sur l'aile de la Corvette.
+- ✅ Publiques sur RaceControl, à sa demande (« les 2 GTE les plus utilisées et la camaro ») : Ferrari 488 GTE, Porsche 911 RSR-19, Camaro ZL1. Aston et Corvette restent dans l'équipe, non publiques.
+- ✅ Page Livrées du site : 3 livrées ajoutées (16 au total), catégories LMGTE et Innovative, couleur Innovative corrigée (jaune). En ligne : `2026-12-27_1224`, API 116 / 0, test de bout en bout OK, photos vérifiées en production.
+- ⚠️ Le jeu s'est fermé une fois : un fichier de livrée vide, posé par erreur dans son dossier d'essai. Corrigé ; un fichier incomplet est maintenant refusé avant la copie.
+- ⚠️ Vu du dessus, le haut des médaillons de côté déborde sur l'épaule de l'Aston et de la Corvette. Net de profil.
+- ✅ Site et journal commités et envoyés à sa demande. Fichiers des livrées dans `docs/prive/livrees/` (hors dépôt).
+- ✅ Dossier d'essai du jeu (`UserData/Liveries`) : livrée précédente sauvegardée dans `docs/prive/livrees/sauvegarde-essai-jeu-2026-12-27` ; il contient maintenant la Corvette.
+
+**Prochaine étape** : rien d'obligatoire sur les livrées. Avant tout déploiement depuis l'autre exemplaire du projet, le mettre à jour depuis GitHub.
+
 ### 2026-12-27 (ambiance du stand) — Active par défaut (D-113)
 
 - ✅ Demande de Cris : l'ambiance du stand est active par défaut. Un « non » déjà enregistré est respecté.

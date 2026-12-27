@@ -18,6 +18,9 @@ const LIVERIES = [
   { car: "McLaren 720S LMGT3 Evo", year: 2026, cls: "LMGT3", img: "mclaren-720s-lmgt3-2026", id: "6b2ff3713a77a02d452c42db" },
   { car: "Ferrari 296 LMGT3 Evo", year: 2026, cls: "LMGT3", img: "ferrari-296-lmgt3-2026", id: "6b2fee723a77a02d452c42a9" },
   { car: "Lexus RC F LMGT3", year: 2026, cls: "LMGT3", img: "lexus-rcf-lmgt3-2026", id: "6b2ff5523a77a02d452c42f6" },
+  { car: "Ferrari 488 GTE Evo", year: 2023, cls: "LMGTE", img: "ferrari-488-gte-2023", id: "6b30f21e3a77a02d452c4ebd" },
+  { car: "Porsche 911 RSR-19", year: 2023, cls: "LMGTE", img: "porsche-911-rsr-19-2023", id: "6b30f2e23a77a02d452c4ec3" },
+  { car: "Chevrolet Camaro ZL1", year: 2023, cls: "Innovative", img: "chevrolet-camaro-zl1-2023", id: "6b30f1543a77a02d452c4eaa" },
 ];
 const CLASSES = [...new Set(LIVERIES.map((l) => l.cls))];
 

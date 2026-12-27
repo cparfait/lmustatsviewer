@@ -3,6 +3,7 @@
  *   docker compose exec api node dist/api/src/admin.js <commande> [argument]
  */
 import pg from "pg";
+import { bumpCacheEpoch } from "./cache.js";
 import { pgDb } from "./db.js";
 import { purgeDemo, seedDemo } from "./demo.js";
 import { deleteInstall } from "./ingest.js";
@@ -20,6 +21,8 @@ const HELP = `Commandes :
   delete-tag <#xxxx>        idem, par le repère affiché (le joueur le lit dans l'app)
   find-steam <steamid64>    installation liée à ce compte Steam (demande d'un joueur)
   delete-steam <steamid64>  efface l'installation liée à ce compte Steam
+  unban-steam <steamid64>   lève le bannissement d'un compte qui a supprimé ses données
+                            (effacer une installation masquée garde le bannissement)
   seed-demo [pilotes]       crée des pilotes de DÉMONSTRATION (défaut 900), marqués pour le ménage
   purge-demo                compte les données de démonstration (rien n'est effacé)
   purge-demo --yes          efface toutes les données de démonstration (et elles seules)`;
@@ -70,6 +73,8 @@ async function run(): Promise<unknown> {
       for (const r of rows) await deleteInstall(db, r.id);
       return { deleted: rows.map((r) => r.tag) };
     }
+    case "unban-steam":
+      return { unbanned: (await db.query("delete from bans where steam_hash = $1 returning 1", [await steamHashOf(db, need())])).length };
     case "delete-tag": {
       const rows = await db.query<{ id: string; tag: string }>("select id, tag from installs where tag = $1", [need()]);
       for (const r of rows) await deleteInstall(db, r.id);
@@ -85,7 +90,10 @@ async function run(): Promise<unknown> {
 }
 
 try {
-  console.log(JSON.stringify(await run(), null, 2));
+  const out = await run();
+  // Le serveur (autre processus) vide ses réponses gardées en mémoire dans les 2 secondes.
+  if (/^(hide|unhide|delete|seed|purge)-/.test(cmd)) await bumpCacheEpoch(db);
+  console.log(JSON.stringify(out, null, 2));
 } catch (e) {
   console.error((e as Error).message);
   process.exitCode = 1;

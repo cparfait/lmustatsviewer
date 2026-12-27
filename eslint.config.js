@@ -7,7 +7,7 @@ import tseslint from "typescript-eslint";
 export default tseslint.config(
   // Dossiers ignorés (build front, backend Rust, dépendances, service communautaire
   // — projet Node à part, vérifié par son propre `npm run typecheck`).
-  { ignores: ["dist", "src-tauri", "node_modules", "community"] },
+  { ignores: ["dist", "src-tauri", "node_modules", "community", ".coach-tests.*"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

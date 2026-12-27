@@ -5,7 +5,6 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   type RaceData,
   SessionSummarySchema,
-  fixDoubleUtf8,
   gameMinor,
   normalizeName,
   type SessionSummary,
@@ -27,22 +26,39 @@ export interface Install {
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /**
+ * Repère court (« #a3f9 ») pour l'anonymat et les homonymes, libre au moment du tirage
+ * (affichage seulement : pas de contrainte en base).
+ */
+export async function freeTag(db: Db): Promise<string> {
+  for (let i = 0; ; i++) {
+    const tag = "#" + randomBytes(2).toString("hex");
+    if (i >= 50 || (await db.query("select 1 from installs where tag = $1", [tag])).length === 0) return tag;
+  }
+}
+
+/**
  * Crée une installation : identifiant + jeton (seul son hash est conservé), liée à un
- * compte Steam si `steamHash` est fourni (connexion Steam).
+ * compte Steam si `steamHash` est fourni (connexion Steam). Compte banni (`bans`) :
+ * l'installation naît masquée, sans que rien ne le dise au client.
  */
 export async function registerInstall(db: Db, steamHash: string | null = null): Promise<{ install_id: string; token: string; tag: string }> {
   const id = randomUUID();
   const token = randomBytes(32).toString("base64url");
-  // Repère court (« #a3f9 ») pour l'anonymat et les homonymes ; unicité recherchée
-  // mais non vitale (affichage seulement).
-  let tag = "";
-  for (let i = 0; i < 6; i++) {
-    tag = "#" + randomBytes(2).toString("hex");
-    const taken = await db.query("select 1 from installs where tag = $1", [tag]);
-    if (taken.length === 0) break;
-  }
-  await db.query("insert into installs (id, token_hash, tag, steam_hash) values ($1, $2, $3, $4)", [id, hashToken(token), tag, steamHash]);
+  const tag = await freeTag(db);
+  await db.transaction(async (tx) => {
+    await tx.query("insert into installs (id, token_hash, tag, steam_hash) values ($1, $2, $3, $4)", [id, hashToken(token), tag, steamHash]);
+    if (steamHash) await restoreBan(tx, id, steamHash);
+  });
   return { install_id: id, token, tag };
+}
+
+/**
+ * Le bannissement gardé sous l'empreinte Steam revient sur l'installation (`hidden`) : il ne
+ * vit qu'à un endroit à la fois, et `unhide-install` suffit à le lever.
+ */
+export async function restoreBan(db: Db, installId: string, steamHash: string): Promise<void> {
+  const banned = await db.query("delete from bans where steam_hash = $1 returning 1", [steamHash]);
+  if (banned.length) await db.query("update installs set hidden = true where id = $1", [installId]);
 }
 
 /** Version de l'app lue dans son en-tête `User-Agent: LMU-Stats-Viewer/<version>` ; `null` sinon. */
@@ -81,6 +97,11 @@ export interface IngestOptions {
   boundsMinDrivers: number;
   /** Rejet si le temps est sous ce ratio du p1 du combo. */
   tooFastRatio: number;
+  /**
+   * Même rejet quand la version envoyée a trop peu de pilotes : contre le p1 de TOUTES les
+   * versions. Plus large, car une mise à jour du jeu peut accélérer les voitures.
+   */
+  tooFastAnyVersionRatio: number;
   /** Hors percentiles (statut « slow ») au-delà de ce ratio de la médiane. */
   slowRatio: number;
   /** Date du jour (injectable pour les tests), AAAA-MM-JJ. */
@@ -90,6 +111,7 @@ export interface IngestOptions {
 export const DEFAULT_INGEST: IngestOptions = {
   boundsMinDrivers: 20,
   tooFastRatio: 0.97,
+  tooFastAnyVersionRatio: 0.9,
   slowRatio: 1.3,
 };
 
@@ -115,6 +137,8 @@ export async function ingestSessions(
   const today = (opts.today ?? isoToday)();
   const result: IngestResult = { received: [], accepted: 0, duplicates: 0, rejected: [] };
   let latest: SessionSummary | null = null;
+  // Bornes d'un combo : hors l'envoyeur, donc les mêmes pour tout le lot.
+  const bounds = new Map<string, ReturnType<typeof comboStats>>();
 
   await db.transaction(async (tx) => {
     for (const [index, raw] of items.entries()) {
@@ -127,7 +151,7 @@ export async function ingestSessions(
         result.rejected.push({ index, session_key: key, reason: "invalid", detail: `${issue.path.join(".")}: ${issue.message}` });
         continue;
       }
-      const s = { ...parsed.data, track: fixDoubleUtf8(parsed.data.track), track_course: fixDoubleUtf8(parsed.data.track_course) };
+      const s = parsed.data;
       if (s.played_on < "2023-01-01" || s.played_on > addDays(today, 1)) {
         result.rejected.push({ index, session_key: s.session_key, reason: "bad_date" });
         continue;
@@ -147,20 +171,35 @@ export async function ingestSessions(
         track: s.track,
         course: s.track_course,
         carClass: s.car_class,
-        version: [gameMinor(s.game_version)],
+      };
+      const boundsOf = (version: ComboKey["version"]) => {
+        const id = JSON.stringify([combo, version, s.wet]);
+        let st = bounds.get(id);
+        if (!st) {
+          st = comboStats(tx, { ...combo, version }, { aids: "all", conditions: s.wet ? "wet" : "dry", excludeInstall: install.id });
+          bounds.set(id, st);
+        }
+        return st;
       };
       // Bornes du combo, seulement quand assez de pilotes pour qu'elles aient un sens.
       let status: "ok" | "slow" = "ok";
       // Bornes prises dans les mêmes conditions que la séance : un tour pluie jugé sur la
       // médiane du sec sortait « slow » et manquait au classement pluie (audit X-2,
       // COMMUNITY-SPEC §3-4).
-      const st = await comboStats(tx, combo, { aids: "all", conditions: s.wet ? "wet" : "dry", excludeInstall: install.id });
+      const st = await boundsOf([gameMinor(s.game_version)]);
       if (st.drivers >= opts.boundsMinDrivers && st.p01 != null && st.median != null) {
         if (s.best_lap.time < st.p01 * opts.tooFastRatio) {
           result.rejected.push({ index, session_key: s.session_key, reason: "too_fast" });
           continue;
         }
         if (s.best_lap.time > st.median * opts.slowRatio) status = "slow";
+      } else {
+        // Version peu roulée (nouvelle, ancienne… ou inventée) : la borne ne disparaît pas.
+        const any = await boundsOf("all");
+        if (any.drivers >= opts.boundsMinDrivers && any.p01 != null && s.best_lap.time < any.p01 * opts.tooFastAnyVersionRatio) {
+          result.rejected.push({ index, session_key: s.session_key, reason: "too_fast" });
+          continue;
+        }
       }
 
       const inserted = await tx.query(
@@ -300,13 +339,18 @@ export async function exportInstall(db: Db, install: Install) {
 /**
  * Effacement réel (pas un masquage) : cascade sur sessions et réservation de nom. Le
  * nom libéré revient au plus ancien homonyme restant (il perd son repère affiché).
+ * Installation masquée (bannie) : l'empreinte du compte Steam, et elle seule, reste dans
+ * `bans`, sinon supprimer puis se reconnecter levait le bannissement.
  */
 export async function deleteInstall(db: Db, installId: string): Promise<void> {
-  const [gone] = await db.query<{ display_name: string | null }>(
-    "delete from installs where id = $1 returning display_name",
-    [installId],
-  );
-  if (gone?.display_name) await promoteHomonym(db, gone.display_name);
+  await db.transaction(async (tx) => {
+    const [gone] = await tx.query<{ display_name: string | null; hidden: boolean; steam_hash: string | null }>(
+      "delete from installs where id = $1 returning display_name, hidden, steam_hash",
+      [installId],
+    );
+    if (gone?.hidden && gone.steam_hash) await tx.query("insert into bans (steam_hash) values ($1) on conflict do nothing", [gone.steam_hash]);
+    if (gone?.display_name) await promoteHomonym(tx, gone.display_name);
+  });
 }
 
 async function promoteHomonym(db: Db, name: string): Promise<void> {

@@ -19,6 +19,11 @@ export function pgDb(pool: pg.Pool): Db {
     },
     async transaction<R>(fn: (tx: Db) => Promise<R>): Promise<R> {
       const client = await pool.connect();
+      // Connexion coupée PENDANT la transaction (Postgres redémarre) : `pool.on("error")` ne
+      // couvre que les connexions au repos, et une erreur sans écouteur arrête tout le service.
+      let broken: Error | undefined;
+      const onError = (e: Error) => { broken = e; };
+      client.on("error", onError);
       const tx: Db = {
         query: async <T = Row>(sql: string, params: unknown[] = []) =>
           (await client.query(sql, params)).rows as T[],
@@ -31,10 +36,13 @@ export function pgDb(pool: pg.Pool): Db {
         await client.query("COMMIT");
         return out;
       } catch (e) {
-        await client.query("ROLLBACK");
+        // Un ROLLBACK impossible ne masque pas l'erreur d'origine ; la connexion est jetée.
+        await client.query("ROLLBACK").catch((r: Error) => { broken ??= r; });
         throw e;
       } finally {
-        client.release();
+        // Connexion cassée : l'écouteur reste, une seconde erreur peut suivre la première.
+        if (!broken) client.off("error", onError);
+        client.release(broken);
       }
     },
   };

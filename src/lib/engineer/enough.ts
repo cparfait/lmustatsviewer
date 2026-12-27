@@ -22,8 +22,8 @@ export interface EnoughAsk {
   bare: boolean;
 }
 
-const LAPS = "(?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?|rond(?:e|en|es|jes?)|okrazen\\w*|kol(?:ek|ka|ko)|krug\\w*)";
-const HOURS = "(?:heures?|hours?|horas?|stunden?|ore|ora|uur|uren|godzin\\w*|chas\\w*)";
+export const LAPS = "(?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?|rond(?:e|en|es|jes?)|okrazen\\w*|kol(?:ek|ka|ko)|krug\\w*)";
+export const HOURS = "(?:heures?|hours?|horas?|stunden?|ore|ora|uur|uren|godzin\\w*|chas\\w*)";
 const HALF_HOUR = new RegExp(`(?:^| )(?:demi|half an?|media|halbe|mezz|mezza|meia|half|pol) ?${HOURS}(?= |$)|(?:^| )polchasa(?= |$)`);
 const FINISH =
   /(^| )(finir|fin|arrivee|bout|damier|drapeau|finish|end|flag|terminar|acabar|llegar|final|meta|ende|ziel|fertig|finire|fine|traguardo|arrivare|fim|chegada|einde|eind|mety|konca|dojechac|finisha|doekhat|kontsa)( |$)/;

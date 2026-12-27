@@ -20,12 +20,13 @@ import { useLocation, useNavigate } from "react-router";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "@/stores/app";
-import { isTauri, live } from "@/lib/api";
+import { ai, isTauri, live } from "@/lib/api";
+import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl, ollamaModelsUsed, ollamaUnloadBody } from "@/lib/ai/providers/ollama";
 import { coachDictationTarget } from "@/lib/coachDictation";
 import { announceAnswer, setDriverTalking, speak } from "@/lib/voice";
 import { notifyMicFallback, resetMicFallback, startCapture, stopCapture, pcmToBase64 } from "@/lib/mic";
 import { pttBeep } from "@/lib/radioFx";
-import { PttGuard } from "@/lib/pttGuard";
+import { HeldPhrase, PttGuard } from "@/lib/pttGuard";
 import { friendlyError } from "@/lib/ai/coach";
 import { askEngineer, radioLine } from "@/lib/engineer/ask";
 import { pickAnswer } from "@/lib/engineer/answerPick";
@@ -185,6 +186,22 @@ export function useCoachVoice() {
     [],
   );
 
+  // Coach IA coupé : le modèle Ollama rend la mémoire vidéo tout de suite. Un modèle qui
+  // n'est pas chargé est laissé tranquille ; Ollama arrêté : rien à faire.
+  const aiOn = useAppStore((s) => s.aiCoachEnabled);
+  const aiWasOn = useRef(aiOn);
+  useEffect(() => {
+    const cut = aiWasOn.current && !aiOn;
+    aiWasOn.current = aiOn;
+    const models = cut && isTauri() ? ollamaModelsUsed(useAppStore.getState()) : [];
+    if (!models.length) return;
+    void (async () => {
+      const loaded = await ai.listModels(ollamaLoadedUrl(), []);
+      for (const m of models)
+        if (ollamaIsLoaded(loaded, m)) await ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], ollamaUnloadBody(m));
+    })().catch(() => {});
+  }, [aiOn]);
+
   // ── Bouton de volant : surveillance en arrière-plan (côté Rust) ────────────
   useEffect(() => {
     if (!isTauri()) return;
@@ -248,37 +265,48 @@ export function useCoachVoice() {
      * Phrase arrivée pendant qu'une réponse est encore en cours : gardée et traitée
      * juste après, au lieu d'être perdue (l'ingénieur ne répondait pas).
      */
-    let queued: string | null = null;
-    const answerOrQueue = async (text: string) => {
-      if (busy.current) {
-        queued = text;
-        return;
-      }
-      await answerQuestion(text);
-      while (queued != null && !disposed) {
-        const next = queued;
-        queued = null;
+    const held = new HeldPhrase();
+    const answerOrQueue = async (text: string, strict?: string, confidence?: number | null) => {
+      await answerQuestion(text, strict, confidence);
+      // Une question plus récente est en cours : c'est elle qui videra la phrase gardée.
+      while (!busy.current && !disposed) {
+        const next = held.take(Date.now());
+        if (next == null) return;
         await answerQuestion(next);
       }
     };
+    /** Phrase du mot déclencheur ou d'une réponse : attend la réponse en cours. */
+    const answerWhenFree = (text: string) => {
+      if (busy.current) held.put(text, Date.now());
+      else void answerOrQueue(text);
+    };
 
+    /** Numéro de l'appui : l'ouverture du micro peut finir après le relâchement. */
+    let press = 0;
     const onStart = async () => {
       // Une réponse en cours de calcul (IA lente) n'empêche plus de parler : la nouvelle
       // question la remplace (avant : appui ignoré, sans bip ni rien).
       if (capturing.current) return;
       capturing.current = true;
+      const mine = ++press;
       pressedAt.current = Date.now();
       try {
         // Moteur natif prêt : la capture reprend les 0,5 s d'avant l'appui
         // (premier mot jamais coupé) ; sinon capture navigateur, comme avant.
-        viaEngine.current = await invoke<boolean>("ptt_begin", {
+        const native = await invoke<boolean>("ptt_begin", {
           autoSend: pttModeRef.current === "toggle",
         }).catch(() => false);
-        if (viaEngine.current) setDriverTalking(true);
-        else await startCapture();
+        // Relâché avant la réponse du moteur : rien à ouvrir, la radio n'est pas retenue.
+        if (!capturing.current || mine !== press) {
+          if (native && !viaEngine.current && mine === press) invoke("ptt_cancel").catch(() => {});
+          return;
+        }
+        viaEngine.current = native;
+        if (native) setDriverTalking(true);
+        else if (!(await startCapture())) return; // relâché pendant l'ouverture du micro
         if (useAppStore.getState().pttBeeps) pttBeep("open");
       } catch {
-        capturing.current = false;
+        if (mine === press) capturing.current = false;
       }
     };
 
@@ -319,7 +347,11 @@ export function useCoachVoice() {
           confidence = res.confidence ?? null;
         } else {
           const pcm = stopCapture();
-          if (pcm.length === 0) return;
+          // Micro pas encore ouvert (Bluetooth) : la question est perdue, on le dit.
+          if (pcm.length === 0) {
+            announceAnswer(radioLine(tRef.current, "coach.voiceUnclear"), lang);
+            return;
+          }
           const pcmBase64 = pcmToBase64(pcm);
           free = await invoke<string>("stt_recognize_free", { pcmBase64, lang });
           strict = await invoke<string>("stt_recognize", { pcmBase64, lang, grammar }).catch(() => "");
@@ -333,7 +365,7 @@ export function useCoachVoice() {
         announceAnswer(radioLine(tRef.current, pttGuard.current.failure() ? "coach.voiceListenBroken" : "coach.voiceUnclear"), lang);
         return;
       }
-      await answerQuestion(free, strict, confidence);
+      await answerOrQueue(free, strict, confidence);
     };
 
     /** Appui / relâchement (touche ou bouton de volant), selon le mode. */
@@ -369,7 +401,7 @@ export function useCoachVoice() {
         setDriverTalking(false);
         if (capturing.current) return;
         if (useAppStore.getState().pttBeeps) pttBeep("send");
-        void answerOrQueue(e.payload?.text ?? "");
+        answerWhenFree(e.payload?.text ?? "");
       }),
       // Ordre du stand relu : l'ingénieur a fini, le micro écoute la réponse sans mot.
       listen("answer-listen", () => {
@@ -382,7 +414,7 @@ export function useCoachVoice() {
         setDriverTalking(false);
         if (capturing.current) return;
         if (useAppStore.getState().pttBeeps) pttBeep("send");
-        void answerOrQueue(pickAnswer(e.payload?.text ?? "", e.payload?.strict, langRef.current));
+        answerWhenFree(pickAnswer(e.payload?.text ?? "", e.payload?.strict, langRef.current));
       }),
       // « Ingénieur » seul : l'ingénieur confirme qu'il écoute (phrase variée).
       // Voie normale et courte durée de vie : jamais par-dessus le pilote ni en

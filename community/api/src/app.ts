@@ -20,19 +20,22 @@ import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { z } from "zod";
-import { MeasureBatchSchema, SessionBatchSchema, fixDoubleUtf8 } from "../../shared/src/session.js";
+import { MeasureBatchSchema, SessionBatchSchema, placeText, text } from "../../shared/src/session.js";
 import type { Db } from "./db.js";
 import {
   DEFAULT_INGEST,
   deleteInstall,
   exportInstall,
   findInstallByToken,
+  freeTag,
   ingestSessions,
   registerInstall,
   type IngestOptions,
   type Install,
 } from "./ingest.js";
 import { mountAdmin } from "./adminweb.js";
+import { DEFAULT_CACHE, ReadCache, type CacheOptions } from "./cache.js";
+import { gameReference } from "./gameversion.js";
 import { avatarImage, steamAvatarFetcher, type AvatarFetcher } from "./avatar.js";
 import { RateLimiter, type Limit } from "./ratelimit.js";
 import { SteamGuard, confirmSteam, finishSteam, pickLang, pollSteam, startSteam, steamReturnPage, verifyWithSteam, type SteamVerifier } from "./steam.js";
@@ -123,6 +126,8 @@ export interface AppOptions {
    * conservés). Défaut : l'ancienne vitrine, fusionnée dans ce site le 2026-10-09.
    */
   redirectHosts?: string[];
+  /** Réponses des lectures lourdes gardées en mémoire (défaut : 45 s). */
+  cache?: CacheOptions;
   /** Vérification des connexions Steam (remplacée dans les tests). */
   steamVerify?: SteamVerifier;
   /** Lecture des avatars Steam (remplacée dans les tests). */
@@ -153,10 +158,10 @@ function clientIp(c: Context): string {
 }
 
 const comboQuery = z.object({
-  track: z.string().min(1).max(120).transform(fixDoubleUtf8),
-  course: z.string().min(1).max(120).transform(fixDoubleUtf8),
+  track: placeText(120),
+  course: placeText(120),
   // Absent ou « all » = toutes les classes (classement général du circuit).
-  class: z.string().min(1).max(32).optional(),
+  class: text(32).optional(),
   // Une version (« 1.42 »), une liste (« 1.42,1.41 ») ou « all ».
   version: z
     .string()
@@ -164,15 +169,15 @@ const comboQuery = z.object({
     .optional(),
   aids: z.enum(["clean", "all"]).optional(),
   conditions: z.enum(["dry", "wet"]).optional(),
-  car: z.string().min(1).max(120).optional(),
+  car: text(120).optional(),
   session: z.enum(["race", "qualify", "practice"]).optional(),
   mode: z.enum(["online", "offline"]).optional(),
 });
 
 /** Données de course : le tracé (nom donné par le jeu en direct) et la classe suffisent. */
 const raceQuery = z.object({
-  course: z.string().min(1).max(120).transform(fixDoubleUtf8),
-  class: z.string().min(1).max(32),
+  course: placeText(120),
+  class: text(32),
 });
 
 function parseCombo(c: Context): { key: ComboKey; f: Filters } | null {
@@ -208,6 +213,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const limiter = opts.limiter ?? new RateLimiter();
   const ingestOpts = opts.ingest ?? DEFAULT_INGEST;
   const log = opts.log ?? ((line) => console.log(JSON.stringify(line)));
+
+  const cache = new ReadCache(db, opts.cache ?? DEFAULT_CACHE);
+  /** Réponse JSON d'une lecture lourde ; `args` : paramètres validés, donc clé sans variante. */
+  const cached = async (c: Context<Env>, name: string, args: unknown, load: () => Promise<unknown>) =>
+    c.body(await cache.json(`${name}:${JSON.stringify(args)}`, load), 200, { "Content-Type": "application/json" });
+  /** Version du jeu de référence (`gameversion.ts`) : elle parcourt toute la base. */
+  const reference = async (): Promise<string> => JSON.parse(await cache.json("reference", () => gameReference(db)));
 
   const app = new Hono<Env>();
   const publicUrl = (opts.publicUrl ?? "https://lmu.cparfait.ovh").replace(/\/$/, "");
@@ -375,25 +387,32 @@ export function createApp(db: Db, opts: AppOptions = {}) {
           avatar: z.boolean().optional(),
           // Rival de la semaine (opt-in, désactivé par défaut).
           rival: z.boolean().optional(),
+          // Passage en anonyme : change aussi de repère public. Sans lui, qui connaissait
+          // « Nom, #58ac » reconnaissait « Pilote #58ac ». Absent des apps ≤ 1.2.1.
+          rotate_tag: z.boolean().optional(),
         })
         .strict()
         .refine((b) => Object.keys(b).length > 0)
         .safeParse(await c.req.json().catch(() => null));
       if (!body.success) return c.json({ error: "bad_request" }, 400);
       const id = c.get("install").id;
-      const { anonymous, nationality, avatar, rival } = body.data;
+      const { anonymous, nationality, avatar, rival, rotate_tag } = body.data;
       if (rival !== undefined) await db.query("update installs set rival_opt_in = $2 where id = $1", [id, rival]);
-      if (anonymous !== undefined) await db.query("update installs set anonymous = $2 where id = $1", [id, anonymous]);
+      // Déjà anonyme (renvoi après une coupure) : le repère tiré la première fois est gardé.
+      if (anonymous && rotate_tag)
+        await db.query("update installs set anonymous = true, tag = $2 where id = $1 and not anonymous", [id, await freeTag(db)]);
+      else if (anonymous !== undefined) await db.query("update installs set anonymous = $2 where id = $1", [id, anonymous]);
       if (nationality !== undefined) await db.query("update installs set nationality = $2 where id = $1", [id, nationality?.toUpperCase() ?? null]);
       if (avatar === false)
         await db.query("update installs set avatar_off = true, steam_id = null, avatar = null, avatar_checked_at = null where id = $1", [id]);
       // Réactiver : le SteamID sera repris à la prochaine connexion Steam (mode « avatar »).
       if (avatar === true) await db.query("update installs set avatar_off = false where id = $1", [id]);
-      const [me] = await db.query<{ anonymous: boolean; avatar: boolean; avatar_ready: boolean; rival: boolean }>(
-        "select anonymous, not avatar_off as avatar, steam_id is not null as avatar_ready, rival_opt_in as rival from installs where id = $1",
+      cache.clear();
+      const [me] = await db.query<{ tag: string; anonymous: boolean; avatar: boolean; avatar_ready: boolean; rival: boolean }>(
+        "select tag, anonymous, not avatar_off as avatar, steam_id is not null as avatar_ready, rival_opt_in as rival from installs where id = $1",
         [id],
       );
-      return c.json({ anonymous: me.anonymous, steam_linked: c.get("install").steam_linked, avatar: me.avatar, avatar_ready: me.avatar_ready, rival: me.rival });
+      return c.json({ anonymous: me.anonymous, steam_linked: c.get("install").steam_linked, avatar: me.avatar, avatar_ready: me.avatar_ready, rival: me.rival, ...(rotate_tag ? { tag: me.tag } : {}) });
     },
   );
 
@@ -408,6 +427,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   v1.delete("/me", auth, async (c) => {
     await deleteInstall(db, c.get("install").id);
+    cache.clear();
     return c.body(null, 204);
   });
 
@@ -466,14 +486,14 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   // ── Lectures publiques (agrégats uniquement) ─────────────────────────────
 
-  v1.get("/stats", publicRead, async (c) => c.json(await globalStats(db)));
+  v1.get("/stats", publicRead, (c) => cached(c, "stats", null, () => globalStats(db)));
 
   v1.get("/combos", publicRead, async (c) => {
     const q = z
       .object({
         aids: z.enum(["clean", "all"]).optional(),
         conditions: z.enum(["dry", "wet"]).optional(),
-        car: z.string().min(1).max(120).optional(),
+        car: text(120).optional(),
         session: z.enum(["race", "qualify", "practice"]).optional(),
         mode: z.enum(["online", "offline"]).optional(),
         version: comboQuery.shape.version,
@@ -482,17 +502,20 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (!q.success) return c.json({ error: "bad_request" }, 400);
     const { aids, conditions, version, ...rest } = q.data;
     const f = { aids: aids ?? "clean", conditions: conditions ?? "dry", ...rest } as const;
-    const [combos, versions] = await Promise.all([
-      comboList(db, f, version === "all" || version === "latest" ? version : version?.split(",")),
-      listVersions(db, f),
-    ]);
-    return c.json({ combos, versions });
+    return cached(c, "combos", [f, version ?? "all"], async () => {
+      const ref = await reference();
+      const [combos, versions] = await Promise.all([
+        comboList(db, f, version === "all" || version === "latest" ? version : version?.split(","), ref),
+        listVersions(db, f),
+      ]);
+      return { combos, versions };
+    });
   });
 
   v1.get("/combos/detail", publicRead, async (c) => {
     const p = parseCombo(c);
     if (!p) return c.json({ error: "bad_request" }, 400);
-    const d = await comboDetail(db, p.key, p.f);
+    const d = await comboDetail(db, p.key, p.f, await reference());
     return d ? c.json(d) : c.json({ error: "not_found" }, 404);
   });
 
@@ -500,13 +523,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   v1.get("/combos/race", publicRead, async (c) => {
     const q = raceQuery.safeParse(c.req.query());
     if (!q.success) return c.json({ error: "bad_request" }, 400);
-    return c.json(await raceFigures(db, { course: q.data.course, carClass: q.data.class }));
+    return cached(c, "race", q.data, async () => raceFigures(db, { course: q.data.course, carClass: q.data.class }, await reference()));
   });
 
   v1.get("/combos/brakes", publicRead, async (c) => {
-    const q = raceQuery.extend({ car: z.string().min(1).max(120).optional(), m: z.coerce.number().min(1000).max(30_000).optional() }).safeParse(c.req.query());
+    const q = raceQuery.extend({ car: text(120).optional(), m: z.coerce.number().min(1000).max(30_000).optional() }).safeParse(c.req.query());
     if (!q.success) return c.json({ error: "bad_request" }, 400);
-    return c.json(await brakeFigures(db, { course: q.data.course, carClass: q.data.class, car: q.data.car, lengthM: q.data.m }));
+    return cached(c, "brakes", q.data, async () => brakeFigures(db, { course: q.data.course, carClass: q.data.class, car: q.data.car, lengthM: q.data.m }, await reference()));
   });
 
   v1.get("/combos/leaderboard", publicRead, async (c) => {
@@ -525,7 +548,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
         tag: c.req.query("tag") || undefined,
       });
     if (!p || !page.success) return c.json({ error: "bad_request" }, 400);
-    const lb = await leaderboard(db, p.key, p.f, page.data.limit, page.data.offset, page.data.name, page.data.tag);
+    const lb = await leaderboard(db, p.key, p.f, page.data.limit, page.data.offset, page.data.name, page.data.tag, await reference());
     return lb ? c.json(lb) : c.json({ error: "not_found" }, 404);
   });
 
@@ -534,7 +557,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const p = parseCombo(c);
     const tags = z.string().regex(/^#[0-9a-f]{4}(,#[0-9a-f]{4}){0,3}$/).safeParse(c.req.query("tags"));
     if (!p || !tags.success) return c.json({ error: "bad_request" }, 400);
-    const cmp = await compare(db, p.key, p.f, [...new Set(tags.data.split(","))]);
+    const cmp = await compare(db, p.key, p.f, [...new Set(tags.data.split(","))], await reference());
     return cmp ? c.json(cmp) : c.json({ error: "not_found" }, 404);
   });
 
@@ -542,7 +565,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const p = parseCombo(c);
     const t = z.coerce.number().gt(20).lt(1200).safeParse(c.req.query("time"));
     if (!p || !t.success) return c.json({ error: "bad_request" }, 400);
-    const pos = await position(db, p.key, p.f, t.data);
+    const pos = await position(db, p.key, p.f, t.data, await reference());
     return pos ? c.json(pos) : c.json({ error: "not_found" }, 404);
   });
 
@@ -563,13 +586,15 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   v1.get("/tiers", publicRead, async (c) => {
     const q = viewFilters.safeParse(c.req.query());
     if (!q.success) return c.json({ error: "bad_request" }, 400);
-    return c.json({ top_n: TIER_TOP_N, references: await tierReferences(db, filtersOf(q.data)) });
+    const f = filtersOf(q.data);
+    return cached(c, "tiers", f, async () => ({ top_n: TIER_TOP_N, references: await tierReferences(db, f) }));
   });
 
   v1.get("/cars", publicRead, async (c) => {
-    const q = viewFilters.extend({ class: z.string().min(1).max(32) }).safeParse(c.req.query());
+    const q = viewFilters.extend({ class: text(32) }).safeParse(c.req.query());
     if (!q.success) return c.json({ error: "bad_request" }, 400);
-    return c.json(await carIndex(db, q.data.class, filtersOf(q.data)));
+    const f = filtersOf(q.data);
+    return cached(c, "cars", [q.data.class, f], () => carIndex(db, q.data.class, f));
   });
 
   // Notes de version (page `/changelog.html`), relayées de GitHub avec un cache.
@@ -582,10 +607,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   v1.get("/patch", publicRead, async (c) => {
     const v = z.string().regex(/^\d{1,2}\.\d{2}$/);
     const q = viewFilters
-      .extend({ class: z.string().min(1).max(32).optional(), from: v.optional(), to: v.optional() })
+      .extend({ class: text(32).optional(), from: v.optional(), to: v.optional() })
       .safeParse(c.req.query());
     if (!q.success) return c.json({ error: "bad_request" }, 400);
-    return c.json(await patchEffect(db, { from: q.data.from, to: q.data.to, carClass: q.data.class }, filtersOf(q.data)));
+    const f = filtersOf(q.data);
+    const { from, to, class: carClass } = q.data;
+    return cached(c, "patch", [from, to, carClass, f], async () => patchEffect(db, { from, to, carClass }, f, await reference()));
   });
 
   // Briefing des adversaires : noms vus dans une séance (corps, pas d'adresse : ce sont
@@ -593,9 +620,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   v1.post("/briefing", bodyLimit({ maxSize: 8 * 1024 }), publicRead, async (c) => {
     const body = z
       .object({
-        track: z.string().min(1).max(120),
-        course: z.string().min(1).max(120),
-        class: z.string().min(1).max(32).optional(),
+        track: placeText(120),
+        course: placeText(120),
+        class: text(32).optional(),
         names: z.array(z.string().trim().min(1).max(64)).min(1).max(64),
       })
       .strict()
@@ -606,7 +633,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   v1.get("/drivers", publicRead, async (c) => {
-    const q = z.string().trim().min(2).max(64).safeParse(c.req.query("q"));
+    const q = text(64).refine((s) => s.length >= 2).safeParse(c.req.query("q"));
     if (!q.success) return c.json({ error: "bad_request" }, 400);
     return c.json({ drivers: await searchDrivers(db, q.data) });
   });
@@ -629,8 +656,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   v1.get("/drivers/profile", publicRead, async (c) => {
     const tag = z.string().regex(/^#[0-9a-f]{4}$/).safeParse(c.req.query("tag"));
     if (!tag.success) return c.json({ error: "bad_request" }, 400);
-    const p = await driverProfile(db, tag.data);
-    return p ? c.json(p) : c.json({ error: "not_found" }, 404);
+    const json = await cache.json(`profile:${tag.data}`, () => driverProfile(db, tag.data));
+    return json === "null" ? c.json({ error: "not_found" }, 404) : c.body(json, 200, { "Content-Type": "application/json" });
   });
 
   // ── Partage des setups (opt-in) : tables de crans et setups publiés ─────────
@@ -685,7 +712,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   );
 
   v1.get("/notches", publicRead, async (c) => {
-    const car = z.string().min(3).max(101).safeParse(c.req.query("car"));
+    const car = text(101).refine((s) => s.length >= 3).safeParse(c.req.query("car"));
     if (!car.success) return c.json({ error: "bad_request" }, 400);
     const t = await notchConsensus(db, car.data);
     return t ? c.json(t) : c.json({ error: "not_found" }, 404);

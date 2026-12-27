@@ -998,6 +998,7 @@ export function PatchTab() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     setBusy(true);
     setError("");
     const q: Record<string, string> = {};
@@ -1006,9 +1007,18 @@ export function PatchTab() {
     if (to) q.to = to;
     community
       .get<CommunityPatchEffect>("patch", q)
-      .then(setData)
-      .catch((e) => setError(String(e)))
-      .finally(() => setBusy(false));
+      .then((d) => {
+        if (!cancelled) setData(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(String(e));
+      })
+      .finally(() => {
+        if (!cancelled) setBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [cls, from, to]);
 
   const versions = data?.versions ?? [];

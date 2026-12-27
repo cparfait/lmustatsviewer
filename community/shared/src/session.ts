@@ -14,12 +14,36 @@ export const MAX_BATCH = 50;
 /** Temps au tour en secondes (bornes larges : du tracé court au Mans en LMP3). */
 const lapTime = z.number().finite().gt(20).lt(1200);
 const sector = z.number().finite().gt(0).lt(900).nullable();
-const text = (max: number) => z.string().trim().min(1).max(max);
+
+/**
+ * Texte venu d'un client, sans ce qui ne se voit pas : caractères de contrôle (un NUL fait
+ * échouer Postgres et tout le lot avec lui, les autres sont interdits en XML) et caractères
+ * invisibles (deux noms identiques à l'écran seraient deux noms différents).
+ */
+export function visibleText(s: string): string {
+  return s.replace(/[\t-\r]/g, " ").replace(/[\p{Cc}\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/gu, "");
+}
+
+export const text = (max: number) => z.string().transform(visibleText).pipe(z.string().trim().min(1).max(max));
+/** Circuit ou tracé : remis d'aplomb AVANT le nettoyage, qui abîmerait un double UTF-8. */
+export const placeText = (max: number) =>
+  z.string().transform((s) => visibleText(fixDoubleUtf8(s))).pipe(z.string().trim().min(1).max(max));
+/** Texte du jeu qui peut être vide (aides, gomme). */
+const looseText = (max: number) => z.string().transform(visibleText).pipe(z.string().max(max));
+
+/** Jour AAAA-MM-JJ qui existe vraiment (« 2026-02-31 » ferait échouer tout le lot en base). */
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((d) => {
+    const t = Date.parse(`${d}T00:00:00Z`);
+    return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+  }, "no_such_day");
 
 export const AidsSchema = z
   .object({
     /** Chaîne brute du XML (`control_aids`), ex. « PlayerControl,TC=2,Clutch,AutoBlip ». */
-    raw: z.string().max(200),
+    raw: looseText(200),
     tc: z.number().int().min(0).max(20).nullable(),
     brake_help: z.boolean(),
     steer_help: z.boolean(),
@@ -36,8 +60,8 @@ export const BestLapSchema = z
     lap_num: z.number().int().min(0).max(10000),
     top_speed: z.number().finite().min(0).max(500).nullable(),
     fuel: z.number().finite().min(0).max(1000).nullable(),
-    compound_f: z.string().max(40).nullable(),
-    compound_r: z.string().max(40).nullable(),
+    compound_f: looseText(40).nullable(),
+    compound_r: looseText(40).nullable(),
   })
   .strict();
 
@@ -59,7 +83,7 @@ export const RaceDataSchema = z
     /** Tours propres qui ont servi aux médianes. */
     green_laps: z.number().int().min(0).max(10000),
     /** Gomme des tours propres (la plus roulée). */
-    compound: z.string().max(40).nullable(),
+    compound: looseText(40).nullable(),
   })
   .strict();
 
@@ -95,8 +119,8 @@ export type BrakeLap = z.infer<typeof BrakeLapSchema>;
 export const LiveMeasureSchema = z
   .object({
     game_version: z.string().regex(/^\d{1,2}\.\d{1,4}$/),
-    measured_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    track_course: text(120),
+    measured_on: isoDay,
+    track_course: placeText(120),
     car_class: text(32),
     car_model: text(120),
     /** Temps perdu dans la voie des stands, sans le temps à l'arrêt (s). */
@@ -125,11 +149,11 @@ export const SessionSummarySchema = z
     /** Version du jeu telle qu'écrite dans le XML, ex. « 1.4200 ». */
     game_version: z.string().regex(/^\d{1,2}\.\d{1,4}$/),
     /** Jour de la session (pas l'heure), AAAA-MM-JJ. */
-    played_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    played_on: isoDay,
     session_type: text(32),
     setting: text(32),
-    track: text(120),
-    track_course: text(120),
+    track: placeText(120),
+    track_course: placeText(120),
     car_class: text(32),
     car_model: text(120),
     /** Nom de pilote tel qu'écrit par le jeu dans le XML (jamais un champ libre). */
@@ -183,5 +207,5 @@ export function fixDoubleUtf8(s: string): string {
 
 /** Forme normalisée d'un nom de pilote (réservation de nom, homonymes). */
 export function normalizeName(name: string): string {
-  return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  return visibleText(name).normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }

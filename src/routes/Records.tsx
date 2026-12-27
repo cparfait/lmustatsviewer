@@ -134,12 +134,20 @@ export function Records() {
   // Rechargement de l'overview quand le filtre de version change — ou quand de
   // nouvelles sessions ont ete indexees.
   useEffect(() => {
+    let cancelled = false;
     setOverview(null);
     setError(null);
     recordsApi
       .getOverview(selectedVersion, selectedVersion ? versionExact : false)
-      .then(setOverview)
-      .catch((e) => setError(String(e)));
+      .then((d) => {
+        if (!cancelled) setOverview(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedVersion, versionExact, dataVersion]);
 
   useEffect(() => {
@@ -474,6 +482,7 @@ function Progression({
   const [showOhne, setShowOhne] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     setData(null);
     setError(null);
     recordsApi
@@ -483,8 +492,15 @@ function Progression({
         track_course: combo.trackCourse || undefined,
         car_class: combo.carClass || undefined,
       })
-      .then(setData)
-      .catch((e) => setError(String(e)));
+      .then((d) => {
+        if (!cancelled) setData(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [combo]);
 
   const bm = useMemo(() => {

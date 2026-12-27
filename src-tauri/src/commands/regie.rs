@@ -62,6 +62,13 @@ const LOCKOUT: Duration = Duration::from_secs(60);
 /// au lieu d'ouvrir un thread de plus. 16 : deux tablettes qui chargent la page en
 /// même temps ouvrent chacune jusqu'à six connexions.
 const MAX_ACTIVE: usize = 16;
+/// Dont, au plus, pour une même adresse : un seul appareil ne peut pas prendre toutes les
+/// places. Un navigateur ouvre jusqu'à six connexions vers un même serveur.
+const MAX_PER_IP: usize = 10;
+/// Délai entre deux morceaux d'une requête, et délai de la requête entière : sans le second,
+/// un appareil qui envoie un octet de temps en temps gardait sa place sans fin.
+const READ_STEP: Duration = Duration::from_secs(3);
+const READ_TOTAL: Duration = Duration::from_secs(6);
 /// Jetons **sans expiration** (choix de l'utilisateur, 2026-12-09) : gardés d'un lancement
 /// à l'autre (`regie_devices.json`, empreintes seulement), un appareil déjà connecté n'a
 /// jamais à retaper le code. Ils ne disparaissent que par « Se déconnecter » sur l'appareil
@@ -667,6 +674,54 @@ impl Drop for ActiveSlot {
     }
 }
 
+/// Requêtes en cours, par adresse.
+type PerIp = Arc<Mutex<HashMap<IpAddr, usize>>>;
+
+/// Place prise par une adresse, rendue comme `ActiveSlot`.
+struct IpSlot(PerIp, IpAddr);
+
+impl IpSlot {
+    /// `None` si cette adresse a déjà `MAX_PER_IP` requêtes en cours.
+    fn take(per_ip: &PerIp, ip: IpAddr) -> Option<Self> {
+        let mut m = per_ip.lock().unwrap_or_else(|e| e.into_inner());
+        let n = m.entry(ip).or_insert(0);
+        if *n >= MAX_PER_IP {
+            return None;
+        }
+        *n += 1;
+        Some(IpSlot(per_ip.clone(), ip))
+    }
+}
+
+impl Drop for IpSlot {
+    fn drop(&mut self) {
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = m.get_mut(&self.1) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                m.remove(&self.1);
+            }
+        }
+    }
+}
+
+/// Lecture d'une connexion qui s'arrête à `end`, quel que soit le rythme des envois.
+struct DeadlineReader {
+    stream: TcpStream,
+    end: Instant,
+}
+
+impl Read for DeadlineReader {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.stream.set_read_timeout(Some(left.min(READ_STEP)))?;
+        self.stream.read(buf)
+    }
+}
+
 /// Égalité en temps constant (la durée ne dépend pas de l'endroit du 1er écart).
 fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
@@ -698,10 +753,9 @@ fn check_code(sh: &Shared, ip: IpAddr, code: &str) -> Result<bool, ()> {
 }
 
 fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
     let Ok(reader) = stream.try_clone() else { return };
-    let Some(req) = read_request(reader) else {
+    let Some(req) = read_request(DeadlineReader { stream: reader, end: Instant::now() + READ_TOTAL }) else {
         respond(&stream, "400 Bad Request", "text/plain", b"bad request", "");
         close_unread(&stream);
         return;
@@ -885,6 +939,7 @@ fn spawn_accept(
     std::thread::spawn(move || {
         let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let refusing = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let per_ip = PerIp::default();
         let mut swept = Instant::now();
         while !stop.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == generation {
             if swept.elapsed() >= SWEEP_EVERY {
@@ -894,8 +949,10 @@ fn spawn_accept(
             match listener.accept() {
                 Ok((s, peer)) => {
                     let _ = s.set_nonblocking(false);
-                    // Une connexion = un thread court, dans la limite de `MAX_ACTIVE`.
-                    let Some(slot) = ActiveSlot::take(&active) else {
+                    // Une connexion = un thread court, dans la limite de `MAX_ACTIVE` et,
+                    // par appareil, de `MAX_PER_IP`.
+                    let slots = IpSlot::take(&per_ip, peer.ip()).and_then(|ip| Some((ip, ActiveSlot::take(&active)?)));
+                    let Some(slots) = slots else {
                         // Refus à part, pour ne pas retarder les autres ; en nombre limité
                         // aussi : au-delà, la connexion est fermée sans réponse.
                         if let Some(slot) = ActiveSlot::take(&refusing) {
@@ -910,7 +967,7 @@ fn spawn_accept(
                     };
                     let sh = shared.clone();
                     std::thread::spawn(move || {
-                        let _slot = slot;
+                        let _slots = slots;
                         handle(s, peer.ip(), &sh);
                     });
                 }
@@ -1120,7 +1177,38 @@ mod tests {
         assert!(l.get("standings").is_some());
     }
 
-    /// Audit 6.6 : au-delà de `MAX_ACTIVE` requêtes en cours, la suivante reçoit un 503 ;
+    #[test]
+    fn one_device_cannot_take_every_slot() {
+        let map = PerIp::default();
+        let (a, b): (IpAddr, IpAddr) = ("10.0.0.9".parse().unwrap(), "10.0.0.10".parse().unwrap());
+        let mut held: Vec<IpSlot> = (0..MAX_PER_IP).map(|_| IpSlot::take(&map, a).unwrap()).collect();
+        assert!(IpSlot::take(&map, a).is_none(), "adresse au maximum");
+        assert!(IpSlot::take(&map, b).is_some(), "les autres passent");
+        held.pop();
+        assert!(IpSlot::take(&map, a).is_some(), "une place rendue resert");
+        held.clear();
+        assert!(map.lock().unwrap().is_empty(), "rien ne s'accumule");
+        const { assert!(MAX_PER_IP < MAX_ACTIVE) };
+    }
+
+    /// Un appareil qui envoie un octet de temps en temps ne garde pas sa place.
+    #[test]
+    fn a_drip_fed_request_is_dropped_at_the_deadline() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut slow = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        std::thread::spawn(move || {
+            while slow.write_all(b"G").is_ok() {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+        let t = Instant::now();
+        assert!(read_request(DeadlineReader { stream, end: t + Duration::from_millis(500) }).is_none());
+        assert!(t.elapsed() < Duration::from_secs(3), "rythme inférieur au délai de lecture, coupé quand même");
+    }
+
+    /// Audit 6.6 : au-delà de `MAX_ACTIVE` requêtes en cours (ou de `MAX_PER_IP` pour un
+    /// même appareil, comme ici), la suivante reçoit un 503 ;
     /// une place rendue resert.
     #[test]
     fn connections_over_the_cap_get_503() {

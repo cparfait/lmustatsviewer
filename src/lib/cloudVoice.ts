@@ -352,8 +352,8 @@ function cacheKeyFor(text: string, lang: string, rate: number): Promise<string> 
 
 /**
  * Empreinte d'une phrase rendue (nom du fichier audio) : la même formule sert au
- * cache de la voix en ligne et au paquet de voix préparée (`voicePack.ts`,
- * `scripts/voice-pack`) — un fichier du cache est donc reprenable tel quel.
+ * cache de la voix en ligne et au paquet de voix préparée
+ * (`scripts/voice-pack`) — un fichier du cache est donc reprenable tel quel.
  */
 export function cloudPhraseKey(
   provider: string,

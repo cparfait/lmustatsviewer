@@ -15,7 +15,7 @@
  * `pitRequest.nl.ts`).
  */
 
-import { QUANTITY } from "./enough";
+import { HOURS, LAPS, QUANTITY } from "./enough";
 import { gallonsAsLitres, spokenLitres } from "./gallons";
 import { PIT_NL } from "./pitRequest.nl";
 import { PIT_PL } from "./pitRequest.pl";
@@ -719,8 +719,30 @@ const ENOUGH_WORD = new RegExp(`(^| )(?:${SUFFICE}|assez|abbastanza|bastante)( |
 const FILL_UP =
   /(^| )(mettez|remets|ajoute|ajoutes|ajouter|rajoute|rajoutes|fais|remplis|verse|donne|je veux|add|fill|give|i want|i need|anade|echa|llena|dame|quiero|tank|tanke|tanken|nachtanken|auffullen|ich will|ich brauche|mettere|aggiungi|fai|dammi|voglio|bota|adiciona|enche|abastece|quero|gooi|vul|vullen|bijvullen|geef|ik wil|zatankuj|tankuj|tankujemy|wlej|dolej|nalej|zalej|dodaj|daj|chce|zapravl?\w*|zale[iy]\w*|dole[iy]\w*|nale[iy]\w*|dobav\w*|dai|davai|khochu)( |$)/;
 
+/** Portée dite par le pilote (« je fais », « llego », « komme ich ») : la quantité peut suivre le verbe. */
+const REACH_ME =
+  "(?:(?:je|on|peux|peut) (?:fais|fait|faire|tiens|tient|tenir|roule|rouler|couvre|couvrir)|(?:i|we|can|could|will|would) (?:do|make|run|get|go|manage|cover|reach)|llego|llegamos|hago|hacemos|puedo (?:hacer|dar)|aguanto|aguantamos|halten|(?:komme|kommen|schaffe|schaffen|fahre|fahren) (?:ich|wir)|faccio|facciamo|posso fare|arrivo|arriviamo|reggo|faco|fazemos|consigo fazer|chego|aguento|(?:kom|komen|haal|halen|rijd|rijden|red|redden|kan|kunnen) (?:ik|we|wij)|przejade|przejedziemy|zrobie|zrobimy|dojade|ujade|proedu|proedem|sdelayu|sdelaem|protyanu|protyanem)";
+/** Portée de la quantité (« ça fait », « dá para ») : suivi d'une quantité, ce serait un ordre (« me dá 30 litros »). */
+const REACH_IT =
+  "(?:ca fait|fait|font|dure|durent|tient|tiennent|lasts?|gets? (?:me|us)|good for|dan?|duran?|aguantan?|alcanzan?|halt|langt|langen|fanno|fa|durano?|dao|duram|aguentam?)";
+const REACH_TO = `(?: (?!qty )[a-z]+){0,3} \\d{1,3} (?:${LAPS}|min\\w*|${HOURS})(?= |$)`;
+const REACH = new RegExp(`(?:^| )(?:${REACH_ME}(?: (?!qty )[a-z]+){0,2}(?: qty)?|${REACH_IT})${REACH_TO}`);
+/** Un arrêt est cité : « je fais encore 3 tours et je rentre, 30 litres » reste un ordre. */
+const STOPPING =
+  /(^| )(box|boxe|boxes|boxen|boks\w*|pits?|pitting|stand|stands|arret\w*|stopp?|rentre|entro|rientro|paro|fermo|parada|sosta|rein|herein|binnen|zjezdz\w*|zjade|zaezzh\w*|zaedu)( |$)/;
+
+/** « Avec 30 litres je fais 12 tours ? », « 30 litros dá para 12 voltas? » : quantité, portée, distance. */
+function asksReach(norm: string): boolean {
+  if (!QUANTITY.test(norm) || STOPPING.test(norm)) return false;
+  const said = norm.replace(QUANTITY, " qty").trim();
+  if (!REACH.test(said)) return false;
+  const rest = said.replace(REACH, " ");
+  return !FILL_UP.test(rest) && !SWAP.test(rest);
+}
+
 /** « 47 pour cent, ça suffit pour 20 minutes ? » : une question sur la quantité, pas un ordre. */
 export function asksEnough(norm: string): boolean {
+  if (asksReach(norm)) return true;
   return (ENOUGH.test(norm) || (QUANTITY.test(norm) && ENOUGH_WORD.test(norm))) && /\d/.test(norm) && !FILL_UP.test(norm) && !SWAP.test(norm);
 }
 

@@ -109,13 +109,29 @@ fn cfg_bool(db: &DbState, key: &str) -> Result<bool, AppError> {
 /// URL de l'API. HTTPS obligatoire ; HTTP toléré uniquement vers la machine locale
 /// (tests du service en développement, via la clé `community_url`).
 fn api_base(db: &DbState) -> Result<String, AppError> {
-    let url = cfg(db, K_URL)?.unwrap_or_else(|| DEFAULT_URL.to_string());
-    let url = url.trim().trim_end_matches('/').to_string();
-    let local = url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost");
-    if !url.starts_with("https://") && !local {
-        return Err(AppError::Config("community_url : HTTPS obligatoire".into()));
+    checked_base(&cfg(db, K_URL)?.unwrap_or_else(|| DEFAULT_URL.to_string()))
+}
+
+/// Contrôle l'adresse du serveur. L'hôte est comparé en entier, après analyse : un simple
+/// début de texte laissait passer `http://localhost.exemple.com` ou `http://127.0.0.1@exemple.com`.
+fn checked_base(url: &str) -> Result<String, AppError> {
+    let url = url.trim().trim_end_matches('/');
+    let bad = |why: &str| AppError::Config(format!("community_url : {why}"));
+    let u = reqwest::Url::parse(url).map_err(|_| bad("adresse invalide"))?;
+    let plain = u.username().is_empty() && u.password().is_none() && u.query().is_none() && u.fragment().is_none();
+    if !plain {
+        return Err(bad("adresse invalide"));
     }
-    Ok(format!("{url}/api/v1"))
+    let local = u.host_str().is_some_and(|h| {
+        h == "localhost"
+            || h.trim_start_matches('[').trim_end_matches(']').parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    });
+    // Le texte est gardé tel quel (`client` y lit le schéma) : il doit commencer pareil.
+    if url.starts_with("https://") || (local && url.starts_with("http://")) {
+        Ok(format!("{url}/api/v1"))
+    } else {
+        Err(bad("HTTPS obligatoire"))
+    }
 }
 
 fn client(base: &str) -> Result<reqwest::Client, AppError> {
@@ -806,11 +822,63 @@ pub fn community_preview(db: State<'_, DbState>) -> Result<String, AppError> {
 
 // ── Activation, anonymat, suppression ────────────────────────────────────────
 
-async fn patch_anonymous(db: &DbState, anonymous: bool) -> Result<(), AppError> {
-    match patch_me(db, json!({ "anonymous": anonymous })).await?.0 {
+/// `rotate` : le joueur vient de passer en anonyme (voir `patch_anonymity`).
+async fn patch_anonymous(db: &DbState, anonymous: bool, rotate: bool) -> Result<(), AppError> {
+    match patch_anonymity(db, anonymous, rotate).await?.0 {
         c if (200..300).contains(&c) => Ok(()),
         c => Err(AppError::Internal(format!("serveur : HTTP {c}"))),
     }
+}
+
+/// Corps du `PATCH /me` d'anonymat. `rotate_tag` : demander un nouveau repère, pour que
+/// l'ancien, vu à côté du nom, ne relie plus les temps au joueur.
+fn anonymity_body(anonymous: bool, rotate: bool) -> Value {
+    if anonymous && rotate {
+        json!({ "anonymous": true, "rotate_tag": true })
+    } else {
+        json!({ "anonymous": anonymous })
+    }
+}
+
+/// Règle l'anonymat sur le serveur et reprend le nouveau repère s'il en renvoie un.
+async fn patch_anonymity(db: &DbState, anonymous: bool, rotate: bool) -> Result<(u16, Value), AppError> {
+    let body = anonymity_body(anonymous, rotate);
+    let asked = body.get("rotate_tag").is_some();
+    let mut out = patch_me(db, body).await?;
+    // Serveur d'avant ce champ (schéma strict) : 400. L'anonymat passe quand même.
+    if out.0 == 400 && asked {
+        out = patch_me(db, anonymity_body(anonymous, false)).await?;
+    }
+    if (200..300).contains(&out.0) {
+        apply_new_tag(db, &out.1)?;
+    }
+    Ok(out)
+}
+
+/// Le joueur passe-t-il en anonyme (il ne l'était pas), ou ce passage attend-il encore
+/// d'arriver au serveur ? Déjà anonyme : son repère a déjà été changé.
+fn becomes_anonymous(db: &DbState, anonymous: bool) -> Result<bool, AppError> {
+    Ok(anonymous && (!cfg_bool(db, K_ANON)? || cfg_bool(db, K_ANON_PENDING)?))
+}
+
+/// Repère d'installation : `#` et quatre chiffres hexadécimaux minuscules.
+fn valid_tag(t: &str) -> bool {
+    t.strip_prefix('#').is_some_and(|h| h.len() == 4 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+}
+
+/// Remplace le repère local (base et coffre Windows) par celui du serveur. Absent ou mal
+/// formé : l'ancien reste.
+fn apply_new_tag(db: &DbState, me: &Value) -> Result<(), AppError> {
+    let Some(tag) = me["tag"].as_str().filter(|t| valid_tag(t)) else { return Ok(()) };
+    if cfg(db, K_TAG)?.as_deref() == Some(tag) {
+        return Ok(());
+    }
+    db::config_set(db, K_TAG, tag)?;
+    let id = cfg(db, K_INSTALL)?;
+    if let Some(e) = vault_for(db)?.filter(|e| Some(&e.install_id) == id.as_ref()) {
+        vault::save(&VaultEntry { tag: tag.to_string(), ..e });
+    }
+    Ok(())
 }
 
 /// `PATCH /me` : code HTTP et, en cas de succès, la réponse du serveur (état « lié à
@@ -888,8 +956,7 @@ async fn enable_inner(db: &DbState, history: bool, anonymous: bool) -> Result<Co
     if vault_for(db)?.map(|e| e.install_id) != Some(id.clone()) {
         store_identity(db, &id, &tag, &tok)?;
     }
-    db::config_set(db, K_ANON, if anonymous { "1" } else { "0" })?;
-    let (code, me) = patch_me(db, json!({ "anonymous": anonymous })).await?;
+    let (code, me) = patch_anonymity(db, anonymous, becomes_anonymous(db, anonymous)?).await?;
     if code == 401 {
         // Installation effacée côté serveur entre-temps : reconnexion Steam nécessaire.
         forget_identity(db)?;
@@ -901,6 +968,9 @@ async fn enable_inner(db: &DbState, history: bool, anonymous: bool) -> Result<Co
     if !(200..300).contains(&code) {
         return Err(AppError::Internal(format!("serveur : HTTP {code}")));
     }
+    db::config_set(db, K_ANON, if anonymous { "1" } else { "0" })?;
+    // Le serveur vient de confirmer ce choix : une anonymisation en attente ne doit plus le défaire.
+    db::config_set(db, K_ANON_PENDING, "")?;
     if let Some(linked) = me["steam_linked"].as_bool() {
         db::config_set(db, K_STEAM, if linked { "1" } else { "" })?;
     }
@@ -924,10 +994,11 @@ pub async fn community_disable(db: State<'_, DbState>) -> Result<CommunityStatus
 /// ANONYMISÉS sur le serveur (ils restent dans les statistiques, sans nom). Hors
 /// connexion, l'anonymisation est retentée par la synchronisation jusqu'à confirmation.
 async fn disable_inner(db: &DbState) -> Result<CommunityStatus, AppError> {
+    let rotate = becomes_anonymous(db, true)?;
     db::config_set(db, K_ENABLED, "0")?;
     db::config_set(db, K_ANON, "1")?;
     if token(db)?.is_some() {
-        let ok = patch_anonymous(db, true).await.is_ok();
+        let ok = patch_anonymous(db, true, rotate).await.is_ok();
         db::config_set(db, K_ANON_PENDING, if ok { "" } else { "1" })?;
     }
     status(db)
@@ -939,8 +1010,9 @@ pub async fn community_set_anonymous(anonymous: bool, db: State<'_, DbState>) ->
 }
 
 async fn set_anonymous_inner(db: &DbState, anonymous: bool) -> Result<CommunityStatus, AppError> {
-    patch_anonymous(db, anonymous).await?;
+    patch_anonymous(db, anonymous, becomes_anonymous(db, anonymous)?).await?;
     db::config_set(db, K_ANON, if anonymous { "1" } else { "0" })?;
+    db::config_set(db, K_ANON_PENDING, "")?;
     status(db)
 }
 
@@ -1141,7 +1213,7 @@ pub async fn community_sync(db: State<'_, DbState>) -> Result<SyncReport, AppErr
 
 async fn sync(db: &DbState) -> Result<SyncReport, AppError> {
     // Anonymisation en attente (partage désactivé hors connexion) : prioritaire.
-    if cfg_bool(db, K_ANON_PENDING)? && patch_anonymous(db, true).await.is_ok() {
+    if cfg_bool(db, K_ANON_PENDING)? && patch_anonymous(db, true, true).await.is_ok() {
         db::config_set(db, K_ANON_PENDING, "")?;
     }
     if !cfg_bool(db, K_ENABLED)? {
@@ -1885,6 +1957,47 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
 mod tests {
     use super::*;
 
+    #[test]
+    fn plain_http_only_to_this_very_machine() {
+        assert_eq!(checked_base("https://lmu.test/").unwrap(), "https://lmu.test/api/v1");
+        assert_eq!(checked_base(DEFAULT_URL).unwrap(), format!("{DEFAULT_URL}/api/v1"));
+        assert_eq!(checked_base(" http://localhost:8787 ").unwrap(), "http://localhost:8787/api/v1");
+        assert!(checked_base("http://127.0.0.1:8787").is_ok() && checked_base("http://[::1]:8787").is_ok());
+        for bad in [
+            "http://localhost.evil.example", "http://127.0.0.1.evil.example", "http://127.0.0.1@evil.example",
+            "http://localhost:80@evil.example", "https://user:pw@evil.example", "http://192.168.1.10", "http://lmu.test",
+            "ftp://localhost", "https://lmu.test/?x=", "pas une adresse", "",
+        ] {
+            assert!(checked_base(bad).is_err(), "{bad:?} refusée");
+        }
+    }
+
+    #[test]
+    fn going_anonymous_asks_for_a_new_tag() {
+        assert_eq!(anonymity_body(true, true), json!({"anonymous": true, "rotate_tag": true}));
+        assert_eq!(anonymity_body(true, false), json!({"anonymous": true}), "déjà anonyme");
+        assert_eq!(anonymity_body(false, true), json!({"anonymous": false}), "retour au nom : même repère");
+        assert!(valid_tag("#0a9f"));
+        for bad in ["0a9f", "#0A9F", "#0a9", "#0a9f1", "#0a9g", "#é12", "", "#"] {
+            assert!(!valid_tag(bad), "{bad:?}");
+        }
+        let st = db::state_from(db::open_test_db());
+        assert!(becomes_anonymous(&st, true).unwrap() && !becomes_anonymous(&st, false).unwrap());
+        db::config_set(&st, K_ANON, "1").unwrap();
+        assert!(!becomes_anonymous(&st, true).unwrap(), "déjà anonyme");
+        db::config_set(&st, K_ANON_PENDING, "1").unwrap();
+        assert!(becomes_anonymous(&st, true).unwrap(), "passage pas encore confirmé par le serveur");
+        db::config_set(&st, K_TAG, "#d3c7").unwrap();
+        let tag = || cfg(&st, K_TAG).unwrap().unwrap();
+        // Ancien serveur (pas de `tag`), réponse illisible ou mal formée : rien ne change.
+        for me in [json!({"anonymous": true}), Value::Null, json!({"tag": "#XYZ!"}), json!({"tag": 12})] {
+            apply_new_tag(&st, &me).unwrap();
+            assert_eq!(tag(), "#d3c7");
+        }
+        apply_new_tag(&st, &json!({"anonymous": true, "tag": "#0a9f"})).unwrap();
+        assert_eq!(tag(), "#0a9f");
+    }
+
     fn rl(n: i64, time: Option<f64>, et: f64, pit: bool, fuel: f64, wear: f64) -> RaceLap {
         RaceLap {
             lap_num: n,
@@ -2273,7 +2386,7 @@ mod tests {
             lq.push(("offset".to_string(), (rank - 1).to_string()));
             lq.push(("limit".to_string(), "10".to_string()));
             let lb = public_inner(&st, "combos/leaderboard", &lq).await.unwrap();
-            let me_row = lb["rows"].as_array().unwrap().iter().find(|r| r["driver"]["tag"] == s1.tag.clone().unwrap().as_str()).cloned().unwrap();
+            let me_row = lb["rows"].as_array().unwrap().iter().find(|r| r["driver"]["tag"] == s3.tag.clone().unwrap().as_str()).cloned().unwrap();
             assert!(me_row["driver"]["name"].is_null(), "nom retiré, temps conservé");
             println!("désactivé : temps conservé ({}), nom anonymisé", me_row["time"]);
 
@@ -2287,9 +2400,9 @@ mod tests {
             wipe(&st);
             let s5 = status(&st).unwrap();
             assert!(!s5.registered);
-            assert_eq!(s5.vault_tag, s1.tag, "installation retrouvée dans le coffre");
+            assert_eq!(s5.vault_tag, s3.tag, "installation retrouvée dans le coffre, nouveau repère compris");
             let s6 = enable_inner(&st, true, true).await.unwrap();
-            assert_eq!(s6.tag, s1.tag, "même installation reprise, pas de nouvelle");
+            assert_eq!(s6.tag, s3.tag, "même installation reprise, pas de nouvelle");
             let r3 = sync(&st).await.unwrap();
             println!("après réinstallation : nouvelles={} déjà reçues={}", r3.sent, r3.duplicates);
             assert_eq!(r3.sent, 0, "aucun doublon côté serveur");
@@ -2302,7 +2415,7 @@ mod tests {
             assert!(!s4.registered && !s4.enabled && s4.sent == 0);
             assert_eq!(s4.vault_tag, None, "coffre vidé");
             let lb2 = public_inner(&st, "combos/leaderboard", &lq).await;
-            let still = lb2.ok().map(|v| v["rows"].as_array().unwrap().iter().any(|r| r["driver"]["tag"] == s1.tag.clone().unwrap().as_str()));
+            let still = lb2.ok().map(|v| v["rows"].as_array().unwrap().iter().any(|r| r["driver"]["tag"] == s3.tag.clone().unwrap().as_str()));
             assert_ne!(still, Some(true), "données effacées du serveur");
             println!("supprimé (jeton du coffre) : OK");
         });

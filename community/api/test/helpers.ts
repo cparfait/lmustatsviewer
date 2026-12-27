@@ -46,6 +46,8 @@ export async function setup(opts: AppOptions = {}) {
     limiter,
     ingest: { ...DEFAULT_INGEST, today: () => "2026-09-26" },
     requireSteam: false,
+    // Les tests lisent aussitôt ce qu'ils viennent d'écrire ; le cache a ses propres tests.
+    cache: { ttlMs: 0 },
     ...opts,
   });
   return {

@@ -365,7 +365,7 @@
       }).filter((r) => r.value).sort((a, b) => cmpVersion(b.name, a.name))));
     }
     drawVersions("sent_30d");
-    const verCard = card("Version de l'app", "Au dernier envoi de chaque joueur : une mise à jour sans session envoyée depuis ne se voit pas encore. Clique sur une barre pour voir les joueurs.",
+    const verCard = card("Version de l'app", "À la dernière visite de l'app chez chaque joueur, même sans session envoyée. Clique sur une barre pour voir les joueurs.",
       h("div", { style: "margin-top:12px" }, seg([["sent_7d", "Actifs 7 j"], ["sent_30d", "Actifs 30 j"], ["all", "Tous"]], "sent_30d", drawVersions, "Joueurs comptés")), verBody);
 
     // Dernière visite.

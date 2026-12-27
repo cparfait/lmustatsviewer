@@ -5,6 +5,9 @@
  * affichés au choix de chaque pilote), jamais de ligne brute.
  */
 import type { Db } from "./db.js";
+import { RANKED_MIN_DRIVERS, latestVersion, gameReference } from "./gameversion.js";
+
+export { RANKED_MIN_DRIVERS };
 
 export interface ComboKey {
   track: string;
@@ -13,7 +16,8 @@ export interface ComboKey {
   carClass?: string;
   /**
    * Versions « majeure.mineure » retenues : une ou plusieurs (["1.42", "1.41"]) ou
-   * "all" (toutes). Absent = la plus récente du combo.
+   * "all" (toutes, comme absent). "latest" = la plus récente du combo, parmi les versions
+   * confirmées par assez de pilotes (`gameversion.ts`).
    */
   version?: string[] | "all" | "latest";
 }
@@ -33,9 +37,6 @@ export interface Filters {
 }
 
 export const DEFAULT_FILTERS: Filters = { aids: "clean", conditions: "dry" };
-
-/** Seuil de pilotes distincts à partir duquel un combo est « classé » (spec §9). */
-export const RANKED_MIN_DRIVERS = 20;
 
 const HIST_WIDTH = 0.5;
 const HIST_MAX_BINS = 60;
@@ -124,12 +125,15 @@ export async function comboVersions(db: Db, key: ComboKey, f: Filters) {
   );
 }
 
-/** Versions effectivement retenues (la plus récente par défaut). Vide = combo inconnu. */
-async function resolveVersions(db: Db, key: ComboKey, f: Filters): Promise<string[]> {
+/** Versions effectivement retenues (toutes par défaut). Vide = combo inconnu. */
+async function resolveVersions(db: Db, key: ComboKey, f: Filters, reference?: string): Promise<string[]> {
   if (Array.isArray(key.version) && key.version.length) return key.version;
   const v = await comboVersions(db, key, f);
   // Par défaut : toutes les versions (comme le filtre « Toutes » de l'app et du site).
-  if (key.version === "latest") return v[0] ? [v[0].version] : [];
+  if (key.version === "latest") {
+    const latest = latestVersion(v.map((x) => x.version), reference ?? (await gameReference(db)));
+    return latest ? [latest] : [];
+  }
   return v.map((x) => x.version);
 }
 
@@ -176,9 +180,13 @@ export async function comboStats(db: Db, key: ComboKey, f: Filters) {
 }
 
 /** Détail d'un combo : percentiles, histogramme, répartition par voiture, versions. */
-export async function comboDetail(db: Db, key: ComboKey, f: Filters) {
-  const versions = await comboVersions(db, key, f);
-  const selected = await resolveVersions(db, key, f);
+export async function comboDetail(db: Db, key: ComboKey, f: Filters, reference?: string) {
+  const ref = reference ?? (await gameReference(db));
+  const listed = await comboVersions(db, key, f);
+  // La page nomme « actuelle » la première de la liste : la dernière version CONFIRMÉE.
+  const latest = latestVersion(listed.map((v) => v.version), ref);
+  const versions = [...listed.filter((v) => v.version === latest), ...listed.filter((v) => v.version !== latest)];
+  const selected = await resolveVersions(db, key, f, ref);
   if (!selected.length) return null;
   const rows = await bestPerDriver(db, key, selected, f);
   if (rows.length === 0) return null;
@@ -267,8 +275,9 @@ export async function leaderboard(
   offset: number,
   name?: string,
   tag?: string,
+  reference?: string,
 ) {
-  const versions = await resolveVersions(db, key, f);
+  const versions = await resolveVersions(db, key, f, reference);
   if (!versions.length) return null;
   const rows = await bestPerDriver(db, key, versions, f);
   const rk = ranks(rows);
@@ -307,8 +316,8 @@ export async function leaderboard(
  * pneus, type de session) et son expérience du combo (sessions et tours valides, mêmes
  * filtres). Les aides de pilotage ne sont pas publiées. Repère sans temps ici : absent.
  */
-export async function compare(db: Db, key: ComboKey, f: Filters, tags: string[]) {
-  const versions = await resolveVersions(db, key, f);
+export async function compare(db: Db, key: ComboKey, f: Filters, tags: string[], reference?: string) {
+  const versions = await resolveVersions(db, key, f, reference);
   if (!versions.length) return null;
   const rows = await bestPerDriver(db, key, versions, f);
   const rk = ranks(rows);
@@ -362,8 +371,8 @@ export async function compare(db: Db, key: ComboKey, f: Filters, tags: string[])
 }
 
 /** Position d'un temps dans un combo (l'app place le joueur sans tout télécharger). */
-export async function position(db: Db, key: ComboKey, f: Filters, time: number) {
-  const versions = await resolveVersions(db, key, f);
+export async function position(db: Db, key: ComboKey, f: Filters, time: number, reference?: string) {
+  const versions = await resolveVersions(db, key, f, reference);
   if (!versions.length) return null;
   const times = (await bestPerDriver(db, key, versions, f)).map((r) => r.best_time);
   if (times.length === 0) return null;
@@ -382,13 +391,15 @@ export async function position(db: Db, key: ComboKey, f: Filters, time: number) 
   };
 }
 
-/** Liste des combos (version la plus récente de chacun), les plus roulés d'abord. */
 /**
- * Liste des combos (accueil du site). `version` : absent ou "all" = toutes (défaut),
- * "latest" = la plus récente de CHAQUE combo, liste = ces versions seulement.
+ * Liste des combos (accueil du site), les plus roulés d'abord. `version` : absent ou "all" =
+ * toutes (défaut), "latest" = la plus récente de CHAQUE combo, liste = ces versions seulement.
+ * `reference` : une version au-dessus n'est jamais « la plus récente » si le combo en a une autre.
  */
-export async function comboList(db: Db, f: Filters, version?: string[] | "all" | "latest") {
-  const params: unknown[] = [];
+export async function comboList(db: Db, f: Filters, version?: string[] | "all" | "latest", reference?: string) {
+  const params: unknown[] = [reference ?? (await gameReference(db))];
+  // Comparaison numérique (« 1.42 » → {1,42}), comme `versionsDesc`.
+  const newest = "coalesce(max(game_minor) filter (where string_to_array(game_minor, '.')::int[] <= string_to_array($1, '.')::int[]), max(game_minor))";
   const el = eligibility(f, params);
   let pick = "";
   if (version === "latest") {
@@ -430,7 +441,7 @@ export async function comboList(db: Db, f: Filters, version?: string[] | "all" |
        from sessions s join installs i on i.id = s.install_id
        where ${el}
      ), latest as (
-       select track, track_course, car_class, max(game_minor) as version from e group by 1, 2, 3
+       select track, track_course, car_class, ${newest} as version from e group by 1, 2, 3
      ), b as (
        select distinct on (e.track, e.track_course, e.car_class, e.install_id) e.*
        from e ${pick}
@@ -439,7 +450,7 @@ export async function comboList(db: Db, f: Filters, version?: string[] | "all" |
      , td as (
        select track, count(distinct install_id)::int as track_drivers from b group by 1
      )
-     select b.track, track_course, car_class, max(game_minor) as version, min(td.track_drivers) as track_drivers,
+     select b.track, track_course, car_class, ${newest} as version, min(td.track_drivers) as track_drivers,
             count(*)::int as drivers, min(best_time) as best,
             -- Tour record : même départage que le classement (temps, puis premier reçu).
             (array_agg(car_model order by best_time, received_at))[1] as best_car,
@@ -549,41 +560,53 @@ export async function searchDrivers(db: Db, q: string) {
   );
 }
 
-/** Fiche d'un pilote (par son repère) : son rang sur chaque combo, version la plus récente. */
+/**
+ * Fiche d'un pilote (par son repère) : son rang sur chaque combo, toutes versions (défaut du
+ * site et de l'app). Une seule requête pour tous ses combos : deux par combo occupaient une
+ * connexion plusieurs secondes pour un pilote très actif.
+ */
 export async function driverProfile(db: Db, tag: string) {
   const [inst] = await db.query<{ id: string; name: string; tag: string; homonym: boolean; country: string | null; avatar: string | null }>(
     "select id, display_name as name, tag, homonym, nationality as country, avatar from installs where tag = $1 and not anonymous and not hidden",
     [tag],
   );
   if (!inst) return null;
-  const combos = await db.query<{ track: string; track_course: string; car_class: string }>(
-    `select distinct track, track_course, car_class from sessions
-     where install_id = $1 and status = 'ok' and not wet and not brake_help and not steer_help`,
+  const el = eligibility(DEFAULT_FILTERS, []);
+  const rows = await db.query<{ track: string; track_course: string; car_class: string; car_model: string; best_time: number; rank: number; drivers: number; first: number }>(
+    `with mine as (
+       select distinct s.track, s.track_course, s.car_class
+       from sessions s join installs i on i.id = s.install_id
+       where s.install_id = $1 and ${el}
+     ), best as (
+       select distinct on (s.track, s.track_course, s.car_class, s.install_id)
+              s.track, s.track_course, s.car_class, s.install_id, s.car_model, s.best_time
+       from mine m
+       join sessions s on s.track = m.track and s.track_course = m.track_course and s.car_class = m.car_class
+       join installs i on i.id = s.install_id
+       where ${el}
+       order by s.track, s.track_course, s.car_class, s.install_id, s.best_time, s.received_at
+     ), ranked as (
+       select b.*, (rank() over (partition by track, track_course, car_class order by best_time))::int as rank,
+              (count(*) over (partition by track, track_course, car_class))::int as drivers,
+              min(best_time) over (partition by track, track_course, car_class) as first
+       from best b
+     )
+     select track, track_course, car_class, car_model, best_time, rank, drivers, first
+     from ranked where install_id = $1 order by track, track_course, car_class`,
     [inst.id],
   );
-  const out = [];
-  for (const c of combos) {
-    const key: ComboKey = { track: c.track, course: c.track_course, carClass: c.car_class };
-    // Toutes les versions (défaut du site et de l'app).
-    const versions = await resolveVersions(db, key, DEFAULT_FILTERS);
-    if (!versions.length) continue;
-    const rows = await bestPerDriver(db, key, versions, DEFAULT_FILTERS);
-    const me = rows.find((r) => r.install_id === inst.id);
-    if (!me) continue;
-    const rank = rows.filter((r) => r.best_time < me.best_time).length + 1;
-    out.push({
-      track: c.track,
-      track_course: c.track_course,
-      car_class: c.car_class,
-      version: "all",
-      car_model: me.car_model,
-      time: me.best_time,
-      rank,
-      drivers: rows.length,
-      top_pct: Math.max(1, Math.ceil((rank / rows.length) * 100)),
-      gap_best: r3(me.best_time - rows[0].best_time),
-    });
-  }
+  const out = rows.map((r) => ({
+    track: r.track,
+    track_course: r.track_course,
+    car_class: r.car_class,
+    version: "all",
+    car_model: r.car_model,
+    time: r.best_time,
+    rank: r.rank,
+    drivers: r.drivers,
+    top_pct: Math.max(1, Math.ceil((r.rank / r.drivers) * 100)),
+    gap_best: r3(r.best_time - r.first),
+  }));
   out.sort((a, b) => a.top_pct - b.top_pct);
   return { name: inst.name, tag: inst.tag, homonym: inst.homonym, country: inst.country, avatar: inst.avatar, combos: out };
 }

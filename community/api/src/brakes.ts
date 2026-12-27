@@ -4,7 +4,8 @@
  */
 import type { BrakeLap } from "../../shared/src/session.js";
 import type { Db } from "./db.js";
-import { MIN_DRIVERS, versionsDesc } from "./racedata.js";
+import { gameReference, latestVersion, versionsDesc } from "./gameversion.js";
+import { MIN_DRIVERS } from "./racedata.js";
 
 /** Deux débuts de freinage à moins que ça (m) du même point sont la même zone. */
 const SAME_ZONE_M = 40;
@@ -100,7 +101,7 @@ export interface BrakeFigures {
   zones: BrakeZoneFigure[];
 }
 
-export async function brakeFigures(db: Db, combo: { course: string; carClass: string; car?: string; lengthM?: number }): Promise<BrakeFigures> {
+export async function brakeFigures(db: Db, combo: { course: string; carClass: string; car?: string; lengthM?: number }, reference?: string): Promise<BrakeFigures> {
   const all = await db.query<{ install: string; version: string; lap_s: number; lap_m: number; mark: number[]; zones: BrakeLap["zones"] }>(
     `select b.install_id as install, b.game_minor as version, b.lap_s, b.lap_m, b.mark, b.zones
      from brake_laps b join installs i on i.id = b.install_id
@@ -113,7 +114,7 @@ export async function brakeFigures(db: Db, combo: { course: string; carClass: st
   );
   // Un circuit de mod peut porter le nom de tracé d'un circuit du jeu : sa longueur le trahit.
   const rows = combo.lengthM ? all.filter((r) => Math.abs(Number(r.lap_m) / combo.lengthM! - 1) <= 0.025) : all;
-  const version = versionsDesc(rows.map((r) => r.version))[0] ?? null;
+  const version = latestVersion(rows.map((r) => r.version), reference ?? (await gameReference(db)));
   const none = { version, drivers: 0, min_drivers: MIN_DRIVERS, lap_m: null, mark: null, zones: [] };
   if (!rows.length) return none;
   const lap_m = quantile(rows.map((r) => Number(r.lap_m)), 0.5);

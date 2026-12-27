@@ -1,5 +1,5 @@
 import { classLabel } from "@/lib/staticData";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card";
@@ -283,7 +283,10 @@ export function Sessions() {
 
   // Références de niveau, seulement utiles au tri par niveau (sinon pas de rechargement).
   const tierBench = sortBy === "Tier" ? benchmarks : null;
+  // Numéro de la dernière demande : une réponse plus ancienne, arrivée après, est ignorée.
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     try {
       const filters = {
@@ -305,6 +308,7 @@ export function Sessions() {
         const all: SessionListRow[] = [];
         for (let p = 1; ; p++) {
           const chunk = await queries.getSessionsList(filters, "BestLap", "asc", p, 200);
+          if (seq !== loadSeq.current) return;
           all.push(...chunk.rows);
           if (p >= chunk.total_pages) break;
         }
@@ -325,15 +329,16 @@ export function Sessions() {
       } else {
         result = await queries.getSessionsList(filters, sortBy, sortDir, page, perPage);
       }
+      if (seq !== loadSeq.current) return;
       setData(result);
       setLoadError(false);
     } catch (e) {
       // Échec backend (base verrouillée, filtre invalide…) : tracé dans le journal
       // (rapport de bug) et signalé sous la liste, qui garde son état précédent.
       logError("sessions.list", e);
-      setLoadError(true);
+      if (seq === loadSeq.current) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [
     track,

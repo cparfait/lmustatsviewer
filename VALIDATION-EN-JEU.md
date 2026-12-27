@@ -12,6 +12,25 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 27 décembre : corrections de l'audit
+
+**Radio**
+- [ ] Rentrer au stand, voiture garée à côté : le spotter se tait, le décompte du box s'entend en entier.
+- [ ] Poser une question pendant « box, box » : la réponse vient, puis l'alerte est redite une seule fois.
+- [ ] Côte à côte plusieurs fois de suite : jamais de « libre » juste après l'arrivée d'une voiture.
+- [ ] Après une sortie, voiture juste derrière au ralenti : ni « voie libre » à l'écran, ni « vas-y ».
+- [ ] Casque Bluetooth, appui très court : « pas compris », puis la radio continue normalement.
+- [ ] « 30 litres, ça fait 12 tours ? » : une réponse, pas une demande de confirmation.
+
+**Écran**
+- [ ] Rouler app fermée, puis lancer l'app : la course apparaît dans Sessions sans rien toucher.
+- [ ] Unités impériales : vent et carburant du Live, vitesse du Studio.
+- [ ] Studio, navigateur sur « Secteurs » : un clic sur une perte ouvre le bon virage.
+- [ ] Page Replays dans la minute qui suit le lancement du jeu : la liste se complète toute seule.
+- [ ] Ollama : fermer l'app, `ollama ps` ne montre plus le modèle.
+
+---
+
 ## 00000000. 13-14 décembre : radio, stands, OBS (commits 0d4ee50, 1b31b41)
 
 **Données à rapporter** (sans elles, deux fonctions restent en attente) :

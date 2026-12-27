@@ -88,7 +88,8 @@ function bootUnits(cfg: Record<string, string>) {
  * l'indexeur change de comportement : au démarrage, si la base a été indexée
  * avec une version antérieure, une réindexation complète est forcée.
  */
-const INDEX_LOGIC_VERSION = "2";
+// 3 : carburant de départ lu au tour 1 seulement (D-114).
+const INDEX_LOGIC_VERSION = "3";
 
 /** Horodatage de la dernière sync silencieuse (anti-rebond du focus fenêtre). */
 let _lastQuietSync = 0;
@@ -1090,13 +1091,20 @@ export const useAppStore = create<AppState>((set, get) => ({
     void dictation.setEngine(cfg.stt_free_engine === "vosk" ? "vosk" : "parakeet").catch(() => {});
     if (isConfigured) {
       try {
+        let report: IndexReport | null = null;
         if (cfg.index_logic_version !== INDEX_LOGIC_VERSION) {
           // La base a été indexée avec une logique obsolète → reconstruction.
-          await indexer.reindexAll();
+          report = await indexer.reindexAll();
           await config.set("index_logic_version", INDEX_LOGIC_VERSION);
         } else if (autoIndex) {
           // Sync delta : seuls les fichiers nouveaux/modifiés sont relus.
-          await indexer.syncIndex();
+          report = await indexer.syncIndex();
+        }
+        // Pages déjà ouvertes (Sessions, Records) : elles relisent la base, sinon une course
+        // roulée app fermée y manquait jusqu'au prochain changement de filtre.
+        if (report && report.added + report.updated + report.removed > 0) {
+          set({ indexReport: report, dataVersion: get().dataVersion + 1 });
+          resetRecordsDigestCache();
         }
       } catch {
         /* dossier momentanément indisponible — on charge ce qu'on a */

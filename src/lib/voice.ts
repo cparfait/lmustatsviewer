@@ -267,9 +267,15 @@ export interface SpeakOpts {
   replayPrefix?: string;
   /**
    * Annonce importante : périmée dans la file sans avoir jamais été jouée →
-   * remise **une** fois en file (nouvelle durée de vie), puis abandonnée.
+   * remise **une** fois en file (nouvelle durée de vie), puis abandonnée. Sans effet
+   * sur une vie courte (`SHORT_TTL_MS`) : « vas-y » dit trop tard serait faux.
    */
   retryIfLost?: boolean;
+  /**
+   * Annonces qui se remplacent (spotter) : la nouvelle retire de la file celles du même
+   * nom, sinon un vieux « libre » sortait juste après « voiture à droite ».
+   */
+  replaceTag?: string;
   /**
    * Annonce entendue jusqu'au bout (ni coupée, ni périmée dans la file) : pour ce qui ne
    * doit compter que si le pilote l'a vraiment entendu (question posée une seule fois).
@@ -328,6 +334,8 @@ interface QueueItem {
   /** Appelé à la **fin naturelle** de la lecture (pas sur interruption). */
   onEnd?: () => void;
   opts?: SpeakOpts;
+  /** Posée par `announce` : réponse au pilote, phrase d'essai… (critique, mais pas une alerte). */
+  answer?: boolean;
   /** Déjà reprise une fois (coupure ou perte) : jamais deux. */
   retried?: boolean;
   /** Audio déjà synthétisé, gardé quand une annonce plus urgente est passée devant. */
@@ -375,6 +383,18 @@ const TTL: Record<VoicePriority, number> = {
   // pu être joué tout de suite. TTL court par défaut, surchargeable via `speak`.
   coach: 5000,
 };
+
+/**
+ * Vie courte (ms) : jusqu'à cette durée, une alerte ne vaut que tout de suite (décompte
+ * du box, « vas-y », voiture arrêtée devant). Jamais redite en retard ; elle passe avant
+ * une réponse au pilote, même commencée.
+ */
+const SHORT_TTL_MS = 4000;
+/** Réponse coupée par une alerte à vie courte : reprise au plus tôt après ce délai (ms). */
+const ANSWER_RESUME_MS = 4000;
+
+/** Vraie alerte (critique ou spotter), et non une réponse au pilote. */
+const isAlert = (it: QueueItem) => !it.answer && PRIORITY_RANK[it.priority] >= PRIORITY_RANK.critical;
 
 /**
  * Lecture en cours, abstraite : Web Speech *ou* AudioBuffer (Piper).
@@ -491,10 +511,13 @@ export function setTalkSilence(on: boolean) {
   if (!on) void pump();
 }
 
+/** Une annonce coupée maintenant serait-elle redite ? */
+const canReplay = (item: QueueItem) =>
+  replayEnabled && !item.retried && !!item.opts?.replayPrefix && item.expiry > Date.now();
+
 /** Remet une annonce coupée en tête de sa priorité (une seule fois). */
 function requeueCut(item: QueueItem) {
-  if (!replayEnabled || item.retried || !item.opts?.replayPrefix) return;
-  if (item.expiry <= Date.now()) return;
+  if (!canReplay(item) || !item.opts) return;
   queue.unshift({
     ...item,
     text: `${item.opts.replayPrefix} ${item.text}`,
@@ -504,6 +527,17 @@ function requeueCut(item: QueueItem) {
     audio: undefined, // autre texte, autre audio
     cloudPending: undefined,
   });
+}
+
+/**
+ * Réponse au pilote coupée par une alerte à vie courte : redite une fois, en priorité
+ * normale et après un silence, pour ne pas repartir entre « trois » et « deux ».
+ */
+function requeueAnswer(item: QueueItem) {
+  if (!replayEnabled || item.retried) return;
+  const from = Date.now() + ANSWER_RESUME_MS;
+  channelHoldUntil = Math.max(channelHoldUntil, from);
+  queue.push({ ...item, priority: "normal", retried: true, ttl: TTL.normal, expiry: from + TTL.normal });
 }
 
 /**
@@ -1434,7 +1468,7 @@ async function pump() {
     // reste de quoi partir ; au plus HOLD_EXPIRY_MAX_MS au-delà de l'échéance d'origine.
     else if (held && PRIORITY_RANK[it.priority] < PRIORITY_RANK.critical && now - (it.baseExpiry ?? it.expiry) < HOLD_EXPIRY_MAX_MS)
       alive.push({ ...it, baseExpiry: it.baseExpiry ?? it.expiry, expiry: now + 2000 });
-    else if (replayEnabled && it.opts?.retryIfLost && !it.retried) {
+    else if (replayEnabled && it.opts?.retryIfLost && !it.retried && it.ttl > SHORT_TTL_MS) {
       alive.push({ ...it, retried: true, expiry: now + it.ttl });
     }
   }
@@ -1583,6 +1617,11 @@ export function speak(
   // prioritaire **remplace** l'entrée en file : sinon une alerte critique restait
   // bloquée par un bavardage identique déjà en attente.
   const rank = PRIORITY_RANK[priority];
+  const tag = opts?.replaceTag;
+  if (tag) {
+    queue = queue.filter((it) => it.opts?.replaceTag !== tag);
+    if (inflight?.item.opts?.replaceTag === tag && inflight.item.text !== text) inflight = null;
+  }
   if (current?.text === text && rank <= current.rank) return;
   if (inflight?.item.text === text && rank <= inflight.rank) return;
   const dupAt = queue.findIndex((it) => it.text === text);
@@ -1591,8 +1630,18 @@ export function speak(
     queue.splice(dupAt, 1);
   }
   const ttl = ttlMs !== undefined && ttlMs > 0 ? ttlMs : TTL[priority];
-  queue.push({ text, raw, lang, priority, expiry: Date.now() + ttl, ttl, opts, onEnd: opts?.onHeard });
-  if (current && PRIORITY_RANK[priority] > current.rank) {
+  const item: QueueItem = { text, raw, lang, priority, expiry: Date.now() + ttl, ttl, opts, onEnd: opts?.onHeard };
+  // Alerte à vie courte (hors « libre » du spotter) : elle périmerait derrière une réponse.
+  const beforeAnswer = priority === "critical" && ttl <= SHORT_TTL_MS && !tag;
+  if (beforeAnswer && inflight?.item.answer) releaseInflight();
+  const at = beforeAnswer ? queue.findIndex((it) => it.answer) : -1;
+  if (at >= 0) queue.splice(at, 0, item);
+  else queue.push(item);
+  if (beforeAnswer && current?.item.answer) {
+    const cut = current;
+    cut.end(false);
+    requeueAnswer(cut.item);
+  } else if (current && PRIORITY_RANK[priority] > current.rank) {
     // Interrompt l'annonce en cours, moins prioritaire ; elle sera redite une
     // fois après (« Je répète… ») si elle le prévoit et reste fraîche.
     const cut = current;
@@ -1608,14 +1657,16 @@ export function speak(
 
 /**
  * Coupe et vide tout (désactivation des annonces, changement de session).
- * `keepCritical` garde les alertes critiques déjà en file : une réponse au pilote
- * (`announce`) ne doit pas faire disparaître une alerte de sécurité en attente.
+ * `keepCritical` (réponse au pilote, lecture d'une fenêtre) ne fait disparaître aucune
+ * alerte : celles en file ou en synthèse restent ; celle en lecture va au bout si elle
+ * est courte (spotter, décompte) ou déjà redite, sinon elle est coupée et redite une fois.
  */
 export function cancelSpeech(opts?: { keepCritical?: boolean }) {
+  const keep = opts?.keepCritical === true;
   // Synthèse en vol ignorée à l'arrivée ; la file repart aussitôt (une annonce
   // posée juste après, ex. `announce`, n'attend plus la fin de la requête).
-  inflight = null;
-  queue = opts?.keepCritical ? queue.filter((it) => it.priority === "critical") : [];
+  if (!keep || (inflight && !isAlert(inflight.item))) inflight = null;
+  queue = keep ? queue.filter(isAlert) : [];
   // Plus rien d'« entendu » : « Répète » ne doit pas redire la séance précédente.
   lastSpokenText = "";
   lastSpokenRaw = "";
@@ -1624,15 +1675,20 @@ export function cancelSpeech(opts?: { keepCritical?: boolean }) {
     clearTimeout(retryTimer);
     retryTimer = null;
   }
-  if (current) current.end(false);
+  const cut = current;
+  if (keep && cut && isAlert(cut.item) && (cut.item.ttl <= SHORT_TTL_MS || !canReplay(cut.item))) return;
+  if (cut) cut.end(false);
   current = null;
+  if (keep && cut && isAlert(cut.item)) requeueCut(cut.item);
   if (speechSupported()) window.speechSynthesis.cancel();
   cancelRadio();
+  // Alertes gardées : elles partent même si l'appelant ne dit rien ensuite.
+  if (queue.length) setTimeout(() => void pump(), 0);
 }
 
 /**
- * Annonce **à la demande** : interrompt tout et joue immédiatement (priorité
- * critique). Utilisée par le spotter (raccourci global Statut / Répète) où une
+ * Annonce **à la demande** : interrompt tout sauf une alerte courte et joue aussitôt
+ * (priorité critique). Utilisée par le spotter (raccourci global Statut / Répète) où une
  * réponse différée ou dédupliquée n'aurait pas de sens — l'utilisateur vient de
  * « poser une question », on répond tout de suite, même si c'est le même texte.
  */
@@ -1644,8 +1700,7 @@ export function announce(text: string, lang: string, onEnd?: () => void, opts?: 
   const raw = text;
   text = normalizeForTts(text, lang);
   cancelSpeech({ keepCritical: true });
-  // Devant les alertes critiques conservées : le pilote vient de poser une question.
-  queue.unshift({
+  const item: QueueItem = {
     text,
     raw,
     lang,
@@ -1654,7 +1709,12 @@ export function announce(text: string, lang: string, onEnd?: () => void, opts?: 
     ttl: TTL.critical,
     onEnd,
     opts,
-  });
+    answer: true,
+  };
+  // Devant les alertes critiques conservées : le pilote vient de poser une question. Sauf
+  // celles à vie courte, qui périmeraient pendant la réponse.
+  const short = (it: QueueItem) => it.ttl <= SHORT_TTL_MS;
+  queue = [...queue.filter(short), item, ...queue.filter((it) => !short(it))];
   void pump();
 }
 

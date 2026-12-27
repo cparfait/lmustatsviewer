@@ -85,6 +85,8 @@ import { run as runSetupTrial } from "./suites/setupTrial.suite";
 import { run as runRaceSim } from "./suites/raceSim.suite";
 import { run as runAudit2212 } from "./suites/audit2212.suite";
 import { run as runPhrases2612 } from "./suites/phrases2612.suite";
+import { run as runAudit2712 } from "./suites/audit2712.suite";
+import { run as runUi } from "./suites/ui.suite";
 
 runPure();
 runAuditCalc();
@@ -94,6 +96,7 @@ runSetupTrial();
 runRaceSim();
 runAudit2212();
 runPhrases2612();
+runUi();
 runCoach();
 runLine();
 runSpotter();
@@ -154,6 +157,8 @@ runSlavicAi();
 runDutchAi();
 runSlavicCounts();
 void (async () => {
+  // Avant `runVoice` : son faux contexte audio reste en place après lui.
+  await runAudit2712();
   await runPostRace();
   await runVoice();
   await runUnits();

@@ -8,7 +8,7 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use tauri::Manager;
 
 use crate::error::AppError;
@@ -616,7 +616,7 @@ pub fn db_quarantine_identity_kept() -> bool {
     IDENTITY_KEPT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Sauvegardes automatiques gardées : les plus récentes, les autres sont effacées.
+/// Sauvegardes automatiques gardées par motif : les plus récentes, les autres sont effacées.
 const AUTO_BACKUPS_KEPT: usize = 3;
 /// Dossier des sauvegardes automatiques, à côté de la base.
 pub const AUTO_BACKUP_DIR: &str = "backups";
@@ -634,11 +634,11 @@ fn needs_migration(conn: &Connection) -> bool {
 /// réécrit ou efface beaucoup de lignes (migration, réindexation complète). Incident du
 /// 2026-12-19 : une base abîmée sans aucune copie, réglages et historique des setups perdus.
 /// La copie est effacée quand l'opération réussit ; seules restent celles d'une opération
-/// échouée ou interrompue (3 au plus). Un échec de copie est journalisé et n'empêche pas
-/// l'opération. Renvoie le chemin de la copie.
+/// échouée ou interrompue, et celles faites avant un retrait massif de séances (3 au plus
+/// par motif : une réindexation ne pousse pas dehors une copie gardée pour une autre raison).
+/// Un échec de copie est journalisé et n'empêche pas l'opération. Renvoie le chemin de la copie.
 pub(crate) fn auto_backup(conn: &Connection, reason: &str) -> Option<std::path::PathBuf> {
-    let db_path = conn.path().filter(|p| !p.is_empty())?;
-    let dir = std::path::Path::new(db_path).parent()?.join(AUTO_BACKUP_DIR);
+    let dir = backup_dir(conn)?;
     if let Err(e) = std::fs::create_dir_all(&dir) {
         crate::app_warn!("sauvegarde de la base impossible ({reason}) : {e}");
         return None;
@@ -651,12 +651,85 @@ pub(crate) fn auto_backup(conn: &Connection, reason: &str) -> Option<std::path::
         return None;
     }
     crate::app_info!("base sauvegardée avant {reason} : {}", target.display());
-    prune_auto_backups(&dir);
+    prune_auto_backups(&dir, reason);
     Some(target)
 }
 
+/// Dossier des copies d'une base sur disque (`None` : base en mémoire).
+fn backup_dir(conn: &Connection) -> Option<std::path::PathBuf> {
+    let db_path = conn.path().filter(|p| !p.is_empty())?;
+    Some(std::path::Path::new(db_path).parent()?.join(AUTO_BACKUP_DIR))
+}
+
 /// Copie faite avant une réindexation complète, en attente de la relecture des fichiers.
+/// Son nom est aussi gardé dans `config` (`PENDING_BACKUP_KEY`) : l'app fermée avant la
+/// relecture la retrouve au lancement suivant (`init_db`).
 static PENDING_BACKUP: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+const PENDING_BACKUP_KEY: &str = "pending_reindex_backup";
+const REINDEX_BACKUP: &str = "reindex";
+
+/// Copie en attente notée dans la base, si le fichier est toujours là. Seul un nom de copie
+/// de réindexation est accepté : la valeur sert ensuite à effacer un fichier.
+fn stored_pending_backup(conn: &Connection) -> Option<std::path::PathBuf> {
+    let name: String = conn
+        .query_row("SELECT value FROM config WHERE key = ?1", params![PENDING_BACKUP_KEY], |r| r.get(0))
+        .ok()?;
+    let ours = name.starts_with("lmu_cache-")
+        && name.ends_with(&format!("-{REINDEX_BACKUP}.db"))
+        && !name.contains(['/', '\\', ':']);
+    let path = backup_dir(conn)?.join(name);
+    (ours && path.is_file()).then_some(path)
+}
+
+/// Nombre de fichiers de résultats indexés (0 si la table ne se lit pas).
+fn indexed_files(conn: &Connection) -> usize {
+    conn.query_row("SELECT COUNT(*) FROM xml_index", [], |r| r.get::<_, i64>(0)).unwrap_or(0).max(0) as usize
+}
+
+/// Ouvre une copie de sécurité en lecture seule.
+fn open_backup(path: &std::path::Path) -> Option<Connection> {
+    Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()
+}
+
+/// Perte massive : plus de la moitié des fichiers indexés, et au moins 10.
+pub(crate) fn is_massive_loss(total: usize, gone: usize) -> bool {
+    gone >= 10 && gone * 2 > total
+}
+
+/// La copie contient-elle des séances que la relecture n'a pas rendues ? Un fichier de
+/// résultats devenu illisible, ou un dossier de résultats vidé ou changé entre-temps.
+fn backup_holds_lost_sessions(conn: &Connection, backup: &std::path::Path) -> bool {
+    let Some(copy) = open_backup(backup) else { return false };
+    let before = indexed_files(&copy);
+    if is_massive_loss(before, before.saturating_sub(indexed_files(conn))) {
+        return true;
+    }
+    let Ok(mut stmt) = conn.prepare("SELECT filename FROM failed_files") else { return false };
+    let failed: Vec<String> = match stmt.query_map([], |r| r.get::<_, String>(0)) {
+        Ok(rows) => rows.flatten().collect(),
+        Err(_) => return false,
+    };
+    failed.iter().any(|name| {
+        copy.query_row("SELECT EXISTS (SELECT 1 FROM xml_index WHERE filename = ?1)", params![name], |r| {
+            r.get::<_, bool>(0)
+        })
+        .unwrap_or(false)
+    })
+}
+
+/// Après une indexation sans erreur : efface la copie en attente, sauf si elle est la seule
+/// à contenir encore des séances perdues. Sans effet s'il n'y en a pas.
+pub fn release_pending_backup_if_safe(db: &DbState) {
+    let pending = PENDING_BACKUP.lock().ok().and_then(|p| p.clone());
+    let Some(path) = pending else { return };
+    let lost = match get_conn(db) {
+        Ok(conn) => backup_holds_lost_sessions(&conn, &path),
+        Err(_) => true,
+    };
+    if !lost {
+        release_pending_backup();
+    }
+}
 
 /// Indexation réussie après une réindexation complète : la copie n'est plus utile.
 pub fn release_pending_backup() {
@@ -673,14 +746,15 @@ fn drop_backup(path: &std::path::Path) {
     }
 }
 
-/// Garde les `AUTO_BACKUPS_KEPT` copies les plus récentes (le nom commence par la date).
-fn prune_auto_backups(dir: &std::path::Path) {
+/// Garde les `AUTO_BACKUPS_KEPT` copies les plus récentes d'un motif (le nom commence par la date).
+fn prune_auto_backups(dir: &std::path::Path, reason: &str) {
+    let suffix = format!("-{reason}.db");
     let Ok(read) = std::fs::read_dir(dir) else { return };
     let mut names: Vec<std::path::PathBuf> = read
         .flatten()
         .map(|e| e.path())
         .filter(|p| {
-            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("lmu_cache-") && n.ends_with(".db"))
+            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("lmu_cache-") && n.ends_with(&suffix))
         })
         .collect();
     names.sort();
@@ -705,6 +779,8 @@ pub fn init_db(app_handle: &tauri::AppHandle) -> Result<DbState, DbOpenError> {
     std::fs::create_dir_all(&app_data_dir).map_err(|e| DbOpenError::Other(AppError::Io(e)))?;
 
     let conn = open_db_file(&app_data_dir.join("lmu_cache.db"))?;
+    // App fermée entre une réindexation et la relecture : la copie en attente est reprise.
+    *PENDING_BACKUP.lock().unwrap_or_else(|e| e.into_inner()) = stored_pending_backup(&conn);
     Ok(DbState {
         conn: Mutex::new(conn),
     })
@@ -939,6 +1015,15 @@ pub fn open_test_db() -> Connection {
     conn
 }
 
+/// Même base sur disque — pour les tests des copies de sécurité (impossibles en mémoire).
+#[cfg(test)]
+pub fn open_test_db_at(path: &std::path::Path) -> Connection {
+    let conn = Connection::open(path).expect("disk db");
+    conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+    conn.execute_batch(SCHEMA).expect("schema");
+    conn
+}
+
 /// Vide entièrement les données indexées (mais conserve la config).
 ///
 /// La table `purged_files` est également vidée : une réindexation complète part
@@ -1012,15 +1097,19 @@ pub fn restore_setup_links(conn: &Connection) -> Result<(), AppError> {
 
 pub fn reset_index(db: &DbState) -> Result<(), AppError> {
     let conn = get_conn(db)?;
+    let mut pending = PENDING_BACKUP.lock().unwrap_or_else(|e| e.into_inner());
+    reset_index_in(&conn, &mut pending)
+}
+
+/// Corps de `reset_index` ; `pending` : copie d'une réindexation pas encore relue.
+fn reset_index_in(conn: &Connection, pending: &mut Option<std::path::PathBuf>) -> Result<(), AppError> {
     // Tout est effacé puis relu : une séance dont le fichier a disparu ne reviendrait pas.
-    // La copie est effacée par la prochaine indexation réussie (`release_pending_backup`).
-    if let Some(b) = auto_backup(&conn, "reindex") {
-        if let Ok(mut p) = PENDING_BACKUP.lock() {
-            if let Some(old) = p.replace(b) {
-                drop_backup(&old);
-            }
-        }
-    }
+    // La copie est effacée par la prochaine indexation réussie (`release_pending_backup_if_safe`).
+    let indexed = indexed_files(conn);
+    let previous = pending.clone().filter(|p| p.is_file());
+    // Index déjà vidé et pas encore relu : la copie d'avant est la bonne, celle d'une base
+    // vide la remplacerait pour rien.
+    let fresh = if indexed == 0 && previous.is_some() { None } else { auto_backup(conn, REINDEX_BACKUP) };
     // Tout ou rien : un vidage interrompu (erreur, arrêt de l'app) laisserait des
     // fichiers encore listés dans `xml_index` sans leurs tours, et la synchronisation
     // suivante les sauterait (date de modification inchangée).
@@ -1039,8 +1128,26 @@ pub fn reset_index(db: &DbState) -> Result<(), AppError> {
          DELETE FROM failed_files;",
     )
     .map_err(|e| AppError::Database(format!("reset_index: {e}")))?;
+    if let Some(name) = fresh.as_ref().and_then(|b| b.file_name()).and_then(|n| n.to_str()) {
+        tx.execute(
+            "INSERT INTO config (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![PENDING_BACKUP_KEY, name],
+        )
+        .map_err(|e| AppError::Database(format!("reset_index: {e}")))?;
+    }
     tx.commit()
         .map_err(|e| AppError::Database(format!("reset_index: {e}")))?;
+    if let Some(b) = fresh {
+        // La copie précédente ne s'efface que si la nouvelle contient au moins autant de séances.
+        if let Some(old) = previous {
+            let kept = open_backup(&old).map_or(0, |c| indexed_files(&c));
+            if kept <= indexed {
+                drop_backup(&old);
+            }
+        }
+        *pending = Some(b);
+    }
     Ok(())
 }
 
@@ -1106,6 +1213,86 @@ mod open_tests {
         assert_eq!(backups().len(), AUTO_BACKUPS_KEPT);
         drop(conn);
         drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn add_indexed(conn: &Connection, names: &[&str]) {
+        for n in names {
+            conn.execute("INSERT INTO xml_index (filename, file_path, mtime) VALUES (?1, ?1, 0)", params![n]).unwrap();
+        }
+    }
+
+    /// Audit 2026-12-27 : l'app fermée avant la relecture retrouve la copie en attente, et une
+    /// seconde remise à zéro ne remplace pas la bonne copie par celle d'une base vide.
+    #[test]
+    fn pending_backup_survives_a_restart() {
+        let dir = temp_dir("pending");
+        let conn = open_test_db_at(&dir.join("lmu_cache.db"));
+        add_indexed(&conn, &["a.xml", "b.xml"]);
+        assert_eq!(stored_pending_backup(&conn), None);
+
+        let mut pending = None;
+        reset_index_in(&conn, &mut pending).unwrap();
+        let copy = pending.clone().expect("copie faite");
+        assert_eq!(indexed_files(&conn), 0);
+        assert_eq!(stored_pending_backup(&conn), Some(copy.clone()), "retrouvée après un redémarrage");
+
+        reset_index_in(&conn, &mut pending).unwrap();
+        assert_eq!(pending, Some(copy.clone()));
+        assert_eq!(indexed_files(&open_backup(&copy).unwrap()), 2);
+
+        // Fichiers relus puis nouvelle réindexation : une copie à jour prend la place.
+        add_indexed(&conn, &["a.xml", "b.xml", "c.xml"]);
+        reset_index_in(&conn, &mut pending).unwrap();
+        assert!(!copy.exists(), "ancienne copie, moins complète : effacée");
+        assert!(pending.as_ref().is_some_and(|p| p.is_file()));
+
+        // La valeur vient de la base : elle ne peut désigner que nos copies de réindexation.
+        for bad in ["../lmu_cache.db", "lmu_cache-1-retrait.db", "lmu_cache-..\\x-reindex.db"] {
+            conn.execute("UPDATE config SET value = ?1 WHERE key = ?2", params![bad, PENDING_BACKUP_KEY]).unwrap();
+            assert_eq!(stored_pending_backup(&conn), None, "{bad}");
+        }
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// La copie reste tant qu'elle est la seule à contenir des séances perdues.
+    #[test]
+    fn backup_with_lost_sessions_is_not_released() {
+        let dir = temp_dir("lost");
+        let conn = open_test_db_at(&dir.join("lmu_cache.db"));
+        let names: Vec<String> = (0..12).map(|i| format!("{i}.xml")).collect();
+        let names: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+        add_indexed(&conn, &names);
+        let copy = auto_backup(&conn, "test").unwrap();
+        assert!(!backup_holds_lost_sessions(&conn, &copy), "rien de perdu");
+
+        // Un fichier jamais indexé et illisible ne retient pas la copie ; un fichier perdu, si.
+        conn.execute("INSERT INTO failed_files (filename, file_path, mtime, error, app_version, failed_at) VALUES ('x.xml', 'x', 0, 'e', 'v', 0)", []).unwrap();
+        assert!(!backup_holds_lost_sessions(&conn, &copy));
+        conn.execute("UPDATE failed_files SET filename = '3.xml'", []).unwrap();
+        assert!(backup_holds_lost_sessions(&conn, &copy));
+
+        // Dossier de résultats vidé : presque rien n'est revenu.
+        conn.execute_batch("DELETE FROM failed_files; DELETE FROM xml_index WHERE filename <> '1.xml';").unwrap();
+        assert!(backup_holds_lost_sessions(&conn, &copy));
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Les copies d'un motif ne chassent pas celles d'un autre.
+    #[test]
+    fn backups_are_pruned_per_reason() {
+        let dir = temp_dir("reasons");
+        let conn = open_test_db_at(&dir.join("lmu_cache.db"));
+        let kept = auto_backup(&conn, "retrait").unwrap();
+        for _ in 0..5 {
+            auto_backup(&conn, "autre");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(kept.is_file());
+        assert_eq!(std::fs::read_dir(dir.join(AUTO_BACKUP_DIR)).unwrap().count(), 1 + AUTO_BACKUPS_KEPT);
+        drop(conn);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

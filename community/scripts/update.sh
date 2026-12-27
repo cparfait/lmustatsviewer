@@ -6,7 +6,9 @@
 #          dossier : ~/docker/lmustatsviewer par défaut (chemin relatif = depuis le dossier personnel)
 #
 #  1. vérifie l'archive (compose + Dockerfile présents, aucun .env dedans) ;
-#  2. met de côté la version en place : code (.releases/) + image (:previous) ;
+#  2. met de côté la version en place : code (.releases/) + image (:previous), puis la
+#     base (backups/lmu-avant-maj-….dump, relu par pg_restore) : sans ce dump, arrêt avant
+#     tout changement — le retour arrière remet le code, pas les migrations ;
 #  3. remplace le code (le .env, les sauvegardes et la base ne sont JAMAIS touchés) ;
 #  4. construit l'image — en cas d'échec, le service en place continue de tourner ;
 #  5. relance l'API et attend qu'elle soit « healthy » ;
@@ -86,6 +88,29 @@ fi
 # Rotation : on garde les $KEEP_RELEASES dernières versions du code.
 ls -1t .releases/code-*.tar.gz 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -f
 
+# Base : une nouvelle version applique ses migrations au démarrage, sans retour possible.
+# Dump écrit par le conteneur de sauvegarde (il a le mot de passe, le dossier et les droits),
+# vérifié avant de prendre son nom ; le service `backup` l'efface au bout de 14 jours.
+if [ "${#EXISTING[@]}" -gt 0 ]; then
+  say "Sauvegarde de la base"
+  DUMP="lmu-avant-maj-$STAMP.dump"
+  if docker compose up -d --no-recreate --wait db </dev/null &&
+    docker compose run --rm --no-deps -T -e DUMP="$DUMP" --entrypoint sh backup -c '
+      set -e
+      part="/backups/pending-$DUMP"
+      trap "rm -f \"$part\"" EXIT
+      pg_dump -h db -U lmu -d lmu -Fc -f "$part"
+      [ -s "$part" ]
+      pg_restore -l "$part" > /dev/null
+      mv "$part" "/backups/$DUMP"
+    ' </dev/null; then
+    ok "base : backups/$DUMP"
+  else
+    fail "sauvegarde de la base impossible : mise à jour ANNULÉE (rien n'a été modifié)"
+    exit 1
+  fi
+fi
+
 restore_code() {
   rm -rf "${CODE[@]}"
   tar -xzf "$PREV"
@@ -115,6 +140,7 @@ else
     docker image tag "$IMAGE:previous" "$IMAGE:latest"
   fi
   docker compose up -d --no-build --wait api && ok "version précédente rétablie ($OLD_VERSION)"
+  [ -n "${DUMP:-}" ] && echo "  base d'avant la mise à jour : backups/$DUMP (restauration : README.md, « Sauvegardes »)"
   exit 1
 fi
 

@@ -312,6 +312,23 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       where l.install_id = i.id;
     `,
   },
+  {
+    id: 15,
+    name: "bans_and_cache_epoch",
+    sql: `
+      -- Compte masqué (banni) qui supprime ses données : seule l'empreinte du compte Steam est
+      -- gardée, sinon supprimer puis se reconnecter levait le bannissement. Relue à
+      -- l'inscription, où elle redevient installs.hidden (et quitte cette table).
+      create table bans (steam_hash text primary key);
+      -- Compteur avancé par les commandes d'administration (autre processus) : le serveur
+      -- vide alors les réponses gardées en mémoire (cache.ts).
+      create table cache_epoch (
+        only_row boolean primary key default true check (only_row),
+        n bigint not null default 0
+      );
+      insert into cache_epoch default values;
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {
@@ -328,6 +345,8 @@ export async function migrate(db: Db): Promise<number[]> {
   for (const m of MIGRATIONS) {
     if (done.has(m.id)) continue;
     await db.transaction(async (tx) => {
+      // Une migration peut dépasser la limite des requêtes du service (index.ts).
+      await tx.query("set local statement_timeout = 0");
       await tx.query(m.sql);
       await tx.query("insert into schema_migrations (id, name) values ($1, $2)", [m.id, m.name]);
     });

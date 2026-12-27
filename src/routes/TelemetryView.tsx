@@ -389,6 +389,8 @@ export function TelemetryView() {
   useEffect(() => {
     if (!path || !meta) return;
     let cancelled = false;
+    // Tour précédent illisible : le nouveau choix repart sans son erreur.
+    setError(null);
     telemetry
       .getChannels(path, viewChannels, lap, 4000, peakOn && lap === null)
       .then((d) => {
@@ -458,6 +460,8 @@ export function TelemetryView() {
       return;
     }
     let cancelled = false;
+    // Tour de l’ancien fichier : ne pas le demander au nouveau.
+    setRefLap(null);
     telemetry
       .getMeta(refPath)
       .then((m) => {
@@ -477,7 +481,13 @@ export function TelemetryView() {
         const first = best ?? others[0] ?? m.laps[0];
         setRefLap(first ? first.lap : null);
       })
-      .catch(() => !cancelled && setRefMeta(null));
+      .catch((e) => {
+        if (cancelled) return;
+        // Fichier illisible : on le dit et on revient à « aucune comparaison ».
+        pendingRefLap.current = null;
+        setRefPath(null);
+        toastError(t("telemetry.refLoadError", { error: String(e) }));
+      });
     return () => {
       cancelled = true;
     };
@@ -494,11 +504,15 @@ export function TelemetryView() {
     telemetry
       .getChannels(refPath, viewChannels, refLap, 4000)
       .then((d) => !cancelled && setRefData(d))
-      .catch(() => !cancelled && setRefData(null));
+      .catch((e) => {
+        if (cancelled) return;
+        setRefData(null);
+        toastError(t("telemetry.refLoadError", { error: String(e) }));
+      });
     return () => {
       cancelled = true;
     };
-  }, [refPath, refLap, viewChannels]);
+  }, [refPath, refLap, viewChannels, t]);
 
   // Tours ajoutés à la comparaison (vue Studio) : pris dans l'enregistrement ou dans celui de la référence.
   const [extraLaps, setExtraLaps] = useState<{ path: string; lap: number }[]>([]);
@@ -522,7 +536,7 @@ export function TelemetryView() {
   }, [extraLaps, viewChannels]);
   const studioExtras = useMemo(
     () =>
-      extraLaps.flatMap((e) => {
+      extraLaps.flatMap((e, slot) => {
         const m = e.path === path ? meta : refMeta;
         const d = extraData[extraKeyOf(e)];
         // Devenu mon tour ou la référence : déjà affiché.
@@ -532,6 +546,7 @@ export function TelemetryView() {
         return [
           {
             key: extraKeyOf(e),
+            slot,
             lap: e.lap,
             driver: m.info.driver,
             lapTime: (officialOn ? info?.game_time : null) ?? info?.duration ?? null,
@@ -947,9 +962,44 @@ export function TelemetryView() {
       </div>
     );
   }
+  const lapOptions = [
+    { value: "", label: t("telemetry.wholeSession") },
+    ...(meta?.laps ?? []).map((l) => {
+      const st = lapStatus?.get(l.lap);
+      const time = st && l.game_time != null ? formatGap(l.game_time) : formatGap(l.duration);
+      const tag = st && st !== "valid" ? ` (${t(`news.lap_${st}`)})` : "";
+      return { value: String(l.lap), label: `${t("telemetry.lapN", { n: l.lap })} — ${time}${tag}` };
+    }),
+  ];
+  const pickLap = (raw: string) => {
+    const v = raw === "" ? null : Number(raw);
+    setLap(v);
+    // Comparaison seulement avec un tour principal précis.
+    if (v === null) setRefPath(null);
+  };
   if (error) {
+    // Un tour illisible ne bloque pas la page : retour à la liste ou choix d'un autre tour.
     return (
-      <div className="py-16 text-center text-sm text-destructive">{error}</div>
+      <div className="mx-auto flex max-w-xl flex-col items-center gap-4 py-16 text-center">
+        <p role="alert" className="break-all text-sm text-destructive">{error}</p>
+        {meta && (
+          <Select
+            value={lap === null ? "" : String(lap)}
+            onValueChange={pickLap}
+            ariaLabel={t("telemetry.selectLap")}
+            className="h-8 border-border"
+            options={lapOptions}
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => navigate("/telemetry")}
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-sm text-muted-foreground hover:bg-accent/60"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {t("telemetry.back")}
+        </button>
+      </div>
     );
   }
   if (!meta || !data) {
@@ -961,6 +1011,7 @@ export function TelemetryView() {
   const curTime = data.time[dispIdx] ?? 0;
   const totTime = data.time[n - 1] ?? 0;
   const curDist = chartX[dispIdx] ?? 0;
+  const trackTemp = at(scal("Track Temperature"));
   const lat = scal("GPS Latitude");
   const lon = scal("GPS Longitude");
   const throttle = scal("Throttle Pos");
@@ -1019,23 +1070,10 @@ export function TelemetryView() {
             </div>
             <Select
               value={lap === null ? "" : String(lap)}
-              onValueChange={(raw) => {
-                const v = raw === "" ? null : Number(raw);
-                setLap(v);
-                // Comparaison seulement avec un tour principal précis.
-                if (v === null) setRefPath(null);
-              }}
+              onValueChange={pickLap}
               ariaLabel={t("telemetry.selectLap")}
               className="h-8 border-border"
-              options={[
-                { value: "", label: t("telemetry.wholeSession") },
-                ...meta.laps.map((l) => {
-                  const st = lapStatus?.get(l.lap);
-                  const time = st && l.game_time != null ? formatGap(l.game_time) : formatGap(l.duration);
-                  const tag = st && st !== "valid" ? ` (${t(`news.lap_${st}`)})` : "";
-                  return { value: String(l.lap), label: `${t("telemetry.lapN", { n: l.lap })} — ${time}${tag}` };
-                }),
-              ]}
+              options={lapOptions}
             />
             {lap !== null && (
               <>
@@ -1268,7 +1306,7 @@ export function TelemetryView() {
             <InfoRow label={t("telemetry.weather")} value={meta.info.weather} />
             <InfoRow
               label={t("telemetry.trackTemp")}
-              value={fmtUnit("temp", at(scal("Track Temperature")) ?? 0)}
+              value={trackTemp != null ? fmtUnit("temp", trackTemp) : "—"}
             />
             <InfoRow
               label={t("telemetry.sessionTime")}

@@ -18,7 +18,9 @@ if (!DATABASE_URL) {
   process.exit(1);
 }
 
-const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, idleTimeoutMillis: 30_000 });
+// `statement_timeout` : une lecture publique trop longue rend sa connexion (les lectures les
+// plus lourdes prennent 1 à 2 s). Les migrations lèvent cette limite (`migrate`).
+const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, idleTimeoutMillis: 30_000, statement_timeout: 20_000 });
 // Postgres redémarre (mise à jour) : une connexion inactive coupée est remplacée, sans
 // quoi l'erreur non interceptée arrêterait tout le service.
 pool.on("error", (e) => console.log(JSON.stringify({ t: new Date().toISOString(), pool: e.message })));

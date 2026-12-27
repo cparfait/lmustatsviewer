@@ -4,6 +4,13 @@
 > se font dans `SUIVI.md` §7 ; ce fichier garde le détail et l'historique de chaque point.
 > Marqueurs : ⏳ ouvert · ✅ fait · 🔴 risque/danger · ℹ️ information · 🔒 verrouillé.
 
+- ✅ **Audit du 2026-12-27** — [rapport](../audits/AUDIT-2026-12-27.md) corrigé le jour même. Reste :
+  1. ⏳ Déployer le serveur (migration 15, D-116) **avant** de publier la 1.2.2 : d'ici là, passer en anonyme garde l'ancien repère.
+  2. ⏳ Essais en piste : `VALIDATION-EN-JEU.md`, section du 27 décembre.
+  3. ⏳ Séance masquée seule : peut revenir après suppression du compte et reconnexion. Piste : garder une empreinte de la séance.
+  4. ⏳ Ajout d'un outil : confirmation affichée par Rust, pour qu'une page compromise ne puisse rien ajouter.
+  5. ⏳ Phrase « efface toutes vos données » sous les Classements du site : inexacte pour un compte banni. Page verrouillée 🔒, à valider par Cris.
+  6. ⏳ Racine du dépôt : environ 70 images de livrées et `_lmgt3_work/` (2,6 Go), à ranger par Cris.
 - ✅ **Huit défauts relevés par lecture de code (2026-12-15)** : tous corrigés le jour même ; à essayer en jeu :
   1. ✅ `strategy.ts` : tours restants en course au temps = `ceil(temps / mon tour) + 1`, sans position ni leader. Simulation : +0,5 à +1 tour en moyenne, parfois un peu trop court si on n'est pas leader. `finishEstimate` (`overlayExtras.ts`) fait le bon calcul. Corriger **avec** une marge explicite : le surplus en tient lieu aujourd'hui.
   2. ✅ `measure.ts` / `setupAssistant.ts` : blocages avant et arrière additionnés ; le premier conseil (répartition vers l'avant) aggrave un blocage avant.

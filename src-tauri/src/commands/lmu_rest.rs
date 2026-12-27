@@ -1657,6 +1657,18 @@ pub fn one_off_read_allowed_now() -> bool {
     one_off_read_allowed(session_ready(), observe_game_process(now), game_loading(), now)
 }
 
+/// Une page de l'app peut-elle interroger le jeu (liste des replays, réglages) ? Comme
+/// `one_off_read_allowed`, et aussi pendant un replay à l'écran, que le pont a déjà lu
+/// dans le jeu. Jamais pendant un chargement.
+pub fn page_read_allowed(one_off: bool, replay_on_screen: bool, loading: bool) -> bool {
+    !loading && (one_off || replay_on_screen)
+}
+
+/// `page_read_allowed` avec l'état courant.
+pub fn page_read_allowed_now() -> bool {
+    page_read_allowed(one_off_read_allowed_now(), replay_playback(), game_loading())
+}
+
 /// Le jeu dit qu'il charge (`navigation/state` frais, `loading` vrai) : seules
 /// `navigation/state` et `sessionInfo` restent interrogées.
 pub fn blocked_while_loading(route: &str, loading: bool) -> bool {
@@ -2610,6 +2622,14 @@ mod tests {
         // Chargement annoncé par le jeu : jamais, même en séance.
         assert!(!one_off_read_allowed(false, game, true, settled));
         assert!(!one_off_read_allowed(true, game, true, settled));
+    }
+
+    #[test]
+    fn page_reads_also_work_during_a_replay_but_never_while_loading() {
+        assert!(page_read_allowed(true, false, false), "aux menus, une minute après le lancement");
+        assert!(page_read_allowed(false, true, false), "replay à l'écran");
+        assert!(!page_read_allowed(false, false, false), "jeu absent ou tout juste lancé");
+        assert!(!page_read_allowed(true, true, true), "chargement : jamais");
     }
 
     #[test]

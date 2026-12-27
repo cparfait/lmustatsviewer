@@ -45,13 +45,26 @@ interface Capture {
 }
 
 let active: Capture | null = null;
+/** Change à chaque demande et à chaque arrêt : une ouverture dépassée s'abandonne. */
+let captureGen = 0;
 
-/** Démarre la capture micro. Idempotent : un appel pendant une capture la remplace. */
-export async function startCapture(): Promise<void> {
-  if (active) stopRaw(); // sécurité : pas de capture fantôme
+/**
+ * Démarre la capture micro. Idempotent : un appel pendant une capture la remplace.
+ * `false` : arrêtée pendant l'ouverture (touche déjà relâchée, micro Bluetooth lent) ; le
+ * micro est refermé et la radio n'est pas retenue.
+ */
+export async function startCapture(): Promise<boolean> {
+  stopRaw(); // sécurité : pas de capture fantôme
+  const mine = ++captureGen;
+  const dropped = (s: MediaStream) => {
+    if (mine === captureGen) return false;
+    s.getTracks().forEach((tk) => tk.stop());
+    return true;
+  };
   const wanted = useAppStore.getState().micDevice;
   let id = await findInput(wanted);
   let stream = await openMic(id);
+  if (dropped(stream)) return false;
   // Libellés cachés tant que le micro n'a jamais été autorisé : on réessaie
   // une fois le premier flux ouvert, et on bascule sur le bon micro.
   if (wanted && !id) {
@@ -61,6 +74,7 @@ export async function startCapture(): Promise<void> {
       stream = await openMic(id);
     }
   }
+  if (dropped(stream)) return false;
   if (wanted) {
     const track = stream.getAudioTracks()[0];
     if (micFellBack(wanted, id, track?.getSettings().deviceId)) notifyMicFallback(wanted, track?.label ?? "");
@@ -83,6 +97,7 @@ export async function startCapture(): Promise<void> {
   active = { ctx, stream, source, processor, chunks, sampleRate: ctx.sampleRate };
   // Le pilote parle : la radio ne lui coupe pas la parole (annonces retenues).
   setDriverTalking(true);
+  return true;
 }
 
 /** Ouvre le micro `id` (null = défaut) ; repli sur le défaut s'il refuse. */
@@ -126,6 +141,7 @@ async function findInput(wanted: string): Promise<string | null> {
 
 /** Arrête et libère les ressources sans produire de résultat. */
 function stopRaw(): Capture | null {
+  captureGen++;
   const cap = active;
   active = null;
   if (!cap) return null;

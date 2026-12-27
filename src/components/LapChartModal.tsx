@@ -38,6 +38,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Modal, ModalCard } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
+import { minOrNull } from "@/lib/uiLogic";
+import { toastError } from "@/stores/dialogs";
 import {
   Table,
   TableHeader,
@@ -175,7 +177,7 @@ function ChartTooltip({
       {lap.fuel_used != null && lap.fuel_used > 0 && lap.fuel_used < 15 && (
         <div className="flex justify-between gap-4 mb-1">
           <span className="text-muted-foreground">{t("lapChart.fuelUsed")}</span>
-          <span className="font-mono">{(lap.fuel_used * 100).toFixed(2)}%/tour</span>
+          <span className="font-mono">{(lap.fuel_used * 100).toFixed(2)}%/{t("overlays.elements.lapUnit")}</span>
         </div>
       )}
 
@@ -292,11 +294,15 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
   // Chargement des candidats à la comparaison
   const handleOpenComparePicker = useCallback(async () => {
     if (compareCandidates.length === 0) {
-      const list = await queries.getChartCompareSessions(sessionId);
-      setCompareCandidates(list);
+      try {
+        setCompareCandidates(await queries.getChartCompareSessions(sessionId));
+      } catch (e) {
+        toastError(t("lapChart.compareError", { error: String(e) }));
+        return;
+      }
     }
     setShowComparePicker((v) => !v);
-  }, [sessionId, compareCandidates.length]);
+  }, [sessionId, compareCandidates.length, t]);
 
   const handleSelectCompare = useCallback(
     async (compareSessionId: number) => {
@@ -305,26 +311,28 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
       try {
         const d = await queries.getLapChartData(compareSessionId);
         setCompareData(d);
+      } catch (e) {
+        toastError(t("lapChart.compareError", { error: String(e) }));
       } finally {
         setLoadingCompare(false);
       }
     },
-    []
+    [t]
   );
 
   // ── Dérivations ────────────────────────────────────────────────────────────
 
   const bestLap = data
-    ? Math.min(
-        ...data.laps
+    ? minOrNull(
+        data.laps
           .filter((l) => l.is_valid && l.lap_time != null && l.lap_time > 0)
           .map((l) => l.lap_time!)
       )
     : null;
 
   const bestLapCompare = compareData
-    ? Math.min(
-        ...compareData.laps
+    ? minOrNull(
+        compareData.laps
           .filter((l) => l.is_valid && l.lap_time != null && l.lap_time > 0)
           .map((l) => l.lap_time!)
       )
@@ -859,7 +867,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                         {mainFaster ? "−" : "+"}{Math.abs(delta).toFixed(3)}s
                       </span>
                       <span className="text-micro text-muted-foreground">
-                        {mainFaster ? `${data.unique_car_name.split(" ")[0]} +rapide` : `${compareData.unique_car_name.split(" ")[0]} +rapide`}
+                        {t("lapChart.cmpFaster", { name: (mainFaster ? data : compareData).unique_car_name.split(" ")[0] })}
                       </span>
                     </div>
                     {/* Session B */}
@@ -903,8 +911,8 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                       <TableHeader className="sticky top-0 bg-card z-10 [&_tr]:bg-transparent dark:[&_tr]:bg-transparent [&_tr]:border-border/60 [&_th]:text-inherit [&_th]:font-normal">
                         <TableRow className="text-xs text-muted-foreground border-b border-border/60">
                           <TableHead className="py-1 px-2 text-left">{t("lapChart.lap")}</TableHead>
-                          <TableHead className="py-1 px-2 text-right" style={{ color: COLOR_LAP }}>Session A</TableHead>
-                          <TableHead className="py-1 px-2 text-right" style={{ color: COLOR_COMPARE }}>Session B</TableHead>
+                          <TableHead className="py-1 px-2 text-right" style={{ color: COLOR_LAP }}>{t("lapChart.cmpSession", { id: "A" })}</TableHead>
+                          <TableHead className="py-1 px-2 text-right" style={{ color: COLOR_COMPARE }}>{t("lapChart.cmpSession", { id: "B" })}</TableHead>
                           <TableHead className="py-1 px-2 text-right text-muted-foreground">Δ (A−B)</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -963,7 +971,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                         <TableHead className="py-1 px-2 text-right">S2</TableHead>
                         <TableHead className="py-1 px-2 text-right">S3</TableHead>
                         <TableHead className="py-1 px-2 text-right">{t("lapChart.fuel")}</TableHead>
-                        <TableHead className="py-1 px-2 text-right">Δ Best</TableHead>
+                        <TableHead className="py-1 px-2 text-right">Δ {t("lapChart.cmpBest")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

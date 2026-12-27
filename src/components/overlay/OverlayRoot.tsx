@@ -21,6 +21,7 @@ import {
   type OverlayPreviewMsg,
 } from "@/lib/overlays";
 import { snapRect, type Rect } from "@/lib/overlayCalc";
+import { isOnScreen } from "@/lib/uiLogic";
 import { OverlayEditPanel } from "./OverlayEditPanel";
 import { overlay as overlayApi } from "@/lib/api";
 import { listenerBag } from "@/lib/listenerBag";
@@ -168,11 +169,11 @@ export function OverlayRoot() {
     };
   }, []);
 
-  // Rattrapage : un widget dont la position ne tombe sur AUCUN écran actif est
+  // Rattrapage : un widget dont rien (ou presque) ne tombe sur un écran actif est
   // invisible — écran débranché, éteint, ou disposition réarrangée dans Windows.
   // Il n'est alors plus récupérable à la souris puisqu'on ne peut pas l'attraper.
   // On le ramène donc à sa position par défaut, sur l'écran principal. Ne touche
-  // que les widgets déjà invisibles : aucune disposition visible n'est modifiée.
+  // que ceux qu'on ne peut plus attraper : un léger dépassement est gardé.
   const rescuedRef = useRef(false);
   useEffect(() => {
     if (!loaded || rescuedRef.current || origin.screens.length === 0) return;
@@ -184,12 +185,15 @@ export function OverlayRoot() {
       if (!s?.enabled) continue;
       // Position du widget dans le repère de la fenêtre (les coordonnées
       // enregistrées sont relatives à l'écran principal).
-      const px = s.x + origin.x;
-      const py = s.y + origin.y;
-      const visible = origin.screens.some(
-        (sc) => px >= sc.x && px < sc.x + sc.w && py >= sc.y && py < sc.y + sc.h,
-      );
-      if (visible) continue;
+      // Widget masqué en ce moment (pas de cadre à mesurer) : largeur de référence.
+      const box = frames.current.get(def.id)?.getBoundingClientRect();
+      const rect: Rect = {
+        x: s.x + origin.x,
+        y: s.y + origin.y,
+        w: box?.width || def.width * s.scale,
+        h: box?.height || 40 * s.scale,
+      };
+      if (isOnScreen(rect, origin.screens)) continue;
       updateSettings(def.id, { x: def.defaultX, y: def.defaultY });
       moved = true;
     }

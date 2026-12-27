@@ -21,7 +21,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { refreshAvatars, type AvatarFetcher } from "./avatar.js";
 import type { Db } from "./db.js";
-import { hashToken, registerInstall } from "./ingest.js";
+import { hashToken, registerInstall, restoreBan } from "./ingest.js";
 
 export const STEAM_OPENID = "https://steamcommunity.com/openid/login";
 const OPENID_NS = "http://specs.openid.net/auth/2.0";
@@ -245,10 +245,12 @@ async function finishOutcome(
     const other = await db.query("select 1 from installs where steam_hash = $1 and id <> $2", [steamHash, row.install_id]);
     if (other.length) return done("taken");
     await db.query("update installs set steam_hash = $2 where id = $1", [row.install_id, steamHash]);
+    await restoreBan(db, row.install_id, steamHash);
     await keepSteamId(row.install_id);
     return done("ok");
   }
   // Installation masquée (bannie) comprise : pas de nouvelle installation pour la contourner.
+  // Si le joueur l'a supprimée, `registerInstall` retrouve le bannissement par l'empreinte.
   const [inst] = await db.query<{ id: string }>("select id from installs where steam_hash = $1", [steamHash]);
   if (inst) {
     await keepSteamId(inst.id);
@@ -452,6 +454,9 @@ const CONFIRM: Record<PageLang, [string, string, string]> = {
 const ICON_OK = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const ICON_ERR = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>';
 
+/** `?v=` de la feuille de style : le même que les pages du site (vérifié par un test). */
+const SITE_CSS_VERSION = 104;
+
 /**
  * Page affichée dans le navigateur au retour de Steam : aux couleurs du site (même feuille
  * de style, même `?v=` que les pages du site), sans script (CSP stricte). Textes fixes.
@@ -472,7 +477,7 @@ export function steamReturnPage(outcome: SteamOutcome | "confirm", mode: SteamMo
 <meta name="robots" content="noindex">
 <title>${title} — LMU Stats Viewer</title>
 <link rel="icon" href="/favicon.ico?v=76">
-<link rel="stylesheet" href="/assets/site.css?v=95">
+<link rel="stylesheet" href="/assets/site.css?v=${SITE_CSS_VERSION}">
 </head>
 <body>
 <header class="site-header"><div class="wrap header-inner">${BRAND}</div></header>

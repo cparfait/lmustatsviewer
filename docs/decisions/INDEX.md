@@ -1,6 +1,6 @@
 # Décisions verrouillées — index
 
-> 48 décisions. Chaque fichier est la copie verbatim de la ligne correspondante de
+> Chaque fichier est la copie verbatim de la ligne correspondante de
 > `SUIVI.md` §2 (état au 2026-12-09). L'ordre est celui de la table d'origine.
 
 | # | Décision | Fichier |
@@ -108,3 +108,9 @@
 | D-108 | Niveau OhneSpeed : la feuille OhneSpeed par défaut, la base communautaire au choix (2026-12-19) | [D-108-niveau-ohnespeed-sur-la-feuille.md](D-108-niveau-ohnespeed-sur-la-feuille.md) |
 | D-109 | Course au temps : les arrêts à venir du leader et du joueur sont déduits du temps restant (2026-12-22) | [D-109-arrets-a-venir-course-au-temps.md](D-109-arrets-a-venir-course-au-temps.md) |
 | D-110 | Supertonic 3 essayé et écarté : Derek sous Piper reste la voix (2026-12-26) | [D-110-supertonic-3-ecarte.md](D-110-supertonic-3-ecarte.md) |
+| D-111 | Studio 3D : décor sobre, une couleur par tour (rose et cyan de l'app), lignes et repères peints au sol (2026-12-26) | [D-111-studio-3d-habillage.md](D-111-studio-3d-habillage.md) |
+| D-112 | Studio : quatre repères par virage, quatre tours au plus, relief ; courbes du coach tirées des données ; transfert de charge au box (2026-12-26) | [D-112-studio-quatre-tours-et-reperes.md](D-112-studio-quatre-tours-et-reperes.md) |
+| D-113 | Ambiance du stand derrière l'ingénieur : sons calculés par l'app, jamais ceux du jeu, active par défaut, jamais sur l'urgent (2026-12-26) | [D-113-ambiance-du-stand.md](D-113-ambiance-du-stand.md) |
+| D-114 | Carburant de départ : lu au tour 1 du fichier, ou inconnu (2026-12-27) | [D-114-carburant-de-depart-tour-1.md](D-114-carburant-de-depart-tour-1.md) |
+| D-115 | Copies de la base : gardées tant qu'elles contiennent des séances perdues (2026-12-27) | [D-115-copies-de-la-base-gardees.md](D-115-copies-de-la-base-gardees.md) |
+| D-116 | Serveur : bannissement qui tient, version du jeu confirmée à 20 pilotes, nouveau repère en anonyme (2026-12-27) | [D-116-serveur-bannissement-version-anonymat.md](D-116-serveur-bannissement-version-anonymat.md) |

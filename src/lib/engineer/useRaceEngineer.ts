@@ -46,7 +46,7 @@ import { driverBusy } from "./focus";
 import { NameDoser, VariantPicker, splitVariants } from "./variants";
 import { spotPan } from "./spotPan";
 import { excerptBuffer } from "@/lib/replay/excerpt";
-import { ProximitySpotter, pairLength, skipCallAtStart } from "./proximity";
+import { ProximitySpotter, pairLength, playerOnTrack, skipCallAtStart } from "./proximity";
 import { ToneArbiter, setSharedTone, BATTLE_GAP_S } from "./tone";
 import { decideLapCallout, SectorTracker, LEADER_GAP_EVERY, CLASS_GAPS_EVERY, CLASS_GAPS_MAX_S, FLYING_FACTOR } from "./lapPolicy";
 import { applyLapPref, lapBudgetExempt, parseLapPrefs, questionDue, sessionKind } from "./prefs";
@@ -499,14 +499,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     if (!data) return;
     // 90 dernières secondes en mémoire : gardées si le pilote juge une annonce fausse.
     if (!data.paused) excerptBuffer.push(data, Date.now());
-    const tel = data.telemetry;
     const me = data.standings.find((s) => s.is_player);
-    const onTrack =
-      !!data.connected && !data.paused && !!tel && !!data.session && !me?.in_pits && !me?.in_garage && !data.player_in_garage_stall;
     // Essais / qualif privés : les voisines sont des fantômes d'une autre séance.
     const ghosts = !!data.session && privateSession(data.rest, data.session.session);
     const classById = new Map(data.standings.map((s) => [s.id, s.vehicle_class]));
-    sideReader.observe(sideClockS(), ghosts ? [] : (data.nearby ?? []), !!data.spotter_calibrated, onTrack, (c) =>
+    sideReader.observe(sideClockS(), ghosts ? [] : (data.nearby ?? []), !!data.spotter_calibrated, playerOnTrack(data), (c) =>
       pairLength(me?.vehicle_class, c.id != null ? classById.get(c.id) : me?.vehicle_class),
     );
   }, [data]);
@@ -526,20 +523,30 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       return;
     }
     const tel = data?.telemetry;
-    if (!data || !data.connected || data.paused || !tel) return;
-    // Gros dégâts : la voiture ne se bat plus, le spotter se tait.
-    if (engineer.cripple.active) return;
-    // Essais / qualif privés : les voitures voisines sont des fantômes (autre séance).
-    if (data.session && privateSession(data.rest, data.session.session)) return;
-    // Réglé à la voix : coupé, ou seulement au départ (jusqu'à la fin du 1er tour).
-    if (engineer.spotterMode === "off") return;
-    // Type « Trafic et spotter » coupé dans le menu des annonces (ou à la voix).
-    // « Annonce seulement les voitures à côté » le rouvre : le pilote vient de le demander.
-    if (engineer.spotterMode !== "sides" && engineer.policy.mutedTopicList().includes("traffic")) return;
-    if (engineer.spotterMode === "start" && (data.player?.total_laps ?? 0) >= 1) return;
-    // Course avant le drapeau vert (grille, tour de formation, décompte) : voitures
-    // côte à côte en file, rien à signaler ; le spotter reprend au vert.
-    if (spotterBeforeGreen(data.session)) return;
+    if (
+      !data ||
+      !tel ||
+      // Pause, garage, voie des stands : les voitures garées passaient pour des voisines
+      // et « voiture à droite » coupait le décompte du box.
+      !playerOnTrack(data) ||
+      // Gros dégâts : la voiture ne se bat plus, le spotter se tait.
+      engineer.cripple.active ||
+      // Essais / qualif privés : les voitures voisines sont des fantômes (autre séance).
+      (data.session && privateSession(data.rest, data.session.session)) ||
+      // Réglé à la voix : coupé, ou seulement au départ (jusqu'à la fin du 1er tour).
+      engineer.spotterMode === "off" ||
+      (engineer.spotterMode === "start" && (data.player?.total_laps ?? 0) >= 1) ||
+      // Type « Trafic et spotter » coupé dans le menu des annonces (ou à la voix).
+      // « Annonce seulement les voitures à côté » le rouvre : le pilote vient de le demander.
+      (engineer.spotterMode !== "sides" && engineer.policy.mutedTopicList().includes("traffic")) ||
+      // Course avant le drapeau vert (grille, tour de formation, décompte) : voitures
+      // côte à côte en file, rien à signaler ; le spotter reprend au vert.
+      spotterBeforeGreen(data.session)
+    ) {
+      // Oublie les voitures vues : sinon « toujours là » puis « libre » à la reprise.
+      spot.current.reset();
+      return;
+    }
     const nowS = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
     // Longueur de chevauchement d'après les classes (le jeu ne donne pas les dimensions).
     const classById = new Map(data.standings.map((s) => [s.id, s.vehicle_class]));
@@ -554,6 +561,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const urgent = call === "left" || call === "right" || call === "three";
     rawSpeak(t(SPOT_KEYS[call]), lang, urgent ? "spotter" : "critical", ttl, {
       holdChannelMs: SPOT_HOLD_MS,
+      replaceTag: "spotter",
       pan: spotPan(call, useAppStore.getState().spotterStereo),
     });
   }, [data, enabled, safetyOnly, proximity, coexistMode, leaveToSpotter, full, lang, t]);

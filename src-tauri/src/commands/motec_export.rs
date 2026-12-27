@@ -189,6 +189,14 @@ fn resample(col: &[f64], ts: Option<&[f64]>, gps: Option<&[f64]>, t0: f64, durat
     out
 }
 
+/// Bornes GPS d'un tour. Tour absent : erreur, jamais la séance entière sous le nom « Lap n ».
+fn lap_bounds(laps: &[super::telemetry::LapInfo], lap: i64) -> Result<(f64, f64), AppError> {
+    laps.iter()
+        .find(|l| l.lap == lap)
+        .map(|l| (l.start_time, l.end_time))
+        .ok_or_else(|| AppError::NotFound(format!("Tour {lap} absent de cet enregistrement.")))
+}
+
 /// Exporte un enregistrement `.duckdb` (séance, ou tour `lap`) en `.ld` à `out_path`
 /// (chemin rendu par la boîte « Enregistrer sous » de l'app). Renvoie le nombre de canaux.
 #[tauri::command(async)]
@@ -207,11 +215,7 @@ pub async fn export_telemetry_ld(path: String, lap: Option<i64>, out_path: Strin
         let gps = load_gps_clock(&conn);
         let t_end_all = t0 + duration;
         let (t_start, t_end) = match lap {
-            Some(n) => segment_laps(&conn, &tables, t0, t_end_all)
-                .iter()
-                .find(|l| l.lap == n)
-                .map(|l| (l.start_time, l.end_time))
-                .unwrap_or((t0, t_end_all)),
+            Some(n) => lap_bounds(&segment_laps(&conn, &tables, t0, t_end_all), n)?,
             None => (t0, t_end_all),
         };
         let hz = hz.unwrap_or(50).clamp(1, 100);
@@ -360,6 +364,17 @@ mod tests {
         let m = HEADER_LEN + EVENT_LEN;
         assert_eq!(str_at(&b, m + 0x20, 32).len(), 31);
         assert_eq!(str_at(&b, m + 0x48, 12), "_C");
+    }
+
+    #[test]
+    fn a_missing_lap_is_an_error() {
+        use crate::commands::telemetry::LapInfo;
+        let laps = [
+            LapInfo { lap: 1, start_time: 10.0, end_time: 100.0, ..Default::default() },
+            LapInfo { lap: 2, start_time: 100.0, end_time: 190.0, ..Default::default() },
+        ];
+        assert_eq!(lap_bounds(&laps, 2).unwrap(), (100.0, 190.0));
+        assert!(matches!(lap_bounds(&laps, 7), Err(AppError::NotFound(_))));
     }
 
     #[test]

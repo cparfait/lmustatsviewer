@@ -23,7 +23,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -129,6 +129,31 @@ fn require_replay() -> Result<(), AppError> {
         return Err(code("no_replay"));
     }
     Ok(())
+}
+
+/// Demander au jeu sa liste de replays : jamais en roulant, ni dans la minute qui suit son
+/// lancement, ni pendant un chargement (`allowed` = `lmu_rest::page_read_allowed_now`).
+/// La page redemande toute seule tant que le jeu n'a pas été interrogé.
+fn may_ask_list(ask_game: bool, driving: bool, allowed: bool) -> bool {
+    ask_game && !driving && allowed
+}
+
+/// Attente avant d'ouvrir un replay : après avoir quitté le précédent, le dernier écran lu
+/// peut encore dire « chargement » quelques secondes.
+const PLAY_READY_WAIT: Duration = Duration::from_secs(12);
+
+/// Attend que `ready` devienne vrai, `max` au plus.
+fn wait_until(ready: impl Fn() -> bool, max: Duration, step: Duration) -> bool {
+    let end = Instant::now() + max;
+    loop {
+        if ready() {
+            return true;
+        }
+        if Instant::now() >= end {
+            return false;
+        }
+        std::thread::sleep(step);
+    }
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, AppError> + Send + 'static) -> Result<T, AppError> {
@@ -603,7 +628,7 @@ fn inventory(db: &DbState, ask_game: bool, data_dir: Option<&Path>) -> Result<Re
     let (mut replays, temp_files) = folder.as_deref().map(scan_folder).unwrap_or_default();
     let mut game_online = false;
     let driving = require_not_driving().is_err();
-    if ask_game && !driving {
+    if may_ask_list(ask_game, driving, lmu_rest::page_read_allowed_now()) {
         if let Ok(list) = get_json(ROUTE_LIST, Duration::from_secs(8)) {
             merge_game_list(&mut replays, &list);
             game_online = true;
@@ -631,7 +656,7 @@ fn inventory(db: &DbState, ask_game: bool, data_dir: Option<&Path>) -> Result<Re
 }
 
 /// Inventaire des replays du jeu. `ask_game` : demander aussi au jeu ses
-/// identifiants de lecture (jamais en roulant).
+/// identifiants de lecture (jamais en roulant, ni juste après son lancement).
 #[tauri::command]
 pub async fn game_replays(ask_game: bool, app: AppHandle) -> Result<ReplayInventory, AppError> {
     let dir = app.path().app_data_dir().map_err(|e| AppError::Internal(format!("replays: {e}")))?;
@@ -695,6 +720,10 @@ pub async fn game_replay_play(game_id: i64) -> Result<(), AppError> {
         return Err(code("bad_id"));
     }
     blocking(move || {
+        // Jeu lancé depuis moins d'une minute, ou en chargement : rien ne lui est envoyé.
+        if !wait_until(lmu_rest::page_read_allowed_now, PLAY_READY_WAIT, Duration::from_millis(500)) {
+            return Err(code("no_response"));
+        }
         let resp = client(Duration::from_secs(60))?
             .get(format!("{}{ROUTE_PLAY}{game_id}", base()))
             .send()
@@ -1019,6 +1048,26 @@ pub async fn game_replay_show(seconds: f64, slot: Option<i64>) -> Result<(), App
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_game_list_waits_for_the_launch_delay() {
+        assert!(may_ask_list(true, false, true), "menus ou replay à l'écran");
+        assert!(!may_ask_list(true, false, false), "jeu tout juste lancé, ou en chargement");
+        assert!(!may_ask_list(true, true, true), "jamais en roulant");
+        assert!(!may_ask_list(false, false, true));
+    }
+
+    #[test]
+    fn opening_a_replay_waits_then_gives_up() {
+        let step = Duration::from_millis(1);
+        let calls = std::cell::Cell::new(0);
+        let third = || {
+            calls.set(calls.get() + 1);
+            calls.get() >= 3
+        };
+        assert!(wait_until(third, Duration::from_secs(5), step), "chargement qui se termine");
+        assert!(!wait_until(|| false, Duration::from_millis(5), step), "jeu tout juste lancé");
+    }
 
     #[test]
     fn kind_and_track_from_the_game_names() {

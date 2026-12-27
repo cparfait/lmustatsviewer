@@ -48,8 +48,8 @@ Construire la **V3** de LMU Stats Viewer :
 
 ## 2. Décisions verrouillées
 
-> 48 décisions, **une par fichier** dans [`docs/decisions/`](docs/decisions/INDEX.md) — contenu mot pour mot, index local inclus.
-> Une nouvelle décision = un fichier `D-46-….md` + une ligne dans ce tableau. On n'en modifie pas une sans demande explicite du mainteneur.
+> Décisions, **une par fichier** dans [`docs/decisions/`](docs/decisions/INDEX.md) — contenu mot pour mot, index local inclus.
+> Une nouvelle décision = un fichier `D-<numéro suivant>-….md` + une ligne dans ce tableau. On n'en modifie pas une sans demande explicite du mainteneur.
 
 | # | Décision | Fichier |
 |---|---|---|
@@ -163,21 +163,26 @@ Construire la **V3** de LMU Stats Viewer :
 | D-111 | Studio 3D : décor sobre, une couleur par tour (rose et cyan de l'app), lignes et repères peints au sol (2026-12-26) | [D-111-studio-3d-habillage.md](docs/decisions/D-111-studio-3d-habillage.md) |
 | D-112 | Studio : quatre repères par virage, quatre tours au plus, relief ; courbes du coach tirées des données ; transfert de charge au box (2026-12-26) | [D-112-studio-quatre-tours-et-reperes.md](docs/decisions/D-112-studio-quatre-tours-et-reperes.md) |
 | D-113 | Ambiance du stand derrière l'ingénieur : sons calculés par l'app, jamais ceux du jeu, active par défaut, jamais sur l'urgent (2026-12-26) | [D-113-ambiance-du-stand.md](docs/decisions/D-113-ambiance-du-stand.md) |
+| D-114 | Carburant de départ : lu au tour 1 du fichier, ou inconnu (2026-12-27) | [D-114-carburant-de-depart-tour-1.md](docs/decisions/D-114-carburant-de-depart-tour-1.md) |
+| D-115 | Copies de la base : gardées tant qu'elles contiennent des séances perdues (2026-12-27) | [D-115-copies-de-la-base-gardees.md](docs/decisions/D-115-copies-de-la-base-gardees.md) |
+| D-116 | Serveur : bannissement qui tient, version du jeu confirmée à 20 pilotes, nouveau repère en anonyme (2026-12-27) | [D-116-serveur-bannissement-version-anonymat.md](docs/decisions/D-116-serveur-bannissement-version-anonymat.md) |
 
 ---
 
 ## 3. Règles métier verrouillées
 
-### 3.1 Schéma SQLite (cf. `includes/db.php`)
+### 3.1 Schéma SQLite
 
-Tables : `xml_index`, `session_classes`, `player_sessions`, `player_laps`, `db_meta`, `car_configs`.
+> Remis à jour le 2026-12-27 (audit, T-3) : les noms de la V1 (`player_sessions`, `player_laps`, `db_meta`,
+> `car_configs`, `session_classes`) n'existent plus. Le schéma fait foi dans `SCHEMA` (`src-tauri/src/db.rs`).
 
 - **xml_index** : 1 ligne / fichier XML. `filename` UNIQUE, `mtime`, `timestamp`, `track`, `track_course`, `setting`, `game_version`, `has_any_laps`, `event_id`, `indexed_at`.
-- **session_classes** : classes présentes par (xml_id, session_type) — pour les filtres.
-- **player_sessions** : 1 ligne / session du joueur (Practice1/Qualify/Race). Contient tous les agrégats (best_lap + secteurs, abs_best_sN + dates, optimal_lap, vmax, progression, total_laps_valid, total_lap_time, class_position, grid_pos, finish_status, pitstops, participants, car_type/class/name, unique_car_name).
-- **player_laps** : tours du joueur (lap_num, lap_time, s1/s2/s3, top_speed, is_pit).
-- **db_meta** : clé/valeur (ex. `player_name`).
-- **car_configs** : setups voiture (nombreuses colonnes setup — cf. db.php lignes 180-233).
+- **sessions** : 1 ligne / section du fichier (Practice1 | Qualify | Race), liée à `xml_index`.
+- **results** : 1 ligne / pilote et séance, `is_player` = 1 pour le pilote suivi. Tous les agrégats (best_lap + secteurs, abs_best_sN, optimal_lap, vmax, progression, total_laps_valid, total_lap_time, class_position, grid_pos, finish_status, pitstops, carburant, médiane, voiture).
+- **laps** : tours de tous les pilotes (lap_num, lap_time, s1/s2/s3, top_speed, carburant, usure, gommes, is_pit, is_valid).
+- **stream_events** : chat, pénalités, incidents. **config** : clé/valeur (ex. `player_name`).
+- **setups**, **setup_laps**, **setup_prints** : fichiers `.svm`, tours roulés avec, empreintes (D-61).
+- Le reste : tours et arrêts du direct (`live_*`), mémoire du coach (`coach_*`, `corner_history`), fichiers écartés (`purged_files`, `failed_files`), caches, envois communautaires (`community_outbox`).
 
 ### 3.2 Indexation delta (cf. `includes/indexer.php`)
 
@@ -226,7 +231,7 @@ Seuil 7200 s. Une session rejoint le groupe courant si : `event_id≠0` ET même
 ### 3.7 Détails de course (cf. `functions.php::process_session_data`)
 
 Par pilote : stints (relais), fuel départ/arrivée, usure pneus, compounds, tours en tête (`lap p=1`), best lap + best secteurs, vmax, médiane, écart-type, moyenne des 5 meilleurs tours.
-- Fuel départ = `(fuel + fuelUsed) * 100` au 1er tour avec temps > 0 (50,0 % pile = inconnu, D-100) ; fuel arrivée = `fuel * 100` du dernier.
+- Fuel départ = `(fuel + fuelUsed) * 100` au tour 1 du fichier, chronométré ou non ; mesure absente ou 50,0 % pile = inconnu (D-100, D-114) ; fuel arrivée = `fuel * 100` du dernier.
 - Usure = `(1 - twXX) * 100` (twfl/twfr/twrl/twrr).
 - Stream events : `ChatMessage`, `Penalty` (regex `Penalty given to (.+?):`), `Incident` (regex pilotes impliqués → Vehicle si 2, Other si 1).
 - Tableau classement : Pos / Prog / Classe / Pilote / Voiture / Tours / Tours en tête / Temps total (écart) / Best lap / Vmax / Carb. départ / Carb. arrivée / Incidents / Pénalités / Statut.

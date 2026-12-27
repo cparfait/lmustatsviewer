@@ -7,15 +7,17 @@
 //! `tts.rs`/`stt.rs`. Tant qu'une voix n'est pas téléchargée, le frontend
 //! bascule sur la synthèse du navigateur (repli existant).
 //!
-//! Intégrité : les `.onnx` Piper sont vérifiés par SHA-256 (fichiers publiés une fois pour
-//! toutes, jamais remplacés). Les archives Vosk ne publient pas de checksum stable ;
-//! l'extraction valide la structure (dossier `am`/`conf`).
+//! Intégrité : les `.onnx` Piper, les paquets de phrases, les archives Vosk et les fichiers
+//! Parakeet sont vérifiés par SHA-256. Seule la fiche `.onnx.json` d'une voix n'a pas
+//! d'empreinte : taille plafonnée et contenu JSON contrôlé. Aucun délai total (une grosse
+//! voix sur une ligne lente doit aboutir), mais une liaison muette est abandonnée.
 
 use crate::error::{AppError, AppResult};
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 use tauri::{Emitter, Manager};
 
 /// Modèles Vosk « small » (archives zip avec un dossier racine à aplatir).
@@ -222,17 +224,18 @@ const STT_MODELS: &[SttModel] = &[
 ];
 
 /// Modèle de dictée Parakeet (sherpa-onnx), fichiers un par un sur HuggingFace, figés
-/// sur un commit ; les `.onnx` sont vérifiés par SHA-256 (`tokens.txt` n'en publie pas).
+/// sur un commit et vérifiés par SHA-256 (`tokens.txt` : relevé le 2026-12-27 sur trois
+/// copies téléchargées séparément, identiques).
 const PARAKEET_BASE: &str = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve";
 const PARAKEET_COMMIT: &str = "2bda32ec70b097a55adaa07d9a7173915b43cc78";
 /// Identifiant du modèle dans le catalogue (`kind = "asr"`).
 const PARAKEET_ID: &str = "parakeet-v3";
 /// (fichier, taille, SHA-256) — `encoder` d'abord : c'est lui qui pèse.
-const PARAKEET_FILES: [(&str, u64, Option<&str>); 4] = [
-    ("encoder.int8.onnx", 652_184_281, Some("acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247")),
-    ("decoder.int8.onnx", 11_845_275, Some("179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e")),
-    ("joiner.int8.onnx", 6_355_277, Some("3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3")),
-    ("tokens.txt", 93_939, None),
+const PARAKEET_FILES: [(&str, u64, &str); 4] = [
+    ("encoder.int8.onnx", 652_184_281, "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247"),
+    ("decoder.int8.onnx", 11_845_275, "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e"),
+    ("joiner.int8.onnx", 6_355_277, "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3"),
+    ("tokens.txt", 93_939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
 ];
 
 fn parakeet_size() -> u64 {
@@ -415,19 +418,35 @@ impl Drop for InflightGuard {
     }
 }
 
+/// Délai de connexion à un serveur de téléchargement.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+/// Liaison muette aussi longtemps : téléchargement abandonné (remis à zéro à chaque morceau reçu).
+const STALL_TIMEOUT: Duration = Duration::from_secs(90);
+/// Fiche JSON d'une voix : quelques Ko en réalité.
+const VOICE_JSON_MAX: u64 = 4 * 1024 * 1024;
+
+/// Plafond d'un téléchargement dont la taille est connue : large, car la taille affichée peut
+/// être un peu fausse ; l'empreinte tranche ensuite.
+fn download_cap(size: u64) -> u64 {
+    size.saturating_mul(2).saturating_add(16 * 1024 * 1024)
+}
+
 /// Télécharge `url` vers `dest` (via `<dest>.part` puis rename), en vérifiant
 /// le SHA-256 attendu le cas échéant et en poussant la progression via
-/// l'événement `asset-progress` (throttlée par pas de 512 Ko).
+/// l'événement `asset-progress` (throttlée par pas de 512 Ko). `max` : taille maximale,
+/// au-delà le fichier partiel est effacé.
 async fn download_file(
     app: &tauri::AppHandle,
     client: &reqwest::Client,
     url: &str,
     dest: &Path,
+    max: u64,
     expected_sha256: Option<&str>,
     progress: &AssetProgress,
 ) -> AppResult<()> {
     use futures_util::StreamExt;
 
+    let too_big = || AppError::Internal(format!("téléchargement {url}: fichier bien plus gros que prévu"));
     let resp = client
         .get(url)
         .send()
@@ -438,6 +457,9 @@ async fn download_file(
             "téléchargement {url}: HTTP {}",
             resp.status().as_u16()
         )));
+    }
+    if resp.content_length().is_some_and(|n| n > max) {
+        return Err(too_big());
     }
 
     let part = dest.with_extension("part");
@@ -451,6 +473,11 @@ async fn download_file(
             let _ = std::fs::remove_file(&part);
             AppError::Internal(format!("lecture flux {url}: {e}"))
         })?;
+        if downloaded + bytes.len() as u64 > max {
+            drop(file); // Windows n'efface pas un fichier ouvert
+            let _ = std::fs::remove_file(&part);
+            return Err(too_big());
+        }
         if let Err(e) = file.write_all(&bytes) {
             let _ = std::fs::remove_file(&part);
             return Err(e.into());
@@ -566,6 +593,8 @@ pub async fn asset_download(
 
     let client = reqwest::Client::builder()
         .user_agent(format!("lmustatsviewer/{}", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(STALL_TIMEOUT)
         .build()
         .map_err(|e| AppError::Internal(e.to_string()))?;
 
@@ -586,13 +615,13 @@ pub async fn asset_download(
             // `tts.rs::read_meta` en cas d'interruption entre les deux fichiers.
             let json_url = voice_url(voice, "onnx.json");
             let json_path = dir.join(format!("{id}.onnx.json"));
-            download_file(&app, &client, &json_url, &json_path, None, &progress).await?;
+            download_file(&app, &client, &json_url, &json_path, VOICE_JSON_MAX, None, &progress).await?;
             sanitize_voice_json(&json_path)?;
             // Mise à jour : le worker Piper garde le modèle ouvert, il est libéré avant
             // de le remplacer ; les phrases de l'ancienne voix ne servent plus.
             super::tts::release_worker(voice.id);
             let onnx_url = voice_url(voice, "onnx");
-            download_file(&app, &client, &onnx_url, &dir.join(format!("{id}.onnx")), Some(voice.sha256), &progress).await?;
+            download_file(&app, &client, &onnx_url, &dir.join(format!("{id}.onnx")), download_cap(voice.size), Some(voice.sha256), &progress).await?;
             super::tts::clear_voice_cache(&app, voice.id);
             std::fs::write(voice_version_path(&dir, voice.id), voice.version.to_string())?;
             let _ = app.emit("asset-progress", AssetProgress { downloaded: voice.size, ..progress });
@@ -611,7 +640,7 @@ pub async fn asset_download(
             };
             let url = format!("{VOSK_BASE}/{}.zip", model.name);
             let zip_path = dir.join(format!("{}.zip", model.name));
-            download_file(&app, &client, &url, &zip_path, Some(model.sha256), &progress).await?;
+            download_file(&app, &client, &url, &zip_path, download_cap(model.size), Some(model.sha256), &progress).await?;
             let dest = dir.join(&model.lang);
             if dest.exists() {
                 std::fs::remove_dir_all(&dest)?;
@@ -636,7 +665,7 @@ pub async fn asset_download(
             std::fs::create_dir_all(&root)?;
             let progress = AssetProgress { kind, id: id.clone(), downloaded: 0, total: pack.size };
             let zip_path = root.join(format!("piper-pack-{}.zip", pack.voice));
-            download_file(&app, &client, &piper_pack_url(pack), &zip_path, Some(pack.sha256), &progress).await?;
+            download_file(&app, &client, &piper_pack_url(pack), &zip_path, download_cap(pack.size), Some(pack.sha256), &progress).await?;
             // Extrait à côté puis remplace : un paquet à moitié écrit n'est jamais lu.
             let fresh = root.join(format!("{}.new", pack.voice));
             if fresh.exists() {
@@ -668,7 +697,7 @@ pub async fn asset_download(
             for (file, size, sha) in PARAKEET_FILES {
                 let progress = AssetProgress { kind: kind.clone(), id: id.clone(), downloaded: done, total };
                 let url = format!("{PARAKEET_BASE}/{PARAKEET_COMMIT}/{file}");
-                download_file(&app, &client, &url, &dir.join(file), sha, &progress).await?;
+                download_file(&app, &client, &url, &dir.join(file), download_cap(size), Some(sha), &progress).await?;
                 done += size;
             }
             let _ = app.emit("asset-progress", AssetProgress { kind, id, downloaded: total, total });
@@ -801,6 +830,17 @@ mod tests {
         assert!(STT_MODELS.iter().all(|m| ok(m.sha256) && m.size > 0));
         assert!(TTS_VOICES.iter().all(|v| ok(v.sha256) && v.size > 0));
         assert!(PIPER_PACKS.iter().all(|p| ok(p.sha256) && p.size > 0 && p.version > 0));
+        assert!(PARAKEET_FILES.iter().all(|f| ok(f.2) && f.1 > 0));
+    }
+
+    /// Le plafond n'arrête jamais un fichier du catalogue, même si sa taille affichée est fausse.
+    #[test]
+    fn download_caps_are_wide() {
+        assert_eq!(download_cap(0), 16 * 1024 * 1024);
+        assert!(download_cap(652_184_281) > 1_300_000_000);
+        assert_eq!(download_cap(u64::MAX), u64::MAX);
+        let mut sizes = TTS_VOICES.iter().map(|v| v.size).chain(PIPER_PACKS.iter().map(|p| p.size)).chain(STT_MODELS.iter().map(|m| m.size));
+        assert!(sizes.all(|s| download_cap(s) >= 2 * s));
     }
 
     #[test]

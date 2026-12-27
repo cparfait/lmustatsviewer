@@ -26,7 +26,13 @@ const LANG_MAP: Record<string, string> = {
   de: "de",
   it: "it",
   pt: "pt",
+  nl: "nl",
+  pl: "pl",
+  ru: "ru",
 };
+
+/** Langues de l'app sans texte dans le journal (elles lisent l'anglais) : « Traduire » toujours proposé. */
+const NO_TEXT = new Set(["nl", "pl", "ru"]);
 
 /**
  * Dev seulement : rejoue le premier lancement après une mise à jour. La dernière
@@ -182,7 +188,7 @@ function VersionCard({
             {t("whatsNew.preview")}
           </button>
         )}
-        {!entry.localized && (
+        {(!entry.localized || NO_TEXT.has(lang)) && (
           <button
             onClick={() => translateEntry(entry, lang)}
             className="flex shrink-0 items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"

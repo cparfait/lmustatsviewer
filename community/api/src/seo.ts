@@ -27,8 +27,10 @@ export function isIndexedPage(path: string): boolean {
   return path in INDEXED_PAGES;
 }
 
+// Les caractères de contrôle sont interdits en XML : un seul rendrait tout le sitemap illisible.
 const escapeXml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  // eslint-disable-next-line no-control-regex
+  s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function pageUrl(publicUrl: string, path: string, params: [string, string][], lang?: string): string {
   const q = new URLSearchParams(params);

@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  var FAMILIES = ["hyper", "lmp2", "lmp3", "gt3", "gte"];
+  var FAMILIES = ["hyper", "lmp2", "lmp3", "gt3", "gte", "innov"];
   var ROUNDS = 6; // cases par famille, au plus
 
   function comboUrl(c) {

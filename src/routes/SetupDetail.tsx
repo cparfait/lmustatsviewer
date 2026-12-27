@@ -245,11 +245,15 @@ export function SetupDetail() {
   async function loadSetup(setupId: number) {
     setLoading(true);
     setEditing(false);
+    let found = false;
     try {
       const e = await setupsApi.get(setupId);
+      found = true;
       setEntry(e);
       setSvm(await setupsApi.getContent(setupId));
-    } catch {
+    } catch (err) {
+      // Setup connu mais fichier vide, abîmé ou verrouillé : dire pourquoi, pas « introuvable ».
+      if (found) toastError(String(err));
       setEntry(null);
       setSvm(null);
     } finally {

@@ -23,6 +23,7 @@ import { Select } from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
 import { isTauri, live } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { listenerBag } from "@/lib/listenerBag";
 import { classLabel } from "@/lib/staticData";
 import { toast, toastError } from "@/stores/dialogs";
 import {
@@ -140,13 +141,13 @@ export function ReplayDock() {
       setClock(null);
       return;
     }
-    let un: (() => void) | undefined;
+    const bag = listenerBag();
     void live
       .onData((d) => {
         if (d.game_replay && d.session) setClock(d.session.session_time);
       })
-      .then((u) => (un = u));
-    return () => un?.();
+      .then(bag.add);
+    return bag.dispose;
   }, [ready]);
 
   const run = useCallback(async (p: Promise<unknown>) => {

@@ -867,20 +867,16 @@ pub fn apply_fill(player: &str, results: &mut [ResultRow], laps: &mut [LapRow], 
             l.twrr = l.twrr.or(Some(w[3]));
         }
     }
-    // Carburant départ / arrivée (même règle que l'indexation, §3.7).
+    // Carburant départ (même fonction que l'indexation) / arrivée (dernier tour chronométré).
     let Some(r) = results.iter_mut().find(|r| r.is_player && r.driver_name == player) else { return };
     if r.start_fuel.is_some() && r.finish_fuel.is_some() {
         return;
     }
     let mut mine: Vec<&LapRow> = laps.iter().filter(|l| l.driver_name == player).collect();
     mine.sort_by_key(|l| l.lap_num);
-    let (mut start, mut finish) = (None, None);
+    let start = super::indexer::start_fuel_pct(mine.iter().map(|l| (l.lap_num, l.fuel, l.fuel_used)));
+    let mut finish = None;
     for l in mine.iter().filter(|l| l.lap_time.is_some_and(|t| t > 0.0)) {
-        if start.is_none() {
-            if let (Some(f), Some(u)) = (l.fuel, l.fuel_used) {
-                start = Some((f + u) * 100.0);
-            }
-        }
         if let Some(f) = l.fuel {
             finish = Some(f * 100.0);
         }
@@ -1323,6 +1319,28 @@ mod tests {
         assert_eq!(laps[0].fuel, Some(0.5));
         assert_eq!(laps[0].twfl, Some(0.95));
         assert!((results[0].start_fuel.unwrap() - 53.0).abs() < 1e-9);
+    }
+
+    /// Audit 2026-12-27 : app lancée en cours de course, ou départ fictif du jeu → inconnu,
+    /// jamais le niveau d'un autre tour.
+    #[test]
+    fn start_fuel_is_never_taken_from_a_later_lap() {
+        let by_lap: HashMap<i64, LapSample> = [(2, sample(2, Some(100.0), 0.8))].into_iter().collect();
+        // Tour 1 pas relevé.
+        let mut results = vec![rr(1, "Moi", true)];
+        let mut laps = vec![lr("Moi", 1, 101.0), lr("Moi", 2, 100.0)];
+        apply_fill("Moi", &mut results, &mut laps, &by_lap);
+        assert_eq!(laps[1].fuel, Some(0.8));
+        assert_eq!(results[0].start_fuel, None);
+        assert!((results[0].finish_fuel.unwrap() - 80.0).abs() < 1e-9);
+        // Tour 1 fictif (50 % pile) dans le fichier de résultats.
+        let mut results = vec![rr(1, "Moi", true)];
+        let mut first = lr("Moi", 1, 101.0);
+        first.fuel = Some(0.584);
+        first.fuel_used = Some(-0.084);
+        let mut laps = vec![first, lr("Moi", 2, 100.0)];
+        apply_fill("Moi", &mut results, &mut laps, &by_lap);
+        assert_eq!(results[0].start_fuel, None);
     }
 
     #[test]

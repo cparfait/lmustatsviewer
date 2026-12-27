@@ -1471,7 +1471,7 @@ const SIDE_RX: Record<string, { side: RegExp; who: RegExp; alone: RegExp; not: R
   en: {
     side: / ((on|to|at) (my|the) (left|right)|(my|the) (left|right)|(left|right) (side|clear|free)|(clear|free|anyone|anybody|someone|car) (left|right)|beside me|alongside|next to me|by my side|at my side) /,
     who: / (anyone|anybody|someone|somebody|car|cars|clear|free|alone|traffic|company|room|space|move over|come over|come across) /,
-    alone: / (am i alone|am i on my own|am i clear|is it clear|can i move over|can i come over|can i come across|can i move across|safe to move over|can i close the door) /,
+    alone: / (am i alone|am i on my own|am i clear|i m clear|is it clear|can i move over|can i come over|can i come across|can i move across|safe to move over|can i close the door) /,
     not: / (tyre|tyres|tire|tires|damage|pressure|pressures|brake|brakes|wheel|wheels|wing|front left|front right|rear left|rear right|straight|mirror|mirrors|gap|lap|laps|position|behind|ahead|in front|right now|right away) /,
   },
   es: {
@@ -1537,15 +1537,16 @@ export function sideSetting(norm: string, lang: string): "spotterSides" | "spott
 }
 
 /**
- * Question « quelqu'un à côté ? » : 2 à 9 mots, aucun chiffre dans la dictée, pas une
+ * Question « quelqu'un à côté ? » : 2 à 9 mots (12 après « dis-moi si »), aucun chiffre dans la dictée, pas une
  * question d'identité (« qui… »), côté + présence ou tournure complète.
  */
 export function isSideCheck(raw: string, norm: string, lang: string): boolean {
   if (/\d/.test(raw)) return false;
   const words = norm.split(" ").filter(Boolean);
   const rx = SIDE_RX[lng(lang)] ?? SIDE_RX.en;
-  if (words.length < 2 || words.length > 9 || (asksWho(words[0], lang) && !rx.whoOk?.test(norm))) return false;
   const n = ` ${norm} `;
+  const max = SIDE_ASKS.test(n) && (SIDE_TELL.test(n) || isWatchRequest(norm, lang)) ? 12 : 9;
+  if (words.length < 2 || words.length > max || (asksWho(words[0], lang) && !rx.whoOk?.test(norm))) return false;
   if (rx.not.test(n)) return false;
   if (SIDE_TELL.test(n) && SIDE_LIMIT.test(n) && !SIDE_ASKS.test(n)) return false;
   return rx.alone.test(n) || (rx.side.test(n) && rx.who.test(n));
@@ -1777,7 +1778,10 @@ export function route(text: string, lang: string): Route {
   if (!norm) return empty;
 
   if (isWatchRequest(norm, lang)) {
-    return { ...empty, intent: "watch", candidates: ["watch"], watch: parseWatch(norm, entities, lang) };
+    const watch = parseWatch(norm, entities, lang);
+    // « Tell me if there's a car on my left » : aucune alerte à poser, on dit qui est là.
+    if (!watch && isSideCheck(text, norm, lang)) return { ...empty, intent: "sideCheck", candidates: ["sideCheck"] };
+    return { ...empty, intent: "watch", candidates: ["watch"], watch };
   }
   // « Annonce seulement les voitures à côté » : un réglage, pas une question.
   const sides = sideSetting(norm, lang);

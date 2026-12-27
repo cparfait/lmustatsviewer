@@ -43,7 +43,7 @@ import {
 } from "@/lib/toolLauncher";
 
 /** Codes d'erreur bruts du backend qui ont un texte traduit. */
-const KNOWN_ERRORS = ["not_found", "not_exe", "elevation_required"];
+const KNOWN_ERRORS = ["not_found", "not_exe", "not_local", "not_allowed", "elevation_required"];
 
 const STATUS_ICON: Record<DiagStatus, { icon: typeof Info; className: string }> = {
   ok: { icon: CircleCheck, className: "text-emerald-500" },

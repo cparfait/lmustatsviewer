@@ -974,7 +974,14 @@ function ComboDetail({
 
   const qKey = JSON.stringify(q);
   useEffect(() => {
-    community.get<CommunityDetail>("combos/detail", q).then(setDetail).catch((e) => logError("classement.detail", e));
+    // Classe ou combo changé avant la fin : la réponse périmée est ignorée.
+    let cancelled = false;
+    community
+      .get<CommunityDetail>("combos/detail", q)
+      .then((d) => {
+        if (!cancelled) setDetail(d);
+      })
+      .catch((e) => logError("classement.detail", e));
     const rank = myRank ?? 1;
     // Classe choisie : le serveur classe dans la classe (meilleur tour de chaque pilote DANS
     // cette classe). Filtrer « toutes classes » côté app oubliait les pilotes dont le meilleur
@@ -986,6 +993,7 @@ function ComboDetail({
       const rows: (LbRow | null)[] = [];
       for (let offset = 0; offset < 1000; offset += 100) {
         const page = await community.get<CommunityLeaderboard>("combos/leaderboard", { ...lq, limit: 100, offset });
+        if (cancelled) return;
         rows.push(...(page?.rows ?? []));
         if (!page || page.rows.length < 100) break;
       }
@@ -995,13 +1003,18 @@ function ComboDetail({
         if (nearRows.length && nearRows[0].rank > 1001) rows.push(null);
         rows.push(...nearRows);
       }
+      if (cancelled) return;
       setLbError(false);
       setLb(rows);
     })().catch((e) => {
       logError("classement.leaderboard", e);
+      if (cancelled) return;
       setLbError(true);
       setLb([]);
     });
+    return () => {
+      cancelled = true;
+    };
     // `qKey` : même combo = pas de nouvelle requête (l'objet `q` est recréé à chaque rendu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qKey, myRank, attempt, cls]);

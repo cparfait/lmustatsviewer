@@ -28,6 +28,38 @@ const ALLOWED_HOSTS: &[&str] = &[
 /// Plafond d'une réponse audio (une annonce radio fait quelques centaines de Ko).
 const MAX_AUDIO_BYTES: usize = 8 * 1024 * 1024;
 
+/// Plafond d'une liste de voix (JSON).
+const MAX_JSON_BYTES: usize = 16 * 1024 * 1024;
+
+/// Une redirection n'est suivie que vers la même machine (schéma, hôte et port) : un hôte
+/// autorisé ne peut pas renvoyer la requête, et sa clé, ailleurs (réseau local compris).
+fn same_origin_redirects() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let same = attempt.previous().last().is_some_and(|prev| prev.origin() == attempt.url().origin());
+        if same && attempt.previous().len() < 5 {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    })
+}
+
+/// Lit une réponse par morceaux, `max` octets au plus : au-delà, on arrête sans tout charger.
+async fn read_capped(mut resp: reqwest::Response, max: usize) -> AppResult<Vec<u8>> {
+    let too_big = || AppError::Internal("voix en ligne : réponse trop volumineuse".into());
+    if resp.content_length().is_some_and(|n| n > max as u64) {
+        return Err(too_big());
+    }
+    let mut out = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(net_error)? {
+        if out.len() + chunk.len() > max {
+            return Err(too_big());
+        }
+        out.extend_from_slice(&chunk);
+    }
+    Ok(out)
+}
+
 /// Serveur de voix sur ce PC (fournisseur « Local ») : boucle locale seulement,
 /// en HTTP ou HTTPS, n'importe quel port. Rien ne sort de la machine.
 fn is_loopback(u: &reqwest::Url) -> bool {
@@ -122,6 +154,7 @@ pub async fn tts_cloud_synthesize(
     check_url(&url)?;
     let client = reqwest::Client::builder()
         .timeout(synth_timeout(timeout_ms))
+        .redirect(same_origin_redirects())
         .build()
         .map_err(|e| AppError::Internal(format!("client HTTP voix: {e}")))?;
     let resp = client
@@ -133,7 +166,7 @@ pub async fn tts_cloud_synthesize(
         // Rien de la requête (URL, en-têtes) ne doit finir dans un message affiché.
         .map_err(net_error)?;
     let status = resp.status();
-    let bytes = resp.bytes().await.map_err(net_error)?;
+    let bytes = read_capped(resp, MAX_AUDIO_BYTES).await?;
     if !status.is_success() {
         let text = String::from_utf8_lossy(&bytes);
         return Err(AppError::Internal(format!(
@@ -142,8 +175,8 @@ pub async fn tts_cloud_synthesize(
             super::ai::truncate_body(&text)
         )));
     }
-    if bytes.is_empty() || bytes.len() > MAX_AUDIO_BYTES {
-        return Err(AppError::Internal("réponse audio vide ou trop volumineuse".into()));
+    if bytes.is_empty() {
+        return Err(AppError::Internal("réponse audio vide".into()));
     }
     if let Some(path) = &cached {
         // Best-effort : un cache non écrit coûte juste une requête la prochaine fois.
@@ -162,6 +195,7 @@ pub async fn tts_cloud_get_json(url: String, headers: Vec<(String, String)>) -> 
     check_url(&url)?;
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
+        .redirect(same_origin_redirects())
         .build()
         .map_err(|e| AppError::Internal(format!("client HTTP voix: {e}")))?;
     let resp = client
@@ -171,10 +205,8 @@ pub async fn tts_cloud_get_json(url: String, headers: Vec<(String, String)>) -> 
         .await
         .map_err(|e| AppError::Internal(format!("voix en ligne: {}", e.without_url())))?;
     let status = resp.status();
-    let text = resp
-        .text()
-        .await
-        .map_err(|e| AppError::Internal(format!("voix en ligne: {}", e.without_url())))?;
+    let bytes = read_capped(resp, MAX_JSON_BYTES).await?;
+    let text = String::from_utf8_lossy(&bytes);
     if !status.is_success() {
         return Err(AppError::Internal(format!(
             "HTTP {}: {}",
@@ -221,6 +253,59 @@ pub fn tts_cloud_cache_clear(app: tauri::AppHandle) -> AppResult<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Faux serveur : rend `answer(port)` à chaque demande ; compte les demandes reçues.
+    fn fake_server(answer: impl Fn(u16) -> String + Send + 'static) -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::io::{Read, Write};
+        let srv = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = srv.local_addr().unwrap().port();
+        let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = hits.clone();
+        std::thread::spawn(move || {
+            for mut c in srv.incoming().flatten() {
+                let (mut got, mut buf) = (Vec::new(), [0u8; 2048]);
+                while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match c.read(&mut buf) {
+                        Ok(n) if n > 0 => got.extend_from_slice(&buf[..n]),
+                        _ => break,
+                    }
+                }
+                seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let _ = c.write_all(answer(port).as_bytes());
+            }
+        });
+        (port, hits)
+    }
+
+    fn get(port: u16) -> reqwest::Response {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .redirect(same_origin_redirects())
+            .no_proxy()
+            .build()
+            .unwrap();
+        // Dans un bloc `async` : le délai de la requête a besoin du moteur dès sa création.
+        tauri::async_runtime::block_on(async move { client.get(format!("http://127.0.0.1:{port}/a")).send().await }).unwrap()
+    }
+
+    #[test]
+    fn a_redirect_to_another_host_is_not_followed() {
+        let (port, hits) = fake_server(|p| {
+            format!("HTTP/1.1 307 Temporary Redirect\r\nLocation: http://localhost:{p}/b\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        });
+        assert_eq!(get(port).status().as_u16(), 307);
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1, "rien n'est envoyé à l'autre hôte");
+    }
+
+    #[test]
+    fn a_response_over_the_cap_is_dropped() {
+        // Taille non annoncée : seule la lecture par morceaux l'arrête.
+        let (port, _) = fake_server(|_| format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}", "a".repeat(5000)));
+        assert!(tauri::async_runtime::block_on(read_capped(get(port), 4999)).is_err());
+        assert_eq!(tauri::async_runtime::block_on(read_capped(get(port), 5000)).unwrap().len(), 5000);
+        let (port, _) = fake_server(|_| "HTTP/1.1 200 OK\r\nContent-Length: 90000\r\nConnection: close\r\n\r\nabc".to_string());
+        assert!(tauri::async_runtime::block_on(read_capped(get(port), 5000)).is_err(), "taille annoncée trop grande");
+    }
 
     #[test]
     fn synth_timeout_bounds() {

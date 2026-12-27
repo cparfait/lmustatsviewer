@@ -610,9 +610,67 @@ pub async fn ai_list_models(
     read_json(resp).await
 }
 
+/// Modèles Ollama du Coach IA à retirer de la mémoire à la fermeture, avec le port. Rien si le
+/// Coach est coupé : l'interface les a déjà libérés. Même règle que `ollamaModelsUsed` (TS).
+fn ollama_models_to_release(get: impl Fn(&str) -> Option<String>) -> (u16, Vec<String>) {
+    let val = |k: &str| get(k).map(|v| v.trim().to_string()).unwrap_or_default();
+    let port = val("ai_ollama_port").parse().ok().filter(|p| *p > 0).unwrap_or(11434);
+    let mut models: Vec<String> = Vec::new();
+    if val("ai_coach_enabled") != "true" {
+        return (port, models);
+    }
+    let main = val("ai_provider");
+    let voice = Some(val("ai_voice_provider")).filter(|v| !v.is_empty()).unwrap_or_else(|| main.clone());
+    for (provider, key) in [(main, "ai_model"), (voice, "ai_voice_model")] {
+        let model = val(key);
+        if provider == "ollama" && !model.is_empty() && !models.contains(&model) {
+            models.push(model);
+        }
+    }
+    (port, models)
+}
+
+/// Fermeture de l'app : le modèle Ollama rend la mémoire vidéo tout de suite, au lieu de la
+/// garder jusqu'à deux heures (`keep_alive`). Requête courte, Ollama arrêté : sans effet.
+pub fn release_ollama_on_exit(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let Some(db) = app.try_state::<DbState>() else { return };
+    let (port, models) = ollama_models_to_release(|k| db::config_get(&db, k).ok().flatten());
+    if models.is_empty() {
+        return;
+    }
+    let client = reqwest::blocking::Client::builder()
+        .connect_timeout(std::time::Duration::from_millis(300))
+        .timeout(std::time::Duration::from_secs(1))
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .build();
+    let Ok(client) = client else { return };
+    for model in models {
+        let body = serde_json::json!({ "model": model, "keep_alive": 0 });
+        if client.post(format!("http://127.0.0.1:{port}/api/generate")).json(&body).send().is_err() {
+            return;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_coach_ollama_models_are_released() {
+        let run = |cfg: &[(&str, &str)]| {
+            ollama_models_to_release(|k| cfg.iter().find(|c| c.0 == k).map(|c| c.1.to_string()))
+        };
+        let on = ("ai_coach_enabled", "true");
+        assert_eq!(run(&[on, ("ai_provider", "ollama"), ("ai_model", "a"), ("ai_voice_model", "b")]), (11434, vec!["a".into(), "b".into()]));
+        assert_eq!(run(&[on, ("ai_provider", "ollama"), ("ai_model", "a"), ("ai_voice_model", "a"), ("ai_ollama_port", "5000")]), (5000, vec!["a".into()]));
+        assert_eq!(run(&[on, ("ai_provider", "groq"), ("ai_model", "x"), ("ai_voice_provider", "ollama"), ("ai_voice_model", "b")]).1, vec!["b".to_string()]);
+        assert!(run(&[on, ("ai_provider", "groq"), ("ai_model", "x")]).1.is_empty());
+        assert!(run(&[("ai_coach_enabled", "false"), ("ai_provider", "ollama"), ("ai_model", "a")]).1.is_empty(), "coach coupé : déjà libéré");
+        assert!(run(&[]).1.is_empty());
+    }
 
     /// Audit 6.4 : les clés vivent dans le coffre Windows, la base n'en garde rien ;
     /// une clé laissée dans la base par une version antérieure y est déplacée.

@@ -187,7 +187,9 @@ fn write_svm_atomic(path: &Path, content: &str, keep_backup: bool) -> Result<(),
     // Sauvegarde de l'original : dernier filet si l'écriture était une erreur.
     if keep_backup && path.is_file() {
         let bak = path.with_file_name(format!("{file_name}.bak"));
-        let _ = fs::copy(path, &bak);
+        if let Err(e) = fs::copy(path, &bak) {
+            crate::app_warn!("[setups] copie {} non faite : {e}", bak.display());
+        }
     }
 
     if let Err(e) = fs::rename(&tmp, path) {
@@ -307,14 +309,25 @@ fn svm_bytes_for(path: &Path, content: &str) -> Vec<u8> {
 /// réécrire le fichier effaçait silencieusement tous les réglages faits en jeu
 /// (il suffisait d'ajouter une note dans l'application pour les perdre). On
 /// repart donc toujours de l'état réel du fichier.
+///
+/// Fichier présent mais illisible (verrouillé, droits) ou sans aucune section (vide, tronqué) :
+/// erreur. Se rabattre sur la base ferait réécrire d'anciens réglages par-dessus le fichier.
 fn load_svm_from_disk(svm_path: &str, fallback_json: Option<&str>) -> Result<SvmFile, AppError> {
-    let path = Path::new(svm_path);
-    if path.is_file() {
-        if let Ok(raw) = fs::read(path) {
-            let (text, _) = decode_svm_bytes(&raw);
-            if let Ok(svm) = parse_svm(&text) {
-                return Ok(svm);
+    match fs::read(svm_path) {
+        Ok(raw) => {
+            let svm = parse_svm(&decode_svm_bytes(&raw).0)?;
+            if svm.sections.is_empty() {
+                return Err(AppError::Parse(format!(
+                    "Fichier de setup vide ou abîmé, rien n'a été modifié : {svm_path}"
+                )));
             }
+            return Ok(svm);
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(AppError::Unsupported(format!(
+                "Fichier de setup illisible pour l'instant, rien n'a été modifié : {svm_path} ({e})"
+            )));
         }
     }
     let json = fallback_json.ok_or_else(|| {
@@ -691,9 +704,11 @@ pub(crate) fn scan_setups_in(lmu_path: &str, db: &DbState) -> Result<Vec<SetupGr
             if let Some(clean) = clean_arrow_notes(&svm_path, &content) {
                 content = clean;
             }
+            // Sans aucune section (vide, écriture en cours) : illisible aussi, sinon la
+            // dernière bonne lecture en base serait remplacée par du vide.
             let parsed = match parse_svm(&content) {
-                Ok(p) => p,
-                Err(_) => {
+                Ok(p) if !p.sections.is_empty() => p,
+                _ => {
                     skip();
                     continue;
                 }
@@ -1580,15 +1595,12 @@ pub(crate) fn public_veh_path(p: &str) -> Option<String> {
     norm.to_lowercase().find(r"\vehicles\").map(|i| norm[i..].to_string())
 }
 
-/// Texte `.svm` d'un setup prêt à publier : notes du pilote remplacées par `notes`,
-/// chemin local du véhicule réduit (cf. `public_veh_path`).
+/// Texte `.svm` d'un setup prêt à publier, lu sur le disque (la base peut dater du dernier
+/// scan) : notes du pilote remplacées par `notes`, chemin local du véhicule réduit
+/// (cf. `public_veh_path`).
 pub(crate) fn shareable_svm(db: &DbState, id: i64, notes: &str) -> Result<(SetupEntry, String), AppError> {
     let entry = load_setup(db, id)?;
-    let json = entry
-        .content_json
-        .clone()
-        .ok_or_else(|| AppError::NotFound(format!("Pas de contenu JSON pour le setup {id}")))?;
-    let mut svm: SvmFile = serde_json::from_str(&json).map_err(|e| AppError::Parse(format!("deserialize svm: {e}")))?;
+    let mut svm = load_svm_from_disk(&entry.svm_path, entry.content_json.as_deref())?;
     svm.header.veh_path = svm.header.veh_path.as_deref().and_then(public_veh_path);
     upsert_general_notes(&mut svm, &one_line_notes(notes));
     Ok((entry, write_svm(&svm)))
@@ -1677,7 +1689,7 @@ pub struct SetupFileCandidate {
 }
 
 fn candidate_of(source: &str, entry: &str, bytes: &[u8]) -> SetupFileCandidate {
-    let content = String::from_utf8_lossy(bytes).into_owned();
+    let (content, _) = decode_svm_bytes(bytes);
     let parsed = parse_svm(&content).ok().filter(|s| !s.sections.is_empty() && !s.header.vehicle_class.trim().is_empty());
     let name = Path::new(entry).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     SetupFileCandidate {
@@ -1834,8 +1846,8 @@ fn find_template_svm(
             };
             let (content, _) = decode_svm_bytes(&bytes);
             let parsed = match parse_svm(&content) {
-                Ok(p) => p,
-                Err(_) => continue,
+                Ok(p) if !p.sections.is_empty() => p,
+                _ => continue, // vide ou abîmé : pas un modèle
             };
             let car_name = extract_car_name(&parsed.header.vehicle_class);
             let car_class = extract_car_class(&parsed.header.vehicle_class);
@@ -2426,6 +2438,45 @@ mod update_tests {
         assert_eq!(line_of(&text, "SpringSetting"), "SpringSetting=4");
     }
 
+    /// Fichier vidé ou illisible : erreur, le fichier et la base ne bougent pas. Fichier
+    /// absent : repli sur la base.
+    #[test]
+    fn a_damaged_file_is_never_rewritten() {
+        let (db, path) = setup_file("damaged", "app");
+        let good = serde_json::to_string(&parse_svm(SVM).unwrap()).unwrap();
+        get_conn(&db).unwrap().execute("UPDATE setups SET content_json = ?1", params![good]).unwrap();
+        let edit = || UpdateSetupPayload {
+            id: 1,
+            sections: vec![SvmSection { name: "REARWING".into(), params: vec![param("RWSetting", "8", None)] }],
+        };
+        for damaged in ["", "VehicleClassSetting=\"GT3\"\nUpgra"] {
+            fs::write(&path, damaged).unwrap();
+            assert!(update_setup_in(&db, edit()).is_err(), "{damaged:?}");
+            assert_eq!(fs::read_to_string(&path).unwrap(), damaged);
+        }
+        // Présent mais illisible (ici : un dossier du même nom).
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert!(load_svm_from_disk(&path.to_string_lossy(), Some(&good)).is_err());
+        assert_eq!(load_setup(&db, 1).unwrap().content_json.as_deref(), Some(good.as_str()));
+
+        fs::remove_dir(&path).unwrap();
+        assert_eq!(load_svm_from_disk(&path.to_string_lossy(), Some(&good)).unwrap().sections.len(), 2);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// Setup retouché dans le jeu depuis le dernier scan : c'est le fichier qui est publié.
+    #[test]
+    fn publishing_reads_the_file_on_disk() {
+        let (db, path) = setup_file("publish", "game");
+        let old = serde_json::to_string(&parse_svm(SVM).unwrap()).unwrap();
+        get_conn(&db).unwrap().execute("UPDATE setups SET content_json = ?1", params![old]).unwrap();
+        fs::write(&path, SVM.replace("RWSetting=7//7.0 deg", "RWSetting=9//9.0 deg")).unwrap();
+        let (_, text) = shareable_svm(&db, 1, "note").unwrap();
+        assert_eq!(line_of(&text, "RWSetting"), "RWSetting=9//9.0 deg");
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
     #[test]
     fn a_game_setup_stays_read_only() {
         let (db, path) = setup_file("game", "game");
@@ -2555,6 +2606,24 @@ mod rescan_tests {
             .query_row("SELECT source FROM setups WHERE id = ?1", params![a], |r| r.get(0))
             .expect("la ligne de A.svm doit survivre");
         assert_eq!(source, "app");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Un `.svm` vidé (écriture coupée) garde en base sa dernière bonne lecture.
+    #[test]
+    fn rescan_keeps_the_last_good_content_of_an_empty_file() {
+        let root = game_dir("empty");
+        fs::write(svm(&root, "A.svm"), SVM).unwrap();
+        let db = crate::db::state_from(crate::db::open_test_db());
+        let lmu = root.to_string_lossy().to_string();
+        scan_setups_in(&lmu, &db).unwrap();
+        let id = id_of(&db, "A.svm");
+        let before = load_setup(&db, id).unwrap();
+
+        fs::write(svm(&root, "A.svm"), "").unwrap();
+        scan_setups_in(&lmu, &db).unwrap();
+        let after = load_setup(&db, id).expect("la ligne doit survivre");
+        assert_eq!((after.content_json, after.car), (before.content_json, before.car));
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -2723,6 +2792,16 @@ mod file_import_tests {
         assert_eq!((got.len(), got[0].name.as_str(), got[0].readable), (1, "Course", true));
         assert!(read_setup_file(&base.join("x.txt")).is_err());
         let _ = fs::remove_dir_all(base);
+    }
+
+    /// Un fichier importé en Windows-1252 garde ses accents.
+    #[test]
+    fn an_imported_cp1252_setup_keeps_its_accents() {
+        let mut bytes = SVM.as_bytes().to_vec();
+        bytes.extend_from_slice(b"[GENERAL]\nNotes=\"R\xe9gl\xe9 \xe0 Spa\"\n");
+        let c = candidate_of("a.svm", "a.svm", &bytes);
+        assert!(c.readable);
+        assert!(c.content.contains("Réglé à Spa"), "{}", c.content);
     }
 
     // Vraie Corbeille de l'utilisateur : lancé à la main (`cargo test -- --ignored`).

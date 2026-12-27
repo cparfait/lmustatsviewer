@@ -79,6 +79,21 @@ export function ollamaLoadBody(model: string) {
   return { model, keep_alive: OLLAMA_KEEP_ALIVE, options: { num_ctx: ollamaNumCtx() } };
 }
 
+/** Corps qui retire tout de suite un modèle de la mémoire (`/api/generate`, `keep_alive: 0`). */
+export function ollamaUnloadBody(model: string) {
+  return { model, keep_alive: 0 };
+}
+
+/**
+ * Modèles Ollama du Coach IA (texte, voix) à libérer quand on le coupe : sans cela, la
+ * mémoire vidéo restait prise jusqu'à la fin de `OLLAMA_KEEP_ALIVE`, pendant le jeu.
+ */
+export function ollamaModelsUsed(st: { aiProvider: string; aiModel: string; aiVoiceProvider: string; aiVoiceModel: string }): string[] {
+  const voice = st.aiVoiceProvider || st.aiProvider;
+  const used = [st.aiProvider === "ollama" ? st.aiModel : "", voice === "ollama" ? st.aiVoiceModel : ""];
+  return [...new Set(used.filter(Boolean))];
+}
+
 /** Modèles actuellement en mémoire (`GET /api/ps`). */
 export const ollamaLoadedUrl = () => `${base()}/api/ps`;
 /** Chargement d'un modèle sans rien générer (`POST /api/generate` sans prompt). */

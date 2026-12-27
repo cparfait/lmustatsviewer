@@ -27,6 +27,12 @@ export const WARN_BEHIND_M = 400;
 export const WARN_ETA_S = 6;
 /** Écart de vitesse minimal pour parler d'une voiture « qui arrive » (m/s). */
 const CLOSING_MS = 8;
+/**
+ * Voiture proche derrière (m), en mouvement et pas plus lente que le joueur : trop lente
+ * pour un « attends », mais jamais « voie libre ».
+ */
+export const NEAR_BEHIND_M = 60;
+const NEAR_MOVING_MS = 2;
 /** « C'est bon, vas-y » : fenêtre vide tenue au moins ce temps (s) après un « attends ». */
 export const GO_HOLD_S = 0.5;
 
@@ -68,7 +74,8 @@ export class RejoinWatch {
   /**
    * État pour l'overlay (lecture seule, mis à jour par `update`) : null tant que le
    * joueur roule ; une fois arrêté ou au ralenti depuis `OFF_HOLD_S`, « attends » avec la
-   * voiture qui arrive (ou celle déjà annoncée, encore derrière), sinon « voie libre ».
+   * voiture qui arrive (ou celle déjà annoncée, encore derrière), rien si une autre roule
+   * juste derrière (`NEAR_BEHIND_M`), sinon « voie libre ».
    * Mêmes seuils que la voix : l'écran et l'ingénieur disent la même chose.
    */
   view: RejoinView | null = null;
@@ -133,17 +140,20 @@ export class RejoinWatch {
     };
     let threat: { c: RejoinCar; behind: number; closing: number } | null = null;
     let warnedBehind = false;
+    let near = false;
     for (const c of cars) {
       if (c.is_player || c.in_pits || c.in_garage || c.finish_status !== 0) continue;
       const behind = behindOf(c);
       if (behind <= 0 || behind > WARN_BEHIND_M) continue;
       if (keyOf(c) === this.warnedKey) warnedBehind = true;
-      const closing = (this.cars.get(keyOf(c))?.v ?? 0) - speedMs;
+      const v = this.cars.get(keyOf(c))?.v ?? 0;
+      const closing = v - speedMs;
+      if (behind <= NEAR_BEHIND_M && v >= NEAR_MOVING_MS && closing > -NEAR_MOVING_MS) near = true;
       if (!threat && closing >= CLOSING_MS && behind / closing <= WARN_ETA_S) threat = { c, behind, closing };
     }
     if (threat) this.view = { kind: "wait", driver: threat.c.driver, behindM: threat.behind, etaS: threat.behind / threat.closing };
     else if (warnedBehind) this.view = { kind: "wait", driver: this.last?.driver ?? "", behindM: null, etaS: null };
-    else this.view = { kind: "clear" };
+    else if (!near) this.view = { kind: "clear" };
     if (!this.said) {
       if (!threat) return false;
       this.said = true;
@@ -154,7 +164,7 @@ export class RejoinWatch {
     }
     // Après « attends » : « vas-y » une fois, voiture annoncée partie et fenêtre vide tenue.
     if (this.goSaid) return false;
-    if (threat || warnedBehind) {
+    if (threat || warnedBehind || near) {
       this.clearSince = null;
       return false;
     }

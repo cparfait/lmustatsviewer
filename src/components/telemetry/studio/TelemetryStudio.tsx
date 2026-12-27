@@ -12,6 +12,7 @@
 
 import { useAppStore } from "@/stores/app";
 import { converts, fmtUnit, toUnit, unitName, unitNum } from "@/lib/units";
+import { wrapNav } from "@/lib/uiLogic";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ChevronLeft, Repeat, ChevronRight, Ghost, LayoutGrid, Map as MapIcon, Navigation, PanelRightClose, PanelRightOpen, Pause, Play, Loader2 } from "lucide-react";
@@ -41,6 +42,8 @@ type Phase = "braking" | "mid" | "exit";
 /** Tour ajouté à la comparaison (même fichier que mon tour ou que la référence). */
 export interface StudioExtraLap {
   key: string;
+  /** Rang dans la liste des tours ajoutés : fixe la couleur, même quand un autre tour est masqué. */
+  slot: number;
   lap: number;
   driver: string;
   lapTime: number | null;
@@ -236,7 +239,7 @@ export function TelemetryStudio(p: StudioProps) {
     const proj = makeProjection(lat, lon);
     if (!proj) return [];
     const refTime = data.time.map((v, k) => v - compare.delta[k]);
-    return p.extras.flatMap((x, k) => {
+    return p.extras.flatMap((x) => {
       const la = ch(x.data, "GPS Latitude");
       const lo = ch(x.data, "GPS Longitude");
       if (la.length < 2 || lo.length < 2 || x.data.dist.length < 2) return [];
@@ -245,7 +248,7 @@ export function TelemetryStudio(p: StudioProps) {
       return [
         {
           ...x,
-          color: EXTRA_COLORS[p.theme][k] ?? EXTRA_COLORS[p.theme][0],
+          color: EXTRA_COLORS[p.theme][x.slot] ?? EXTRA_COLORS[p.theme][0],
           pts: projectPoints(proj, la, lo),
           elevation: p.elevation.length ? resampleByDist(x.data.dist, data.dist, p.elevation) : [],
           model: carModel(x.carName, x.carClass),
@@ -275,9 +278,16 @@ export function TelemetryStudio(p: StudioProps) {
     [data],
   );
   const totalGap = compare && compare.delta.length > 1 ? compare.delta[compare.delta.length - 1] - compare.delta[0] : null;
+  const cornerItems = corners.map((c) => ({
+    key: p.cornerName(c.n),
+    loss: c.timeLost,
+    win: cornerWindow(data.dist, c),
+    start: c.brakeIdx,
+    corner: c as CornerAnalysis | null,
+  }));
   const navItems =
     navMode === "corners"
-      ? corners.map((c) => ({ key: p.cornerName(c.n), loss: c.timeLost, win: cornerWindow(data.dist, c), start: c.brakeIdx, corner: c }))
+      ? cornerItems
       : sectors.map((s) => ({
           key: `S${s.n}`,
           loss: compare ? (compare.delta[s.to] ?? 0) - (compare.delta[s.from] ?? 0) : null,
@@ -286,13 +296,12 @@ export function TelemetryStudio(p: StudioProps) {
           corner: null as CornerAnalysis | null,
         }));
   const cur = navPos >= 0 ? navItems[navPos] : null;
-  /** Va à l'élément `target` (-1 = tout le tour), en bouclant aux deux bouts. */
-  const goNav = (target: number) => {
-    const total = navItems.length + 1;
-    const k = navItems.length ? (((target + 1) % total) + total) % total - 1 : -1;
+  /** Va à l'élément `target` (-1 = tout le tour) de `items`, en bouclant aux deux bouts. */
+  const goNav = (target: number, items = navItems) => {
+    const k = wrapNav(target, items.length);
     setNavPos(k);
     p.setPlaying(false);
-    const it = k >= 0 ? navItems[k] : null;
+    const it = k >= 0 ? items[k] : null;
     if (it) {
       p.setIdx(it.start);
       setZoom(axis === "dist" ? it.win : null);
@@ -915,7 +924,7 @@ export function TelemetryStudio(p: StudioProps) {
                 const mine = c.key === "delta" ? delta : (ch(data, c.ch)[i] ?? null);
                 const ref = c.key === "delta" ? null : refAt(c.ch);
                 const fmt = (v: number | null) =>
-                  v == null ? "—" : c.key === "delta" ? sign(v) : c.key === "gear" ? gearLabel(v) : Math.round(v).toString();
+                  v == null ? "—" : c.key === "delta" ? sign(v) : c.key === "gear" ? gearLabel(v) : c.key === "speed" ? unitNum("speed", v) : Math.round(v).toString();
                 return (
                   <div key={c.key} className={cn("relative mb-1.5 overflow-hidden rounded-xl border", chartCard)}>
                     <div className="pointer-events-none absolute left-10 top-1 z-10 flex items-center gap-2 text-micro">
@@ -978,7 +987,8 @@ export function TelemetryStudio(p: StudioProps) {
                             onClick={() => {
                               setNavMode("corners");
                               const k = corners.findIndex((c) => c.n === z.n);
-                              goNav(k);
+                              // Liste des virages, pas celle affichée jusqu'ici (secteurs).
+                              goNav(k, cornerItems);
                             }}
                             className="rounded-lg border border-border/60 p-2 text-left text-xs hover:bg-accent/40"
                           >

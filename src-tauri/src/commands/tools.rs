@@ -389,11 +389,29 @@ fn is_console_exe(path: &Path) -> bool {
     pe_subsystem(&head) == Some(PE_SUBSYSTEM_CONSOLE)
 }
 
+/// Chemin complet sur un disque de ce PC (`C:\…`, lecteur réseau monté compris) ? Un chemin
+/// relatif dépendrait du dossier courant ; un partage (`\\serveur\…`) ferait lancer le
+/// programme d'une autre machine ; un second `:` désigne un flux caché d'un fichier.
+#[cfg(windows)]
+fn is_local_path(path: &str) -> bool {
+    let p = path.strip_prefix(r"\\?\").unwrap_or(path);
+    let b = p.as_bytes();
+    b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/') && !b[2..].contains(&b':')
+}
+
+#[cfg(not(windows))]
+fn is_local_path(path: &str) -> bool {
+    Path::new(path).is_absolute()
+}
+
 /// Lance un outil, sans élévation (`CreateProcess` simple), dossier de travail
-/// = dossier de l'exe. Erreurs brutes : `not_found`, `not_exe`,
+/// = dossier de l'exe. Erreurs brutes : `not_found`, `not_exe`, `not_local`,
 /// `elevation_required`, ou le message système.
 fn spawn_tool(path: &str) -> Result<Child, String> {
     let p = Path::new(path.trim());
+    if !is_local_path(path.trim()) {
+        return Err("not_local".into());
+    }
     let is_exe = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"));
     if !is_exe {
         return Err("not_exe".into());
@@ -587,12 +605,15 @@ pub fn other_engineer_running() -> bool {
 /// Bouton « Jouer » : lance LMU par Steam (`steam://rungameid/…` : Steam gère les mises à
 /// jour, l'anti-triche et les options de lancement), comme depuis la bibliothèque. Si
 /// Steam ne prend pas la main, lance l'exe du dossier détecté. Rien si LMU tourne déjà.
-/// Renvoie `running`, `steam` ou `exe`.
+/// Renvoie `running`, `steam` ou `exe`. Le dossier du jeu enregistré par l'app fait foi ;
+/// `lmu_path` ne sert que s'il n'y en a pas encore.
 #[tauri::command(async)]
 pub async fn launch_lmu(lmu_path: String, app: AppHandle) -> Result<String, String> {
     // Circuit non officiel installé (D-64) : l'exe directement, comme le demandent ses auteurs.
     let modded = crate::commands::track_mods::is_active(&app);
     crate::commands::track_mods::mark_app_launch();
+    let saved = app.try_state::<DbState>().and_then(|db| db::config_get(&db, "lmu_path").ok().flatten());
+    let lmu_path = saved.filter(|p| !p.trim().is_empty()).unwrap_or(lmu_path);
     tauri::async_runtime::spawn_blocking(move || {
         if lmu_running() {
             return Ok("running".to_string());
@@ -1263,6 +1284,25 @@ mod tests {
         let me = exe_name(&me.to_string_lossy());
         let names = process_names().expect("instantané ToolHelp32");
         assert!(is_process_running(&names, &me), "{me} absent de l'instantané");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn tools_are_launched_from_a_full_local_path_only() {
+        for ok in [
+            r"C:\Program Files (x86)\Mon outil\outil.exe", "D:/Outils/outil.exe", r"z:\outil.exe",
+            r"\\?\C:\Outils\outil.exe", r"C:\Outils\été ☀\outil.exe",
+        ] {
+            assert!(is_local_path(ok), "{ok} : accepté comme avant");
+        }
+        for bad in [
+            r"\\serveur\partage\outil.exe", "//serveur/partage/outil.exe", r"\\?\UNC\serveur\p\outil.exe", "outil.exe",
+            r"..\outil.exe", r"\outil.exe", "C:outil.exe", r"C:\note.txt:cache.exe", "",
+        ] {
+            assert!(!is_local_path(bad), "{bad} : refusé");
+        }
+        assert_eq!(spawn_tool(r"\\serveur\partage\outil.exe").map(|_| ()).unwrap_err(), "not_local");
+        assert_eq!(spawn_tool(r"C:\Windows\win.ini").map(|_| ()).unwrap_err(), "not_exe");
     }
 
     #[test]

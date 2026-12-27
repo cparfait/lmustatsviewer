@@ -20,7 +20,7 @@
  *    tour d'une course (`skipCallAtStart`).
  */
 
-import type { NearbyCar } from "@/lib/api";
+import type { LiveData, NearbyCar } from "@/lib/api";
 
 export const OVERLAP_FRONT_M = 4.5;
 export const OVERLAP_REAR_M = 4.9;
@@ -88,6 +88,14 @@ export function occupiedSides(
     if (inside) out[side] = true;
   }
   return out;
+}
+
+/** Le joueur roule en piste : ni pause, ni garage, ni voie des stands (spotter et question « à côté ? »). */
+export function playerOnTrack(
+  d: Pick<LiveData, "connected" | "paused" | "telemetry" | "session" | "standings" | "player_in_garage_stall">,
+): boolean {
+  const me = d.standings.find((s) => s.is_player);
+  return !!d.connected && !d.paused && !!d.telemetry && !!d.session && !me?.in_pits && !me?.in_garage && !d.player_in_garage_stall;
 }
 
 /**

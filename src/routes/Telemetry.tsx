@@ -29,6 +29,7 @@ import { formatDateTime, formatTime } from "@/lib/utils";
 import { TelemetryLoading } from "@/components/telemetry/TelemetryLoading";
 import { LMU_TELEMETRY_GUIDE_URL, TelemetryGuideButton } from "@/components/telemetry/TelemetryGuide";
 import { classLabel } from "@/lib/staticData";
+import { compareNullsLast } from "@/lib/uiLogic";
 
 const PAGE_SIZE_KEY = "telemetry-page-size";
 
@@ -171,7 +172,7 @@ export function Telemetry() {
 
   const sortedFiles = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
-    const val = (f: TelemetryFileInfo): string | number => {
+    const val = (f: TelemetryFileInfo): string | number | null => {
       switch (sortBy) {
         case "track": return f.track;
         case "layout": return f.track_layout;
@@ -179,17 +180,12 @@ export function Telemetry() {
         case "class": return f.car_class;
         case "session": return f.session_type;
         case "driver": return f.driver;
-        // Sans temps → rejeté en fin de tri (valeur sentinelle).
-        case "bestlap": return f.best_lap ?? Number.POSITIVE_INFINITY;
+        // Sans temps : toujours en fin de liste, quel que soit le sens.
+        case "bestlap": return f.best_lap;
         case "date": return f.mtime;
       }
     };
-    return [...filteredFiles].sort((a, b) => {
-      const va = val(a);
-      const vb = val(b);
-      if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
-      return String(va).localeCompare(String(vb)) * dir;
-    });
+    return [...filteredFiles].sort((a, b) => compareNullsLast(val(a), val(b), dir));
   }, [filteredFiles, sortBy, sortDir]);
 
   const pageCount = Math.max(1, Math.ceil(sortedFiles.length / perPage));

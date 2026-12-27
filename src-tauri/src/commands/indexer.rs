@@ -95,15 +95,28 @@ fn sync_index_in(db: &DbState, progress: &mut dyn FnMut(usize, usize)) -> Result
         .ok_or_else(|| AppError::Config("results_dir non configuré".into()))?;
     let player_name = db::config_get(db, "player_name")?.unwrap_or_default();
     let report = sync_results_with(db, Path::new(&results_dir), &player_name, progress)?;
-    // Fichiers relus après une réindexation complète : sa copie de sécurité est inutile.
-    db::release_pending_backup();
+    release_backup_after(db, &report);
     Ok(report)
 }
 
+/// Fichiers relus sans erreur après une réindexation complète : sa copie de sécurité est inutile.
+fn release_backup_after(db: &DbState, report: &IndexReport) {
+    if report.errors.is_empty() {
+        db::release_pending_backup_if_safe(db);
+    }
+}
+
 /// Vide le cache d'indexation (la prochaine sync relira tous les fichiers).
+///
+/// Hors du thread principal (la copie de sécurité y figeait la fenêtre) et jamais pendant
+/// une indexation, dont les lots déjà écrits seraient effacés.
 #[tauri::command]
-pub fn clear_index_cache(db: State<'_, DbState>) -> Result<(), AppError> {
-    db::reset_index(&db)
+pub async fn clear_index_cache(app: AppHandle) -> Result<(), AppError> {
+    run_blocking(move || {
+        let _guard = index_guard();
+        db::reset_index(&app.state::<DbState>())
+    })
+    .await
 }
 
 /// Clause SQL identifiant les fichiers à purger selon le mode V1.
@@ -516,7 +529,9 @@ fn run_setup_in(
     db::config_set(db, "telemetry_dir", &telemetry_dir.to_string_lossy())?;
     db::config_set(db, "player_name", &player_name)?;
 
-    sync_results_with(db, &results_dir, &player_name, progress)
+    let report = sync_results_with(db, &results_dir, &player_name, progress)?;
+    release_backup_after(db, &report);
+    Ok(report)
 }
 
 // ===========================================================================
@@ -567,6 +582,42 @@ impl ConnSource for &DbState {
 /// libre (le suivi des setups en piste et les lectures de l'interface passent)
 /// et l'avancement est signalé.
 const SYNC_BATCH: usize = 25;
+
+/// Motif des copies faites avant un retrait massif (gardées, voir `db::auto_backup`).
+const REMOVAL_BACKUP: &str = "retrait";
+
+/// Dossier de résultats vidé ou changé : quand plus de la moitié des séances indexées (au
+/// moins 10) n'ont plus leur fichier, la base est copiée avant leur retrait. La règle ne
+/// change pas (un fichier disparu quitte la base), mais l'historique reste récupérable.
+fn backup_before_massive_removal(
+    conn: &Connection,
+    results_dir: &Path,
+    fs_files: &[(String, PathBuf, i64)],
+) -> Result<(), AppError> {
+    let present: std::collections::HashSet<&str> = fs_files.iter().map(|(n, _, _)| n.as_str()).collect();
+    let mut stmt = conn
+        .prepare("SELECT filename FROM xml_index")
+        .map_err(|e| AppError::Database(format!("read index names: {e}")))?;
+    let indexed: Vec<String> = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .map_err(|e| AppError::Database(format!("read index names: {e}")))?
+        .flatten()
+        .collect();
+    // `VACUUM INTO` veut une connexion sans lecture ouverte.
+    drop(stmt);
+    let gone = indexed.iter().filter(|n| !present.contains(n.as_str())).count();
+    if !db::is_massive_loss(indexed.len(), gone) {
+        return Ok(());
+    }
+    let copy = db::auto_backup(conn, REMOVAL_BACKUP)
+        .map_or_else(|| "aucune (échec)".to_string(), |p| p.display().to_string());
+    crate::app_warn!(
+        "[index] {gone} séances sur {} n'ont plus leur fichier dans {} : retirées de la base ; copie gardée : {copy}",
+        indexed.len(),
+        results_dir.display()
+    );
+    Ok(())
+}
 
 /// Sync delta en trois temps :
 /// 1. scan du dossier (hors base) ;
@@ -628,6 +679,11 @@ pub fn sync_results_with<C: ConnSource>(
 
     // --- 2 à 4. Plan et retraits, verrou tenu brièvement ---
     let (to_process, existed, removed, failed) = src.with_conn(|conn| {
+        // Un scan incomplet ne retire rien : pas de copie non plus.
+        if !scan_incomplete {
+            backup_before_massive_removal(conn, results_dir, &fs_files)?;
+        }
+
         // Avant toute suppression de séances : mémoriser la clé stable (fichier,
         // type, rang) des séances liées aux setups, pour les rattacher ensuite.
         db::remember_setup_links(conn)?;
@@ -1152,6 +1208,14 @@ fn is_placeholder_start_fuel(pct: f64) -> bool {
     (pct - 50.0).abs() < 0.05
 }
 
+/// Carburant de départ (% du réservoir) : niveau au début du PREMIER tour du fichier,
+/// chronométré ou non. Mesure manquante ou départ fictif (D-100) : inconnu, jamais lu sur un
+/// autre tour. `laps` : (numéro, carburant en fin de tour, consommation), en fractions.
+pub(crate) fn start_fuel_pct(laps: impl Iterator<Item = (i64, Option<f64>, Option<f64>)>) -> Option<f64> {
+    let (_, fuel, used) = laps.min_by_key(|l| l.0)?;
+    Some((fuel? + used?) * 100.0).filter(|pct| !is_placeholder_start_fuel(*pct))
+}
+
 fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
     let mut best_lap: Option<f64> = None;
     let (mut bl_s1, mut bl_s2, mut bl_s3) = (None, None, None);
@@ -1161,7 +1225,7 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
     let mut total_laps_valid = 0i32;
     let mut total_lap_time = 0.0f64;
     let mut laps_led = 0i32;
-    let mut start_fuel: Option<f64> = None;
+    let start_fuel = start_fuel_pct(d.laps.iter().map(|l| (i64::from(l.lap_num), l.fuel, l.fuel_used)));
     let mut finish_fuel: Option<f64> = None;
     let mut valid_times: Vec<f64> = Vec::new();
     // Tours à 4 chronos (règle du meilleur tour, §3.2) : base de la moyenne des 5 meilleurs.
@@ -1206,16 +1270,8 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
             vmax = Some(lap.top_speed);
         }
 
-        // Carburant départ / arrivée (V1 : bloc dans `if lapTime > 0`).
+        // Carburant à l'arrivée (V1 : bloc dans `if lapTime > 0`).
         if lap.lap_time > 0.0 {
-            if start_fuel.is_none() {
-                if let (Some(f), Some(fu)) = (lap.fuel, lap.fuel_used) {
-                    // D-100 : en ligne, le jeu écrit souvent un départ fictif de 50 %
-                    // (`fuel + fuelUsed` = 0,500 pile, `fuelUsed` parfois négatif) :
-                    // 649 courses en ligne sur 818, aucune hors ligne. Départ inconnu.
-                    start_fuel = Some((f + fu) * 100.0).filter(|s| !is_placeholder_start_fuel(*s));
-                }
-            }
             if let Some(f) = lap.fuel {
                 finish_fuel = Some(f * 100.0);
             }
@@ -2044,6 +2100,76 @@ mod tests {
         assert!(is_placeholder_start_fuel((0.4 + 0.1) * 100.0));
         assert!(!is_placeholder_start_fuel(73.3));
         assert!(!is_placeholder_start_fuel(49.8));
+    }
+
+    /// Audit 2026-12-27 : le départ vient du premier tour ou de nulle part.
+    #[test]
+    fn start_fuel_only_comes_from_the_first_lap() {
+        let fuel_lap = |num: i32, time: f64, fuel: f64, used: f64| {
+            let mut l = lap(num, time, None, false);
+            l.fuel = Some(fuel);
+            l.fuel_used = Some(used);
+            l
+        };
+        let start = |laps| compute_aggregates(&driver(laps), "Race").start_fuel;
+        // Valeurs réelles : tour 1 fictif (0,584 − 0,084), tour 2 normal → inconnu (58,4 % avant).
+        assert_eq!(start(vec![fuel_lap(1, 116.18, 0.584, -0.084), fuel_lap(2, 105.46, 0.537, 0.047)]), None);
+        // Valeurs réelles : tour 1 sans chrono → son niveau (29,9 % avant, lu au tour 2).
+        let laps = vec![fuel_lap(1, 0.0, 0.298, 0.494), fuel_lap(2, 112.62, 0.275, 0.024)];
+        let a = compute_aggregates(&driver(laps), "Race");
+        approx(a.start_fuel, 79.2);
+        approx(a.finish_fuel, 27.5);
+        // Consommation du tour 1 inconnue → départ inconnu.
+        let mut l1 = lap(1, 100.0, None, false);
+        l1.fuel = Some(0.9);
+        assert_eq!(start(vec![l1, fuel_lap(2, 100.0, 0.85, 0.05)]), None);
+        // L'ordre des lignes ne compte pas, le numéro oui.
+        approx(start(vec![fuel_lap(2, 100.0, 0.85, 0.05), fuel_lap(1, 100.0, 0.9, 0.06)]), 96.0);
+    }
+
+    /// Dossier de résultats vidé : les séances partent (règle §3.2) mais une copie de la base
+    /// reste. Un retrait ordinaire n'en fait pas.
+    #[test]
+    fn massive_removal_keeps_a_copy_of_the_database() {
+        let (dir, home) = (test_dir("massive"), test_dir("massive-db"));
+        for i in 0..24 {
+            write_xml(&dir.join(format!("{i:02}.xml")), XML_LAPS, 1_000_000);
+        }
+        let mut conn = crate::db::open_test_db_at(&home.join("lmu_cache.db"));
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        let copies = || -> Vec<PathBuf> {
+            std::fs::read_dir(home.join(crate::db::AUTO_BACKUP_DIR))
+                .map(|r| r.flatten().map(|e| e.path()).collect())
+                .unwrap_or_default()
+        };
+        let count = |c: &Connection| -> i64 {
+            c.query_row("SELECT COUNT(*) FROM sessions WHERE session_type = 'Race'", [], |r| r.get(0)).unwrap()
+        };
+
+        // 12 sur 24 : la moitié pile, pas de copie.
+        for i in 0..12 {
+            std::fs::remove_file(dir.join(format!("{i:02}.xml"))).unwrap();
+        }
+        assert_eq!(sync_results(&mut conn, &dir, "Me").unwrap().removed, 12);
+        assert!(copies().is_empty());
+
+        // Le reste disparaît, et le joueur change au même passage.
+        let empty = test_dir("massive-empty");
+        sync_results(&mut conn, &empty, "Other").unwrap();
+        assert_eq!(count(&conn), 0, "la règle ne change pas");
+        let kept = copies();
+        assert_eq!(kept.len(), 1);
+        assert!(kept[0].to_string_lossy().ends_with("-retrait.db"));
+        let copy = Connection::open(&kept[0]).unwrap();
+        assert_eq!(count(&copy), 12);
+
+        // Passage suivant : rien de plus à retirer, pas de nouvelle copie.
+        sync_results(&mut conn, &empty, "Other").unwrap();
+        assert_eq!(copies().len(), 1);
+        drop((conn, copy));
+        for d in [&dir, &home, &empty] {
+            let _ = std::fs::remove_dir_all(d);
+        }
     }
 
     #[test]

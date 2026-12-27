@@ -143,6 +143,7 @@ planifier.
 
 - **Copier les sauvegardes hors du VPS** (rclone, scp vers le serveur de la maison…) : une
   sauvegarde sur le même disque ne protège pas d'une perte du VPS.
+- `scripts/update.sh` ajoute un dump avant chaque mise à jour (`lmu-avant-maj-….dump`, même durée).
 - Dump à la demande, éventuellement chiffré (`age`) : `sh scripts/backup.sh`
   (→ `backups/lmu-….sql.gz[.age]`, `BACKUP_AGE_RECIPIENT=age1…` pour chiffrer).
 
@@ -200,7 +201,10 @@ Déroulé : contrôles locaux (typage, tests, syntaxe du site) → archive (+ fi
 date et commit) → envoi et exécution sur le VPS de `scripts/update.sh` **de la nouvelle
 archive** :
 
-1. sauvegarde de la version en place (code dans `.releases/`, 5 dernières ; image `:previous`) ;
+1. sauvegarde de la version en place (code dans `.releases/`, 5 dernières ; image `:previous`), puis
+   de la base (`backups/lmu-avant-maj-….dump`, relu par `pg_restore`) : **si ce dump échoue, la mise
+   à jour est annulée** avant tout changement. Le retour automatique (étape 5) ne défait pas les
+   migrations ; ce dump le permet ;
 2. remplacement du code — `.env`, `backups/` et la base ne sont jamais touchés ;
 3. construction de l'image : **si elle échoue, le service en place n'est pas arrêté** et le code
    précédent est remis ;
@@ -232,8 +236,9 @@ docker compose exec api node dist/api/src/admin.js stats
 docker compose exec api node dist/api/src/admin.js versions             # version de l'app de chaque joueur
 docker compose exec api node dist/api/src/admin.js homonyms
 docker compose exec api node dist/api/src/admin.js hide-install <id>     # bannissement silencieux
+docker compose exec api node dist/api/src/admin.js unban-steam 7656119…  # lève celui d'un compte qui a supprimé ses données
 docker compose exec api node dist/api/src/admin.js hide-session <session_key>
-docker compose exec api node dist/api/src/admin.js delete-install <id>
+docker compose exec api node dist/api/src/admin.js delete-install <id>   # masquée : le bannissement reste (table bans)
 docker compose exec api node dist/api/src/admin.js delete-tag '#58ac'   # par le repère affiché dans l'app
 docker compose exec api node dist/api/src/admin.js find-steam 7656119…   # installation d'un compte Steam
 docker compose exec api node dist/api/src/admin.js delete-steam 7656119… # l'effacer (demande du joueur)
@@ -266,10 +271,13 @@ docker compose exec api node dist/api/src/admin.js purge-demo --yes   # efface l
 - **Abus** : limites de débit par IP et par installation ; l'envoi des sessions a les siennes
   (lots de 50, 600 lots/h par installation et 2 400/h par IP, sans plafond journalier : tout
   l'historique d'un pilote part en quelques minutes), bornes par combo
-  (trop rapide = rejet, trop lent = hors classement), modération.
+  (trop rapide = rejet, trop lent = hors classement), modération. Les lectures lourdes sont
+  gardées 45 s en mémoire, vidée à chaque effacement, changement de profil ou masquage ; une
+  requête est coupée au bout de 20 s.
 - **Conteneurs** : utilisateur non-root, système de fichiers en lecture seule,
   `no-new-privileges`, mémoire bornée (API 256 Mo, Postgres 384 Mo ; mesuré ≈ 70 Mo au repos).
-- **Droits RGPD** : export (`GET /me`) et effacement réel (`DELETE /me`, en cascade).
+- **Droits RGPD** : export (`GET /me`) et effacement réel (`DELETE /me`, en cascade). Compte
+  banni : seule l'empreinte du compte Steam est gardée (`bans`), pour que le bannissement tienne.
 
 ## API v1 (résumé)
 
@@ -278,7 +286,7 @@ docker compose exec api node dist/api/src/admin.js purge-demo --yes   # efface l
 | GET | `/api/v1/health` | santé |
 | POST | `/api/v1/register` | crée une installation → `install_id`, `token`, `tag` |
 | POST | `/api/v1/sessions` | lot de résumés (≤ 50), `Authorization: Bearer` + `Content-Digest` obligatoires → `received`, `accepted`, `duplicates`, `rejected` |
-| GET / PATCH / DELETE | `/api/v1/me` | export / anonymat (`{"anonymous": true}`) / effacement |
+| GET / PATCH / DELETE | `/api/v1/me` | export / anonymat (`{"anonymous": true}`, avec `"rotate_tag": true` pour changer aussi de repère : la réponse porte `tag`) / effacement |
 | GET | `/api/v1/stats` | chiffres globaux |
 | GET | `/api/v1/combos` | liste des combos (version la plus récente) |
 | GET | `/api/v1/combos/detail?track=&course=&class=[&version=&aids=&conditions=]` | percentiles, histogramme, par voiture, versions |

@@ -733,6 +733,18 @@ fn contact_reporter(text: &str) -> Option<(&str, bool, f64)> {
     Some((name, car, force))
 }
 
+/// Contacts de toutes les séances. Premier tour des courses exclu (contacts souvent subis
+/// dans le peloton) : avant le début du tour 2 de la première voiture, calculé UNE fois par
+/// séance — la même recherche refaite pour chaque contact tenait la base plus d'une seconde
+/// en pleine course (160 séances).
+const CONTACTS_SQL: &str = "WITH second_lap AS (
+        SELECT session_id, MIN(et) AS et FROM laps WHERE lap_num = 2 GROUP BY session_id)
+     SELECT DISTINCT e.session_id, e.et, e.text FROM stream_events e
+     JOIN sessions s ON s.id = e.session_id
+     LEFT JOIN second_lap l ON l.session_id = e.session_id
+     WHERE e.event_type = 'Incident' AND instr(e.text, ' reported contact (') > 0
+       AND NOT (s.session_type LIKE 'Race%' AND e.et < COALESCE(l.et, 0))";
+
 /// Contacts passés des pilotes cités (tous les fichiers de résultats indexés).
 #[tauri::command(async)]
 pub fn get_driver_contact_history(
@@ -770,15 +782,7 @@ pub fn get_driver_contact_history(
     }
     {
         let mut stmt = conn
-            .prepare(
-                // Premier tour des courses exclu (contacts souvent subis dans le
-                // peloton) : avant le début du tour 2 de la première voiture.
-                "SELECT DISTINCT e.session_id, e.et, e.text FROM stream_events e
-                 JOIN sessions s ON s.id = e.session_id
-                 WHERE e.event_type = 'Incident' AND instr(e.text, ' reported contact (') > 0
-                   AND NOT (s.session_type LIKE 'Race%' AND e.et < COALESCE(
-                     (SELECT MIN(l.et) FROM laps l WHERE l.session_id = e.session_id AND l.lap_num = 2), 0))",
-            )
+            .prepare(CONTACTS_SQL)
             .map_err(|e| AppError::Database(format!("driver contacts: {e}")))?;
         let rows = stmt
             .query_map([], |row| row.get::<_, String>(2))
@@ -803,7 +807,34 @@ pub fn get_driver_contact_history(
 
 #[cfg(test)]
 mod contact_tests {
-    use super::contact_reporter;
+    use super::{contact_reporter, CONTACTS_SQL};
+
+    #[test]
+    fn first_race_lap_contacts_are_left_out() {
+        let conn = crate::db::open_test_db();
+        conn.execute_batch(
+            "INSERT INTO xml_index (id, filename, file_path, mtime) VALUES (1, 'a', 'a', 0), (2, 'b', 'b', 0), (3, 'c', 'c', 0);
+             INSERT INTO sessions (id, xml_id, session_type) VALUES (1, 1, 'Race'), (2, 2, 'Practice1'), (3, 3, 'Race');
+             INSERT INTO results (id, session_id, driver_name) VALUES (1, 1, 'A'), (2, 1, 'B'), (3, 2, 'A'), (4, 3, 'A');
+             INSERT INTO laps (result_id, session_id, driver_name, lap_num, et) VALUES
+               (1, 1, 'A', 1, 5.0), (1, 1, 'A', 2, 110.0), (2, 1, 'B', 2, 100.0), (3, 2, 'A', 2, 100.0), (4, 3, 'A', 2, NULL);
+             INSERT INTO stream_events (session_id, event_type, et, text) VALUES
+               (1, 'Incident', 50.0, 'A(1) reported contact (10.0) with another vehicle B(2)'),
+               (1, 'Incident', 105.0, 'A(1) reported contact (11.0) with another vehicle B(2)'),
+               (1, 'Incident', 105.0, 'A(1) reported contact (11.0) with another vehicle B(2)'),
+               (1, 'Incident', 200.0, 'A(1) reports new aero damage'),
+               (2, 'Incident', 50.0, 'A(1) reported contact (12.0) with another vehicle B(2)'),
+               (3, 'Incident', 50.0, 'A(1) reported contact (13.0) with another vehicle B(2)');",
+        )
+        .unwrap();
+        let mut stmt = conn.prepare(CONTACTS_SQL).unwrap();
+        let mut got: Vec<(i64, f64)> =
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+        got.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        // Course 1 : le début du tour 2 est celui de la première voiture (100 s), doublon retiré.
+        // Course 3 : début du tour 2 inconnu, rien n'est exclu.
+        assert_eq!(got, vec![(1, 105.0), (2, 50.0), (3, 50.0)]);
+    }
 
     #[test]
     fn reporter_of_a_contact_line() {

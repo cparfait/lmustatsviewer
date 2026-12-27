@@ -7,7 +7,8 @@
  */
 import { normalizeName } from "../../shared/src/session.js";
 import type { Db } from "./db.js";
-import { DEFAULT_FILTERS, percentile, publicDriver, RANKED_MIN_DRIVERS, type Filters } from "./stats.js";
+import { latestVersion, gameReference, referenceVersion } from "./gameversion.js";
+import { DEFAULT_FILTERS, percentile, publicDriver, type Filters } from "./stats.js";
 
 /** Nombre de meilleurs pilotes moyennés pour la référence d'un combo. */
 export const TIER_TOP_N = 5;
@@ -90,10 +91,7 @@ function groupBy<T>(rows: T[], keyOf: (r: T) => string): Map<string, T[]> {
 function latestOf<T extends { game_minor: string }>(rows: T[]): string {
   const count = new Map<string, number>();
   for (const r of rows) count.set(r.game_minor, (count.get(r.game_minor) ?? 0) + 1);
-  const versions = [...count.keys()].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
-  const ranked = versions.find((v) => (count.get(v) ?? 0) >= RANKED_MIN_DRIVERS);
-  if (ranked) return ranked;
-  return versions.reduce((best, v) => ((count.get(v) ?? 0) > (count.get(best) ?? 0) ? v : best), versions[0] ?? "");
+  return referenceVersion(count);
 }
 
 export interface TierReference {
@@ -198,11 +196,12 @@ async function versionsDesc(db: Db, f: Filters): Promise<string[]> {
 /**
  * Effet d'un patch : pour chaque pilote qui a roulé le même combo sur les deux versions,
  * écart entre ses meilleurs tours (b − a ; négatif = plus rapide après le patch).
- * Médianes par combo et sur l'ensemble. Défaut : les deux versions les plus récentes.
+ * Médianes par combo et sur l'ensemble. Défaut : les deux versions les plus récentes, à
+ * partir de la dernière confirmée par assez de pilotes (`reference`, cf. `gameversion.ts`).
  */
-export async function patchEffect(db: Db, opts: { from?: string; to?: string; carClass?: string } = {}, f: Filters = DEFAULT_FILTERS) {
+export async function patchEffect(db: Db, opts: { from?: string; to?: string; carClass?: string } = {}, f: Filters = DEFAULT_FILTERS, reference?: string) {
   const versions = await versionsDesc(db, f);
-  const to = opts.to ?? versions[0];
+  const to = opts.to ?? latestVersion(versions, reference ?? (await gameReference(db))) ?? undefined;
   const from = opts.from ?? versions.find((v) => v < (to ?? ""));
   if (!to || !from || from === to) return { from: from ?? null, to: to ?? null, versions, pairs: 0, drivers: 0, median_delta: null, median_pct: null, combos: [] };
   const rows = await bestsByVersion(db, f, { minor: [from, to], classes: opts.carClass ? [opts.carClass] : undefined });

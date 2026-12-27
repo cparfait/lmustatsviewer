@@ -416,6 +416,17 @@ mod tests {
         assert!(shows_option(&it(3), 2, "Neuf Mouillé"));
     }
 
+    /// Client des tests au faux jeu : celui de l'app abandonne au bout de 1,2 s, trop court
+    /// quand le PC compile ou que le jeu tourne à côté.
+    fn patient_client() -> reqwest::blocking::Client {
+        reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
+            .build()
+            .unwrap()
+    }
+
     /// Faux jeu : rend `menus` tour à tour (le dernier se répète), garde les corps reçus.
     fn fake_game(menus: Vec<Value>) -> (String, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
         use std::io::{Read, Write};
@@ -477,7 +488,7 @@ mod tests {
     #[test]
     fn the_tyre_is_found_again_before_writing() {
         let (base, posts) = fake_game(vec![tyres(0, &LONG), tyres(3, &LONG)]);
-        let c = build_client().unwrap();
+        let c = patient_client();
         assert!(set_item_at(&c, &base, "TIRES:", 2, Some("Neuf Mouillé")).unwrap());
         assert_eq!(posts.lock().unwrap()[0][0]["currentSetting"], 3);
     }
@@ -485,7 +496,7 @@ mod tests {
     #[test]
     fn a_missing_tyre_is_never_written() {
         let (base, posts) = fake_game(vec![tyres(0, &SHORT)]);
-        let c = build_client().unwrap();
+        let c = patient_client();
         assert!(set_item_at(&c, &base, "TIRES:", 2, Some("Neuf Dur")).is_err());
         assert!(posts.lock().unwrap().is_empty());
     }
@@ -497,7 +508,7 @@ mod tests {
         menus.extend(std::iter::repeat_n(tyres(2, &LONG), 6));
         menus.push(tyres(3, &LONG));
         let (base, posts) = fake_game(menus);
-        let c = build_client().unwrap();
+        let c = patient_client();
         assert!(set_item_at(&c, &base, "TIRES:", 2, None).unwrap());
         let p = posts.lock().unwrap();
         assert_eq!((p.len(), &p[1][0]["currentSetting"]), (2, &json!(3)));

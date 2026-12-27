@@ -21,8 +21,27 @@ pub fn get_config(key: String, db: State<'_, DbState>) -> Result<Option<String>,
     db::config_get(&db, &key)
 }
 
+/// Clés que seul le Rust écrit : identité et serveur du partage (`community_*`), clés
+/// d'API chiffrées (`ai_api_key*`, `ai_key_enc_*`, `*_enc`), dossier des circuits modés
+/// (choisi dans une boîte ouverte par Rust). La fenêtre ne doit pas pouvoir les changer :
+/// un contenu injecté dans la page enverrait sinon le jeton du joueur à un autre serveur.
+///
+/// Restent écrites par la fenêtre, car elle porte leur réglage : `ai_custom_providers`
+/// (adresses saisies par l'utilisateur) et `tools_launcher` (chemins vérifiés au lancement).
+fn is_protected_key(key: &str) -> bool {
+    key.starts_with("community_")
+        || key.ends_with("_enc")
+        || key.starts_with("ai_key_enc")
+        || key.starts_with("ai_api_key")
+        || key == "track_mods_dir"
+}
+
 #[tauri::command]
 pub fn set_config(key: String, value: String, db: State<'_, DbState>) -> Result<(), AppError> {
+    if is_protected_key(&key) {
+        crate::app_warn!("Réglage refusé : « {key} » ne se change pas depuis la fenêtre");
+        return Err(AppError::Unsupported(format!("config:protected:{key}")));
+    }
     db::config_set(&db, &key, &value)?;
     // Réglage lu par le thread du pont REST : appliqué à chaud.
     if key == crate::commands::lmu_rest::CONFIG_POLL_OFF_TRACK {
@@ -280,10 +299,15 @@ pub(crate) fn voice_status_from_options(v: &serde_json::Value) -> Option<GameVoi
     })
 }
 
-fn read_game_voice_status(lmu_path: &str) -> GameVoiceStatus {
+/// `may_ask` : interroger aussi le jeu. Faux quand il est absent, tout juste lancé ou en
+/// chargement (`page_read_allowed_now`) : seul le fichier du profil est lu.
+fn read_game_voice_status(lmu_path: &str, may_ask: bool) -> GameVoiceStatus {
     let path = PathBuf::from(lmu_path).join("UserData").join("player").join("Settings.JSON");
     let raw = std::fs::read(path).unwrap_or_default();
     let file = voice_status_of(&String::from_utf8_lossy(&raw));
+    if !may_ask {
+        return file;
+    }
     // Jeu lancé : ses valeurs en mémoire font foi (le fichier peut avoir du retard).
     use crate::commands::lmu_rest::{build_client, fetch_json, loopback_base, LMU_REST_PORT};
     let live = build_client()
@@ -303,7 +327,9 @@ fn read_game_voice_status(lmu_path: &str) -> GameVoiceStatus {
 /// Asynchrone : la requête au jeu ne doit pas bloquer la fenêtre.
 #[tauri::command(async)]
 pub async fn game_voice_status(lmu_path: String) -> GameVoiceStatus {
-    tauri::async_runtime::spawn_blocking(move || read_game_voice_status(&lmu_path))
+    tauri::async_runtime::spawn_blocking(move || {
+        read_game_voice_status(&lmu_path, crate::commands::lmu_rest::page_read_allowed_now())
+    })
         .await
         .unwrap_or_default()
 }
@@ -603,9 +629,38 @@ mod player_name_tests {
     use std::collections::HashMap;
 
     use super::{
-        game_profile_status, json_string_field, merge_older_names, profile_status, rank_player_names, read_profile_nationality, single_player,
-        voice_status_from_options, voice_status_of,
+        game_profile_status, is_protected_key, json_string_field, merge_older_names, profile_status, rank_player_names,
+        read_game_voice_status, read_profile_nationality, single_player, voice_status_from_options, voice_status_of,
     };
+
+    #[test]
+    fn cles_sensibles_refusees_a_la_fenetre() {
+        for k in [
+            "community_url", "community_token_enc", "community_reader_token_enc", "community_install_id", "community_tag",
+            "community_enabled", "ai_api_key", "ai_api_key_enc", "ai_voice_api_key_enc", "ai_key_enc_groq", "track_mods_dir",
+        ] {
+            assert!(is_protected_key(k), "{k} : écrite par le Rust seulement");
+        }
+        for k in [
+            "ai_custom_providers", "ai_provider_list", "ai_provider", "ai_model", "ai_ollama_port", "tools_launcher", "lmu_path",
+            "results_dir", "live_measures_map", "pit_loss_community_map", "regie_known_devices", "widget_server_enabled",
+            "review_mark_key", "spotter_key_talk", "corner_ref:Spa|GT3", "player_name", "lmu_ui_socket",
+        ] {
+            assert!(!is_protected_key(k), "{k} : réglage de l'interface");
+        }
+    }
+
+    /// Jeu tout juste lancé (ou absent) : les réglages viennent du fichier, sans requête.
+    #[test]
+    fn voix_du_jeu_lues_dans_le_fichier_sans_interroger_le_jeu() {
+        let root = std::env::temp_dir().join(format!("lmu_voix_{}", std::process::id()));
+        let dir = root.join("UserData").join("player");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Settings.JSON"), "{\"Race Director Audio\": 1,\n \"Measurement Units\": 1,}").unwrap();
+        let v = read_game_voice_status(&root.to_string_lossy(), false);
+        assert_eq!((v.race_director_audio, v.measurement_units), (Some(1.0), Some(1.0)));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn voix_du_jeu_lues_dans_le_profil() {

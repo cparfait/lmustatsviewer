@@ -14,7 +14,8 @@
 //!
 //! Garde-fous : boucle locale (client du pont), jamais pendant le chargement du jeu
 //! (`navigation/state` relu juste avant), coupure seulement en séance confirmée
-//! (`route_allowed_now`), une opération à la fois.
+//! (`route_allowed_now`), restauration jamais dans la minute qui suit le lancement du jeu
+//! (`one_off_read_allowed_now`), une opération à la fois.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -24,8 +25,8 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
 use super::lmu_rest::{
-    build_client, fetch_json, loopback_base, parse_navigation, route_allowed_now, session_ready, FetchError, Parsed,
-    LMU_REST_PORT, ROUTE_NAV,
+    build_client, fetch_json, loopback_base, one_off_read_allowed_now, parse_navigation, route_allowed_now, session_ready,
+    FetchError, Parsed, LMU_REST_PORT, ROUTE_NAV,
 };
 use crate::error::AppError;
 
@@ -171,6 +172,11 @@ fn restore_blocking(app: &AppHandle) -> Result<bool, AppError> {
     let Some(marker) = read_marker(app) else {
         return Ok(true);
     };
+    // Jeu absent, tout juste lancé ou en chargement : aucune requête, même de lecture. Le
+    // fichier reste ; l'interface réessaie, puis le lancement suivant s'en charge.
+    if !one_off_read_allowed_now() {
+        return Err(code("not_ready"));
+    }
     let client = build_client().ok_or_else(|| AppError::Internal("client HTTP".to_string()))?;
     let base = loopback_base(LMU_REST_PORT);
     require_idle(&client, &base)?;

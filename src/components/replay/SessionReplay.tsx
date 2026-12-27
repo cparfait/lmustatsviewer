@@ -14,19 +14,32 @@ import { formatSize, gameReplayApi, useGameReplay, type GameReplay, type Pending
 
 const Ctx = createContext<GameReplay | null>(null);
 
+/** Délai avant de redemander au jeu l'identifiant de lecture du replay. */
+const GAME_ID_RETRY_MS = 15_000;
+
 /** Cherche le replay du jeu de la séance (fichier écrit au même moment). */
 export function SessionReplayProvider({ sessionId, children }: { sessionId: number; children: ReactNode }) {
   const [replay, setReplay] = useState<GameReplay | null>(null);
   useEffect(() => {
     if (!isTauri()) return;
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     setReplay(null);
-    gameReplayApi
-      .forSession(sessionId)
-      .then((r) => alive && setReplay(r))
-      .catch(() => {});
+    const ask = (first: boolean) =>
+      gameReplayApi
+        .forSession(sessionId)
+        .then((r) => {
+          if (!alive) return;
+          if (first || r?.game_id != null) setReplay(r);
+          // Fichier là, mais le jeu est fermé ou vient d'être lancé : son identifiant de
+          // lecture est redemandé, sinon « Revoir » restait inutilisable sur cette page.
+          if (r && r.game_id == null) timer = setTimeout(() => void ask(false), GAME_ID_RETRY_MS);
+        })
+        .catch(() => {});
+    void ask(true);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   }, [sessionId]);
   return <Ctx.Provider value={replay}>{children}</Ctx.Provider>;

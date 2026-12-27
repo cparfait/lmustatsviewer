@@ -3,6 +3,22 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-27 (corrections de l'audit) — Tous les points corrigés sauf trois
+
+- ✅ Demande de Cris : « corrige tout ». Points du rapport `docs/audits/AUDIT-2026-12-27.md`, cochés un par un.
+- ✅ Radio : alerte coupée redite une fois, spotter muet aux stands, plus de « libre » ni de « vas-y » périmés, micro refermé, « voie libre » plus prudente, questions d'essence reconnues.
+- ✅ Données : carburant de départ lu au tour 1 ou inconnu (D-114), copies de la base gardées en cas de perte (D-115), setups abîmés jamais réécrits, pages à jour au lancement. Tous les fichiers sont relus une fois.
+- ✅ Interface : réponses en retard ignorées (Sessions, Records, Classements sans changement d'aspect), unités, Studio, télémétrie.
+- ✅ Sécurité : jeu jamais interrogé juste après son lancement, clés protégées, délais et plafonds, mémoire vidéo d'Ollama rendue à la fermeture.
+- ✅ Serveur : bannissement qui tient, version du jeu confirmée à 20 pilotes, cache de 45 s, sauvegardes vérifiées, nouveau repère en anonyme (D-116).
+- ✅ Tests : app 40 234 / 0, Rust 513 / 0, serveur 131 / 0, typage, lint et construction OK. Suites ajoutées : `audit2712`, `ui`, `hardening`.
+- ⚠️ Un ancien test changé exprès : « Tell me if there's a car on my left » répond qui est là, au lieu de « je n'ai pas compris l'alerte ».
+- ⚠️ Un outil enregistré avec un chemin `\\serveur\…` ne se lance plus (lecteur monté : oui).
+- ❌ Reste : S-3 et W-2 en partie, T-4 (images de livrées). Détail en tête de `POINTS-OUVERTS.md`.
+- ⚠️ Rien d'essayé en piste, à l'écran ni avec de vraies voix. Rien de commité ni de déployé.
+
+**Prochaine étape** : essais en piste (`VALIDATION-EN-JEU.md`, 27 décembre), puis déployer le serveur **avant** de publier la 1.2.2.
+
 ### 2026-12-27 (4 GTE et Camaro) — 5 livrées installées, 3 publiées et en ligne sur le site
 
 - ✅ Demande de Cris : « Fais les 4 GTE », « et la inovative ». Ferrari 488 GTE Evo, Porsche 911 RSR-19, Aston Martin Vantage AMR, Corvette C8.R et Chevrolet Camaro ZL1 dessinées dans le style des autres.
@@ -17,6 +33,20 @@
 - ✅ Dossier d'essai du jeu (`UserData/Liveries`) : livrée précédente sauvegardée dans `docs/prive/livrees/sauvegarde-essai-jeu-2026-12-27` ; il contient maintenant la Corvette.
 
 **Prochaine étape** : rien d'obligatoire sur les livrées. Avant tout déploiement depuis l'autre exemplaire du projet, le mettre à jour depuis GitHub.
+
+### 2026-12-27 (audit complet) — Rapport dans `docs/audits/AUDIT-2026-12-27.md`
+
+- ✅ Demande de Cris : « fais un audit complet de l'app vérifie tout ». Lecture seule, aucun code modifié.
+- ✅ `npm test` 40 136 / 0, typage, build et lint OK (19 avertissements), API 116 / 0, traductions complètes.
+- ✅ Base réelle recalculée à part depuis les 160 fichiers du jeu : 3 546 résultats identiques.
+- ❌ Quatre défauts graves à la radio : « Libre » périmé, alerte critique effacée par une réponse, « vas-y » trop tardif, spotter actif aux stands.
+- ❌ D-100 pas respectée : 602 départs en ligne sur 649 ont encore un faux carburant de départ (adversaires seulement).
+- ⚠️ Badge « Innovative » du site en ligne mais pas commité.
+- ⚠️ Tests Rust : 486 réussis, un test instable quand le PC est chargé.
+- ⚠️ À l'écran, seul l'accueil a été vu : LMU tournait, l'essai a été arrêté. Rien d'essayé en jeu ni avec les vraies voix.
+- ⚠️ `target/debug` contient un exécutable d'essai (profil `.audit`) : le prochain `tauri dev` le recompile.
+
+**Prochaine étape** : ✅ faite le jour même, voir l'entrée « corrections de l'audit ».
 
 ### 2026-12-27 (ambiance du stand) — Active par défaut (D-113)
 

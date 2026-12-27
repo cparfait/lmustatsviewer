@@ -2,15 +2,19 @@
  * Données de course de la communauté (D-93) : perte au stand, conso et usure, regroupées
  * par circuit × classe (arrêts) ou par voiture (conso, usure).
  *
- * Fraîcheur : on part de la version du jeu la plus récente du combo et on remonte version
+ * Fraîcheur : on part de la version du jeu la plus récente du combo (parmi celles confirmées
+ * par assez de pilotes : une version inventée viderait tout) et on remonte version
  * par version tant que les chiffres ne bougent pas ; on s'arrête à la première version
  * qui diffère, ou quand l'une des deux a trop peu de données pour comparer (prudence).
  * Chaque sujet a sa propre coupure : un équilibrage qui change la conso n'efface pas la
  * perte au stand. Un joueur pèse 5 séances au plus par sujet ; il faut 3 pilotes.
  */
-import { LiveMeasureSchema, fixDoubleUtf8, gameMinor } from "../../shared/src/session.js";
+import { LiveMeasureSchema, gameMinor } from "../../shared/src/session.js";
 import { saveBrakeLap } from "./brakes.js";
 import type { Db } from "./db.js";
+import { gameReference, latestVersion, upTo, versionsDesc } from "./gameversion.js";
+
+export { versionsDesc };
 
 /** Séances retenues par joueur et par sujet (un joueur ne fait pas la valeur). */
 export const PER_DRIVER = 5;
@@ -37,16 +41,6 @@ export const median = (xs: number[]): number | null => {
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
-
-/** « 1.50 » avant « 1.42 » avant « 1.5 »… : tri numérique, la plus récente d'abord. */
-export function versionsDesc(vs: Iterable<string>): string[] {
-  const n = (v: string) => v.split(".").map(Number);
-  return [...new Set(vs)].sort((a, b) => {
-    const [a1, a2 = 0] = n(a);
-    const [b1, b2 = 0] = n(b);
-    return b1 - a1 || b2 - a2;
-  });
-}
 
 /**
  * Remontée des versions. `samples` les plus récents d'abord. `emptyHead` : si la version
@@ -148,8 +142,8 @@ export interface RaceFigures {
  * Chiffres d'un tracé × classe. Le tracé suffit (le jeu en direct ne donne que lui) ;
  * comparaison sans casse.
  */
-export async function raceFigures(db: Db, combo: { course: string; carClass: string }): Promise<RaceFigures> {
-  const rows = (
+export async function raceFigures(db: Db, combo: { course: string; carClass: string }, reference?: string): Promise<RaceFigures> {
+  const allRows = (
     await db.query<{
       install_id: string; game_minor: string; car_model: string; wet: boolean; recent: boolean;
       stops: number[]; fuel_per_lap: number | null; wear_per_lap: number | null;
@@ -177,7 +171,7 @@ export async function raceFigures(db: Db, combo: { course: string; carClass: str
     wear: atX1(r.wear_per_lap, r.tire_mult),
     compound: r.compound,
   }));
-  const measures = await db.query<{
+  const allMeasures = await db.query<{
     install: string; version: string; car: string; recent: boolean;
     lane_s: number | null; warmup_s: number | null; energy_per_lap: number | null;
   }>(
@@ -189,8 +183,12 @@ export async function raceFigures(db: Db, combo: { course: string; carClass: str
      limit 20000`,
     [combo.course, combo.carClass, PIT_MAX_DAYS],
   );
-  const latest = versionsDesc([...rows, ...measures].map((r) => r.version))[0] ?? null;
+  const latest = latestVersion([...allRows, ...allMeasures].map((r) => r.version), reference ?? (await gameReference(db)));
   if (!latest) return { version: null, pit_loss: null, pit_lane: null, warmup: null, cars: [] };
+  // Écartées avant le plafond par joueur : ses séances sur une version pas encore confirmée ne
+  // prennent pas la place de celles qui comptent.
+  const rows = allRows.filter((r) => upTo(r.version, latest));
+  const measures = allMeasures.filter((m) => upTo(m.version, latest));
   const live = (key: "lane_s" | "warmup_s" | "energy_per_lap", from: typeof measures): Sample[] =>
     capPerDriver(from.filter((m) => m[key] != null))
       .slice(0, MAX_SAMPLES)
@@ -240,9 +238,9 @@ export async function saveMeasures(db: Db, installId: string, items: unknown[], 
   const limit = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
   for (const raw of items) {
     const p = LiveMeasureSchema.safeParse(raw);
-    if (!p.success || Number.isNaN(Date.parse(p.data.measured_on)) || p.data.measured_on < "2023-01-01" || p.data.measured_on > limit) continue;
+    if (!p.success || p.data.measured_on < "2023-01-01" || p.data.measured_on > limit) continue;
     const m = p.data;
-    const course = fixDoubleUtf8(m.track_course);
+    const course = m.track_course;
     if (m.brakes)
       await saveBrakeLap(db, { install: installId, course, carClass: m.car_class, car: m.car_model, version: gameMinor(m.game_version), day: m.measured_on }, m.brakes);
     if (m.lane_s == null && m.warmup_s == null && m.energy_per_lap == null) {

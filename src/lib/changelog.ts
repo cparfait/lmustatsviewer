@@ -178,17 +178,6 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "Few laps measured: the engineer says so when a figure rests on one or two laps.",
-              fr: "Peu de tours mesurés : l'ingénieur le dit quand un chiffre repose sur un ou deux tours.",
-              es: "Pocas vueltas medidas: el ingeniero lo dice cuando un dato se basa en una o dos vueltas.",
-              de: "Wenige gemessene Runden: Der Ingenieur sagt es, wenn ein Wert auf ein oder zwei Runden beruht.",
-              it: "Pochi giri misurati: l'ingegnere lo dice quando un dato si basa su uno o due giri.",
-              pt: "Poucas voltas medidas: o engenheiro avisa quando um dado se baseia em uma ou duas voltas.",
-            },
-          },
-          {
-            theme: "engineer",
-            text: {
               en: "“Two more laps then I box” is understood. “The front is sliding” and “is 47% enough?” are answered from the measurements; “only call cars alongside” sets the spotter.",
               fr: "« Encore 2 tours et je box » est compris. « L'avant glisse » et « 47 %, ça suffit ? » ont une réponse mesurée ; « annonce seulement les voitures à côté » règle le spotter.",
               es: "«2 vueltas más y entro» se entiende. «El tren delantero desliza» y «¿basta con el 47 %?» tienen respuesta medida; «avísame solo de los coches al lado» ajusta el spotter.",
@@ -227,12 +216,34 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "Range after a neutralisation: slow laps no longer make your fuel and energy range look longer.",
-              fr: "Autonomie après une neutralisation : les tours lents ne gonflent plus l'autonomie en essence et en énergie.",
-              es: "Autonomía tras una neutralización: las vueltas lentas ya no inflan la autonomía de gasolina y energía.",
-              de: "Reichweite nach einer Neutralisation: Langsame Runden lassen Sprit- und Energiereichweite nicht mehr zu groß erscheinen.",
-              it: "Autonomia dopo una neutralizzazione: i giri lenti non gonfiano più l'autonomia di benzina ed energia.",
-              pt: "Autonomia após uma neutralização: voltas lentas não aumentam mais a autonomia de combustível e energia.",
+              en: "Engineer's figures: said to be uncertain when they rest on one or two laps, and slow laps after a neutralisation no longer inflate your fuel and energy range.",
+              fr: "Chiffres de l'ingénieur : dits incertains quand ils reposent sur un ou deux tours, et les tours lents après une neutralisation ne gonflent plus l'autonomie en essence et en énergie.",
+              es: "Datos del ingeniero: avisa si se basan en una o dos vueltas, y las vueltas lentas tras una neutralización ya no inflan la autonomía de gasolina y energía.",
+              de: "Werte des Ingenieurs: als unsicher gemeldet, wenn sie auf ein oder zwei Runden beruhen; langsame Runden nach einer Neutralisation vergrößern die Reichweite nicht mehr.",
+              it: "Dati dell'ingegnere: segnalati come incerti se basati su uno o due giri, e i giri lenti dopo una neutralizzazione non gonfiano più l'autonomia di benzina ed energia.",
+              pt: "Dados do engenheiro: avisados como incertos com uma ou duas voltas, e voltas lentas após uma neutralização não aumentam mais a autonomia de combustível e energia.",
+            },
+          },
+          {
+            theme: "voice",
+            text: {
+              en: "Radio: an alert cut off by your question is said again, the spotter stays quiet in the pits, no more late “clear”, and no “go” while a car is close behind.",
+              fr: "Radio : une alerte coupée par ta question est redite, le spotter se tait aux stands, plus de « libre » en retard, ni de « vas-y » avec une voiture juste derrière.",
+              es: "Radio: una alerta cortada por tu pregunta se repite, el spotter calla en boxes, sin «libre» tardío ni «adelante» con un coche justo detrás.",
+              de: "Funk: Eine von deiner Frage unterbrochene Warnung wird wiederholt, der Spotter schweigt in der Box, kein verspätetes „frei“ und kein „los“ mit einem Auto dicht dahinter.",
+              it: "Radio: un avviso interrotto dalla tua domanda viene ripetuto, lo spotter tace ai box, niente «libero» in ritardo né «vai» con un'auto subito dietro.",
+              pt: "Rádio: um alerta cortado pela sua pergunta é repetido, o spotter fica quieto nos boxes, sem “livre” atrasado nem “vai” com um carro logo atrás.",
+            },
+          },
+          {
+            theme: "sessions",
+            text: {
+              en: "Sessions: races driven with the app closed show up right after launch, and a starting fuel level the game did not record is no longer invented. The history is read again once.",
+              fr: "Sessions : les courses roulées app fermée apparaissent dès le lancement, et un carburant de départ que le jeu n'a pas noté n'est plus inventé. L'historique est relu une fois.",
+              es: "Sesiones: las carreras hechas con la app cerrada aparecen al abrirla, y la gasolina de salida que el juego no anotó ya no se inventa. El historial se relee una vez.",
+              de: "Sessions: Rennen bei geschlossener App erscheinen gleich nach dem Start, und ein vom Spiel nicht notierter Startsprit wird nicht mehr erfunden. Der Verlauf wird einmal neu gelesen.",
+              it: "Sessioni: le gare fatte ad app chiusa appaiono subito all'avvio, e la benzina di partenza non registrata dal gioco non è più inventata. Lo storico viene riletto una volta.",
+              pt: "Sessões: corridas feitas com o app fechado aparecem logo ao abrir, e o combustível inicial que o jogo não anotou não é mais inventado. O histórico é relido uma vez.",
             },
           },
           {
@@ -260,12 +271,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "setups",
             text: {
-              en: "Setup comparison: stiffer third springs now give the right effect on high-speed balance.",
-              fr: "Comparaison de setups : un 3ᵉ élément plus raide donne maintenant le bon effet sur l'équilibre à haute vitesse.",
-              es: "Comparación de setups: un tercer muelle más duro indica ahora el efecto correcto en el equilibrio a alta velocidad.",
-              de: "Setup-Vergleich: Ein steiferes drittes Federelement zeigt jetzt die richtige Wirkung auf die Balance bei hohem Tempo.",
-              it: "Confronto setup: un terzo elemento più rigido ora indica l'effetto giusto sul bilanciamento in velocità.",
-              pt: "Comparação de setups: uma terceira mola mais rígida agora indica o efeito certo no equilíbrio em alta velocidade.",
+              en: "Setups: a file damaged or locked by the game is never overwritten, sharing sends the version on disk, and stiffer third springs give the right effect in the comparison.",
+              fr: "Setups : un fichier abîmé ou verrouillé n'est jamais écrasé, le partage envoie la version du disque, et un 3ᵉ élément plus raide donne le bon effet dans la comparaison.",
+              es: "Setups: un archivo dañado o bloqueado nunca se sobrescribe, al compartir se envía la versión del disco, y un tercer muelle más duro da el efecto correcto al comparar.",
+              de: "Setups: Eine beschädigte oder gesperrte Datei wird nie überschrieben, geteilt wird die Version auf der Festplatte, und ein steiferes drittes Federelement zeigt im Vergleich die richtige Wirkung.",
+              it: "Setup: un file danneggiato o bloccato non viene mai sovrascritto, la condivisione invia la versione su disco, e un terzo elemento più rigido dà l'effetto giusto nel confronto.",
+              pt: "Setups: um arquivo danificado ou bloqueado nunca é sobrescrito, o compartilhamento envia a versão do disco, e uma terceira mola mais rígida dá o efeito certo na comparação.",
             },
           },
           {
@@ -304,23 +315,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "telemetry",
             text: {
-              en: "3D Studio: new look in the app's colours. One colour per lap, lines and braking points painted on the track, throttle or brake shown next to each car.",
-              fr: "Studio 3D : nouvel habillage aux couleurs de l'app. Une couleur par tour, lignes et points de freinage peints sur la piste, gaz ou frein à côté de chaque voiture.",
-              es: "Studio 3D: nuevo aspecto con los colores de la app. Un color por vuelta, trazadas y frenadas pintadas en la pista, gas o freno junto a cada coche.",
-              de: "3D-Studio: neuer Look in den Farben der App. Eine Farbe pro Runde, Linien und Bremspunkte auf der Strecke, Gas oder Bremse neben jedem Auto.",
-              it: "Studio 3D: nuovo aspetto con i colori dell'app. Un colore per giro, traiettorie e frenate dipinte sulla pista, gas o freno accanto a ogni auto.",
-              pt: "Studio 3D: novo visual com as cores do app. Uma cor por volta, traçados e frenagens pintados na pista, acelerador ou freio ao lado de cada carro.",
-            },
-          },
-          {
-            theme: "telemetry",
-            text: {
-              en: "3D Studio: compare up to four laps, see in metres where you brake, release, slow most and reach full throttle, and the track's relief in the overview.",
-              fr: "Studio 3D : jusqu'à quatre tours comparés, écarts en mètres au freinage, au frein lâché, au point le plus lent et à fond, relief en vue d'ensemble.",
-              es: "Studio 3D: hasta cuatro vueltas comparadas, diferencias en metros al frenar, soltar el freno, en el punto más lento y a fondo, y relieve del circuito.",
-              de: "3D-Studio: bis zu vier Runden im Vergleich, Abstände in Metern bei Bremsen, Lösen, langsamstem Punkt und Vollgas, Höhenprofil in der Übersicht.",
-              it: "Studio 3D: fino a quattro giri a confronto, distacchi in metri su frenata, rilascio, punto più lento e gas a fondo, rilievo del circuito.",
-              pt: "Studio 3D: até quatro voltas comparadas, diferenças em metros na frenagem, ao soltar o freio, no ponto mais lento e a fundo, e relevo da pista.",
+              en: "3D Studio: new look, one colour per lap, lines and braking points painted on the track, up to four laps compared, gaps in metres in every corner, and the track's relief.",
+              fr: "Studio 3D : nouvel habillage, une couleur par tour, lignes et freinages peints sur la piste, jusqu'à quatre tours comparés, écarts en mètres à chaque virage, et relief du circuit.",
+              es: "Studio 3D: nuevo aspecto, un color por vuelta, trazadas y frenadas pintadas en la pista, hasta cuatro vueltas comparadas, diferencias en metros en cada curva y relieve del circuito.",
+              de: "3D-Studio: neuer Look, eine Farbe pro Runde, Linien und Bremspunkte auf der Strecke, bis zu vier Runden im Vergleich, Abstände in Metern in jeder Kurve und Höhenprofil.",
+              it: "Studio 3D: nuovo aspetto, un colore per giro, traiettorie e frenate dipinte sulla pista, fino a quattro giri a confronto, distacchi in metri a ogni curva e rilievo del circuito.",
+              pt: "Studio 3D: novo visual, uma cor por volta, traçados e frenagens pintados na pista, até quatro voltas comparadas, diferenças em metros em cada curva e relevo da pista.",
             },
           },
           {
@@ -348,12 +348,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "community",
             text: {
-              en: "Discord: the app's link now opens the right server.",
-              fr: "Discord : le lien de l'app ouvre maintenant le bon serveur.",
-              es: "Discord: el enlace de la app abre ahora el servidor correcto.",
-              de: "Discord: Der Link in der App öffnet jetzt den richtigen Server.",
-              it: "Discord: il link dell'app ora apre il server giusto.",
-              pt: "Discord: o link do app agora abre o servidor certo.",
+              en: "Community: going anonymous also gives you a new tag, so the old one no longer leads to your name. The Discord link opens the right server.",
+              fr: "Communauté : passer en anonyme te donne aussi un nouveau repère, l'ancien ne mène plus à ton nom. Le lien Discord ouvre le bon serveur.",
+              es: "Comunidad: al pasar a anónimo recibes también una nueva etiqueta; la antigua ya no lleva a tu nombre. El enlace de Discord abre el servidor correcto.",
+              de: "Community: Wer anonym wird, bekommt auch ein neues Kürzel; das alte führt nicht mehr zum Namen. Der Discord-Link öffnet den richtigen Server.",
+              it: "Community: passando in anonimo ricevi anche una nuova sigla, la vecchia non porta più al tuo nome. Il link Discord apre il server giusto.",
+              pt: "Comunidade: ao ficar anônimo você recebe também uma nova etiqueta; a antiga não leva mais ao seu nome. O link do Discord abre o servidor certo.",
             },
           },
         ],

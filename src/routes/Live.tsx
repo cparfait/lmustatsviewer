@@ -841,8 +841,8 @@ function PluginInstallGuide({
         <button
           type="button"
           onClick={onClose}
-          aria-label={t("common.close")}
-          title={t("common.close")}
+          aria-label={t("coach.close")}
+          title={t("coach.close")}
           className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
         >
           <X className="h-5 w-5" />
@@ -1212,7 +1212,7 @@ function Dashboard({
                 title={t("live.wWind")}
               >
                 <Wind className="h-4 w-4 text-muted-foreground" />
-                {weather.wind_speed.toFixed(0)}
+                {fmtUnit("speed", weather.wind_speed)}
               </span>
               <span
                 className="flex items-center gap-1.5"
@@ -1815,9 +1815,9 @@ function OverviewView({ data }: { data: LiveData }) {
             </span>
             <div className="flex items-baseline gap-2">
               <span className="font-mono text-4xl font-bold tabular-nums">
-                {tel ? tel.fuel.toFixed(1) : "——.—"}
+                {tel ? unitNum("vol", tel.fuel, 1) : "——.—"}
               </span>
-              <span className="font-mono text-lg text-muted-foreground">L</span>
+              <span className="font-mono text-lg text-muted-foreground">{unitName("vol")}</span>
               {fuelLaps > 0 && (
                 <span className="ml-3 font-mono text-base text-muted-foreground">
                   → ~{fuelLaps} {t("live.laps")}

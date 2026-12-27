@@ -657,6 +657,8 @@ pub fn run() {
                 commands::audio_duck::restore_on_exit(app);
                 // Voix du jeu coupées par l'app : valeurs d'origine remises.
                 commands::game_voices_mute::restore_on_exit(app);
+                // Coach IA local : la mémoire vidéo du modèle est rendue.
+                commands::ai::release_ollama_on_exit(app);
                 // Fermeture normale : le témoin de séance disparaît.
                 commands::watchdog::end_session();
             }

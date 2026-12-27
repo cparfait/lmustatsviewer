@@ -11,6 +11,7 @@
  *    avec l'installation (cascade) ; l'auteur est affiché selon ses règles d'anonymat.
  */
 import { z } from "zod";
+import { text } from "../../shared/src/session.js";
 import type { Db } from "./db.js";
 import type { Install } from "./ingest.js";
 import { publicDriver } from "./stats.js";
@@ -212,9 +213,9 @@ const author = (r: AuthorRow) => publicDriver(r);
 
 export const ListQuery = z.object({
   /** Dossier du véhicule (toutes versions de la voiture) ; absent = toutes les voitures. */
-  car: z.string().min(1).max(80).optional(),
-  track: z.string().min(1).max(120).optional(),
-  class: z.string().min(1).max(32).optional(),
+  car: text(80).optional(),
+  track: text(120).optional(),
+  class: text(32).optional(),
   /** `1` : publications d'essai comprises (apps de développement et bêtas seulement). */
   tests: z.enum(["0", "1"]).optional(),
 });

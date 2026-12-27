@@ -355,25 +355,62 @@ fn synthesize_one_shot(p: &SynthParams, text: &str) -> AppResult<Vec<u8>> {
         cmd.arg("--speaker").arg(sid.to_string());
     }
 
-    let mut child = cmd
+    let child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
 
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(text.as_bytes())?;
-    } // drop → ferme stdin → Piper démarre la synthèse
-
-    let out = child.wait_with_output()?;
-    if !out.status.success() || out.stdout.is_empty() {
+    let (ok, audio) = output_within(child, text.as_bytes().to_vec(), request_timeout(text) + ONE_SHOT_LOAD)?;
+    if !ok || audio.is_empty() {
         return Err(AppError::Internal("échec de la synthèse Piper".into()));
     }
     if piper1 {
-        wav_to_pcm16(&out.stdout).ok_or_else(|| AppError::Internal("WAV Piper illisible".into()))
+        wav_to_pcm16(&audio).ok_or_else(|| AppError::Internal("WAV Piper illisible".into()))
     } else {
-        Ok(pcm16_to_wav(&out.stdout, sample_rate(&p.model)))
+        Ok(pcm16_to_wav(&audio, sample_rate(&p.model)))
     }
+}
+
+/// Temps laissé en plus à un lancement ponctuel : il recharge le modèle à chaque phrase,
+/// sur un PC parfois très chargé par le jeu.
+const ONE_SHOT_LOAD: Duration = Duration::from_secs(20);
+
+/// Envoie `input` au processus, puis lit toute sa sortie standard, en `limit` au plus :
+/// au-delà il est arrêté. Un Piper figé bloquait sinon l'appel, donc la voix, pour toujours.
+/// Rend `true` si le processus s'est terminé sans erreur.
+fn output_within(mut child: Child, input: Vec<u8>, limit: Duration) -> AppResult<(bool, Vec<u8>)> {
+    use std::io::Read;
+    let end = Instant::now() + limit;
+    if let Some(mut stdin) = child.stdin.take() {
+        // À part : un processus qui ne lit pas son entrée bloquerait l'écriture.
+        std::thread::spawn(move || {
+            let _ = stdin.write_all(&input);
+        }); // fin du thread → ferme stdin → Piper démarre la synthèse
+    }
+    let (tx, rx) = mpsc::channel();
+    if let Some(mut stdout) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut out = Vec::new();
+            let _ = tx.send(stdout.read_to_end(&mut out).map(|_| out));
+        });
+    } else {
+        drop(tx);
+    }
+    let read = rx.recv_timeout(limit);
+    // Sortie fermée : la fin du processus suit aussitôt.
+    let end = end.max(Instant::now() + Duration::from_secs(1));
+    if let Ok(out) = read {
+        while Instant::now() < end {
+            if let Some(status) = child.try_wait()? {
+                return Ok((status.success(), out?));
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(AppError::Internal("synthèse Piper trop longue : processus arrêté".into()))
 }
 
 /// Moteur piper1-gpl (D-54), reconnu à sa bibliothèque `piper.dll` à côté de l'exe.
@@ -952,6 +989,22 @@ pub(crate) fn base64_encode(data: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(windows)]
+    fn a_stuck_process_is_stopped() {
+        let run = |exe: &str, args: &[&str]| {
+            Command::new(exe).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap()
+        };
+        let t = Instant::now();
+        let stuck = run("ping", &["-n", "60", "127.0.0.1"]);
+        assert!(output_within(stuck, b"bonjour".to_vec(), Duration::from_millis(300)).is_err());
+        assert!(t.elapsed() < Duration::from_secs(30), "l'appel rend la main");
+        let (ok, out) = output_within(run("cmd", &["/C", "echo voix"]), Vec::new(), Duration::from_secs(30)).unwrap();
+        assert!(ok && String::from_utf8_lossy(&out).contains("voix"));
+        let (ok, _) = output_within(run("cmd", &["/C", "exit 3"]), Vec::new(), Duration::from_secs(30)).unwrap();
+        assert!(!ok, "code d'erreur signalé");
+    }
 
     #[test]
     fn seules_les_voix_du_catalogue_sont_lues() {

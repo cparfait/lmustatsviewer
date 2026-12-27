@@ -237,7 +237,7 @@ export function foreignTracks(st: TrackModsStatus | null): InstalledTrack[] {
 /** Code d'erreur du backend → clé i18n (`trackMods.err.*`) et paramètre éventuel. */
 export function errorKey(e: unknown): { key: string; arg?: string } {
   const msg = String(e ?? "");
-  const known = ["game_running", "mod_active", "no_game_path", "not_a_mod", "no_location", "no_folder", "no_last", "switch_unsafe", "bad_zip", "staging_in_game", "game_checks_files"];
+  const known = ["game_running", "mod_active", "no_game_path", "not_a_mod", "no_location", "no_folder", "no_last", "switch_unsafe", "bad_zip", "zip_too_big", "staging_in_game", "game_checks_files"];
   if (known.includes(msg)) return { key: `trackMods.err.${msg}` };
   if (msg.startsWith("location_exists:")) return { key: "trackMods.err.location_exists", arg: msg.slice(16) };
   if (msg.startsWith("zip_dest_exists:")) return { key: "trackMods.err.zip_dest_exists", arg: msg.slice(16) };

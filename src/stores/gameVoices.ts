@@ -4,8 +4,9 @@ import { config, isTauri } from "@/lib/api";
 import { gameVoicesOn } from "@/lib/engineer/coexist";
 
 /**
- * Voix du jeu actives (directeur de course LMU 1.5, spotter), lues dans le profil
- * (`Settings.JSON`, lecture seule, aucune requête au jeu). Partagé par le bandeau
+ * Voix du jeu actives (directeur de course LMU 1.5, spotter), en lecture seule : valeurs
+ * en mémoire du jeu quand il peut être interrogé (lancé depuis une minute au moins, pas
+ * en chargement), sinon le profil (`Settings.JSON`), sans requête. Partagé par le bandeau
  * d'avertissement et l'ingénieur (cohabitation avec les voix du jeu).
  */
 /** `directorFull` : directeur au niveau « complet » (il dit aussi les limites de piste). */

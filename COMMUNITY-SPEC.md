@@ -124,6 +124,13 @@ Unité = **résumé de session**, une par session où le joueur a au moins un to
   l'envoyeur lui-même) ; au-dessus de 130 % de la médiane : conservé mais hors percentiles
   (tours de découverte). ⏳ Borne « alien » de la feuille ohne_speed quand n < 20 : pas encore
   implémentée (lot 1 = bornes communautaires seules).
+- **Version peu roulée** (moins de 20 pilotes : nouvelle, ancienne ou inventée) : rejet sous 90 %
+  du p1 **toutes versions**. Marge large, une mise à jour du jeu peut accélérer les voitures.
+- **« Dernière version »** (filtre, effet d'un patch, données de course) : la plus récente qui
+  compte 20 pilotes sur toute la base, règle de D-104 (`api/src/gameversion.ts`). Les tours d'une
+  version plus récente restent au classement.
+- **Textes** : caractères de contrôle et invisibles retirés à la réception ; date impossible = rejet
+  de la session seule.
 - **Idempotence** par `session_key`. Plafond par installation (ex. 200 sessions/jour) et par
   IP (limiteur en mémoire, IP jamais stockée).
 - **Versions** : agrégats par version « majeure.mineure » (1.42) — la BoP déplace les temps ;
@@ -131,7 +138,7 @@ Unité = **résumé de session**, une par session où le joueur a au moins un to
 - **Aides** : percentiles par défaut sans aide au freinage ni à la direction ; filtre sur le
   site.
 - **Modération** : masquage d'une ligne ou d'une installation entière (silencieux), commande
-  d'administration.
+  d'administration. Un compte masqué qui supprime ses données reste banni (§5).
 - **Limite assumée** : le client est ouvert, un tricheur déterminé peut forger un envoi. On
   vise l'erreur et l'abus grossier ; les médianes et percentiles résistent aux valeurs isolées.
 
@@ -169,7 +176,8 @@ lien avec un joueur. Implémenté et testé au lot 1 :
   pseudonyme reste une donnée personnelle → registre des traitements, page « Confidentialité »
   (4 langues) sur le site et lien dans l'app ; responsable de traitement : le mainteneur.
 - **Droits** : « Supprimer mes données du serveur » (`DELETE /api/v1/me`, effacement réel, pas
-  un masquage) ; export (`GET /api/v1/me`).
+  un masquage) ; export (`GET /api/v1/me`). Seule exception : pour un compte banni, l'empreinte
+  du compte Steam (HMAC, jamais l'identifiant) reste dans la table `bans`.
 - **Journaux** du proxy : IP tronquées, rotation ≤ 14 jours. Hébergement dans l'UE de
   préférence (question ouverte §12).
 
@@ -183,7 +191,7 @@ Implémentée au lot 1 (`community/api`, détail dans `community/README.md`) :
 | POST | `/api/v1/register` | Crée une installation → `install_id`, `token`, `tag` |
 | POST | `/api/v1/sessions` | Lot de résumés (≤ 50) ; `Bearer` + `Content-Digest` obligatoires → `200 { received, accepted, duplicates, rejected }` |
 | GET | `/api/v1/me` | Export de mes données |
-| PATCH | `/api/v1/me` | `{ "anonymous": bool }` uniquement (le nom vient des sessions, jamais d'un champ libre) |
+| PATCH | `/api/v1/me` | `{ "anonymous": bool }` (et `nationality`, `avatar`, `rival`) ; jamais le nom, qui vient des sessions. Avec `"rotate_tag": true`, passer en anonyme change aussi le repère public, renvoyé dans `tag` |
 | DELETE | `/api/v1/me` | Effacement réel, en cascade |
 | GET | `/api/v1/stats` | Chiffres globaux (pilotes, sessions, tracés, tendances 7 j) |
 | GET | `/api/v1/combos` | Liste des combos (version la plus récente de chacun) |
@@ -212,7 +220,7 @@ et figure dans l'export `GET /me` (`shared_setups`, `notch_cars`).
 | DELETE | `/api/v1/setups/item?id=[&all=1]` | Retire une version (ou toutes) — seulement les siennes |
 
 Les lectures publiques ne renvoient **que des agrégats** et le classement, jamais de lignes
-brutes ; `Cache-Control: public, max-age=120`, CORS ouvert en lecture seule. Les routes
+brutes ; `Cache-Control: no-cache`, CORS ouvert en lecture seule. Les routes
 authentifiées sont en `no-store`. Agrégats calculés à la demande (un meilleur tour par pilote) :
 les vues matérialisées ne viendront que si le volume l'exige.
 

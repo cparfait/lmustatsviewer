@@ -359,11 +359,23 @@ fn zip_keep(parts: &[String]) -> Option<Vec<String>> {
     keep.then(|| rel.to_vec())
 }
 
+/// Plafonds d'un `.zip` de mod, très au-dessus des plus gros circuits (quelques Go) : ils
+/// arrêtent une archive piégée, minuscule mais qui remplirait le disque une fois ouverte.
+const ZIP_MAX_BYTES: u64 = 40 * 1024 * 1024 * 1024;
+const ZIP_MAX_ENTRIES: usize = 200_000;
+
 /// Extrait d'un `.zip` de mod les seuls fichiers utiles, dans un dossier du même nom sous
 /// `into`, le dossier d'attente (`Bathurst_LMU.zip` → `LMU_Mods\Bathurst_LMU`). Déjà extrait :
 /// le dossier est repris tel quel. Les chemins passent par `enclosed_name` (pas de `..`,
 /// pas de chemin absolu) puis par `zip_keep`.
 fn extract_mod_zip(zip_path: &Path, into: &Path) -> R<PathBuf> {
+    extract_mod_zip_capped(zip_path, into, ZIP_MAX_BYTES, ZIP_MAX_ENTRIES)
+}
+
+/// `max_bytes` compte les octets vraiment écrits : la taille annoncée par l'archive peut
+/// mentir. Au-delà, `zip_too_big` et tout ce qui a été extrait est effacé.
+fn extract_mod_zip_capped(zip_path: &Path, into: &Path, max_bytes: u64, max_entries: usize) -> R<PathBuf> {
+    use std::io::Read;
     let stem = zip_path.file_stem().ok_or("not_a_mod")?;
     fs::create_dir_all(into).map_err(|e| format!("io:{e}"))?;
     let dest = into.join(stem);
@@ -375,11 +387,15 @@ fn extract_mod_zip(zip_path: &Path, into: &Path) -> R<PathBuf> {
     }
     let file = fs::File::open(zip_path).map_err(|e| format!("io:{e}"))?;
     let mut archive = zip::ZipArchive::new(file).map_err(|_| "bad_zip".to_string())?;
+    if archive.len() > max_entries {
+        return Err("zip_too_big".into());
+    }
     let tmp = dest.with_file_name(format!("{}.extracting", stem.to_string_lossy()));
     let _ = fs::remove_dir_all(&tmp);
     let out = tmp.join("Le Mans Ultimate");
     let result = (|| -> R<usize> {
         let mut n = 0;
+        let mut left = max_bytes;
         for i in 0..archive.len() {
             let mut entry = archive.by_index(i).map_err(|_| "bad_zip".to_string())?;
             if entry.is_dir() {
@@ -399,7 +415,11 @@ fn extract_mod_zip(zip_path: &Path, into: &Path) -> R<PathBuf> {
                 fs::create_dir_all(parent).map_err(|e| format!("io:{e}"))?;
             }
             let mut f = fs::File::create(&target).map_err(|e| format!("io:{e}"))?;
-            std::io::copy(&mut entry, &mut f).map_err(|e| format!("io:{e}"))?;
+            let written = std::io::copy(&mut entry.by_ref().take(left.saturating_add(1)), &mut f).map_err(|e| format!("io:{e}"))?;
+            if written > left {
+                return Err("zip_too_big".into());
+            }
+            left -= written;
             n += 1;
         }
         Ok(n)
@@ -1421,6 +1441,12 @@ mod tests {
         assert_eq!(cand.locations, vec!["LMU_Bathurst24"]);
         // Deuxième import : le dossier déjà extrait est repris.
         assert_eq!(extract_mod_zip(&zp, &into).unwrap(), dest);
+        // Archive trop grosse une fois ouverte (ici 17 octets utiles) : refusée, rien ne reste.
+        let small = base.join("Petit");
+        assert_eq!(extract_mod_zip_capped(&zp, &small, 13, 100).unwrap_err(), "zip_too_big");
+        assert_eq!(extract_mod_zip_capped(&zp, &small, 1000, 7).unwrap_err(), "zip_too_big", "trop de fichiers");
+        assert_eq!(fs::read_dir(&small).unwrap().count(), 0);
+        assert!(extract_mod_zip_capped(&zp, &small, 17, 8).is_ok(), "juste la limite : acceptée");
         // Un zip sans circuit : rien n'est laissé derrière.
         let bad = base.join("Vide.zip");
         {

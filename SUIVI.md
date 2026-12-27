@@ -162,7 +162,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-110 | Supertonic 3 essayé et écarté : Derek sous Piper reste la voix (2026-12-26) | [D-110-supertonic-3-ecarte.md](docs/decisions/D-110-supertonic-3-ecarte.md) |
 | D-111 | Studio 3D : décor sobre, une couleur par tour (rose et cyan de l'app), lignes et repères peints au sol (2026-12-26) | [D-111-studio-3d-habillage.md](docs/decisions/D-111-studio-3d-habillage.md) |
 | D-112 | Studio : quatre repères par virage, quatre tours au plus, relief ; courbes du coach tirées des données ; transfert de charge au box (2026-12-26) | [D-112-studio-quatre-tours-et-reperes.md](docs/decisions/D-112-studio-quatre-tours-et-reperes.md) |
-| D-113 | Ambiance du stand derrière l'ingénieur : sons calculés par l'app, jamais ceux du jeu, coupée par défaut, jamais sur l'urgent (2026-12-26) | [D-113-ambiance-du-stand.md](docs/decisions/D-113-ambiance-du-stand.md) |
+| D-113 | Ambiance du stand derrière l'ingénieur : sons calculés par l'app, jamais ceux du jeu, active par défaut, jamais sur l'urgent (2026-12-26) | [D-113-ambiance-du-stand.md](docs/decisions/D-113-ambiance-du-stand.md) |
 
 ---
 

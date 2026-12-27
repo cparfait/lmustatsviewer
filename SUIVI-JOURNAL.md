@@ -3,6 +3,15 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-27 (ambiance du stand) — Active par défaut (D-113)
+
+- ✅ Demande de Cris : l'ambiance du stand est active par défaut. Un « non » déjà enregistré est respecté.
+- ✅ Sons préparés au lancement seulement si l'effet radio est actif (fenêtre principale, pas les overlays). Nouveautés, D-113 et `SUIVI.md` à jour.
+- ✅ Tests, typage et lint OK.
+- ⚠️ Pas vérifié en piste.
+
+**Prochaine étape** : départ de course hors ligne avec l'app de dev : rien pendant la chauffe, voitures après le vert, voix claire à 100 %.
+
 ### 2026-12-27 (livrées en ligne et page « Livrées » du site) — 13 publiques, page en ligne
 
 - ✅ Demande de Cris : « Envoie les 29 », puis « je te laisse faire la suite ». 22 Hypercars, 3 LMP2 et 4 LMP3 envoyées depuis le jeu, chacune regardée de dessus et des deux côtés avant l'envoi.
@@ -18,14 +27,16 @@
 - ✅ Déployé le 27/12 à la demande de Cris (« Mets-la en ligne »), version `2026-12-27_1023 0a26652+livrees`, API « healthy », test de bout en bout tout OK.
 - ✅ Écart trouvé avant l'envoi : la production venait du commit `0a26652` (22/12), absent d'ici et de GitHub (notes de version relayées par `api/src/releases.ts`, titres et langue des pages posés par `seo.ts`). La page a donc été ajoutée à une copie de la production, pour ne rien effacer.
 - ✅ Demande de Cris : « Réunis les deux ». Fusion à trois dans ce dossier (ancêtre `2772a9c`), sans conflit : code du 22/12, page « Livrées » et ajouts du 19/12 (`POST /hello`, version lue à chaque visite, ligne du pilote teintée). API 116 / 0, typage OK. Caches : site.css v103, site.js v107.
-- ⚠️ **Fusion commitée (branche `feat/site-livrees`), ni poussée ni déployée.** Les ajouts du 19/12 restent absents en ligne jusqu'au prochain déploiement, à lancer d'ici. L'exemplaire d'où vient `0a26652` est périmé : le remettre à jour depuis GitHub avant tout envoi.
+- ✅ Fusion poussée sur `main` (`88e4dbd`) puis déployée d'ici à la demande de Cris, version `2026-12-27_1031 88e4dbd`, API « healthy », test de bout en bout tout OK. `POST /hello` sans jeton répond 401, ligne du pilote teintée vue en ligne.
+- ⚠️ L'exemplaire du projet d'où vient `0a26652` est périmé : le remettre à jour depuis GitHub avant tout déploiement, sinon il effacerait la page.
+- ⚠️ Aucune GTE dans les livrées (question de Cris) : 4 modèles manquants, Aston Martin Vantage AMR, Corvette C8.R, Ferrari 488 GTE Evo, Porsche 911 RSR-19.
 - ⚠️ Les 4 LMGT3 publiées aujourd'hui sont les versions envoyées le 26, pas les corrigées. Les renvoyer changera leur lien : page à mettre à jour.
 - ⚠️ Lamborghini envoyée avec sa lame avant peinte (avant l'extension de la règle). À vérifier aussi sur les premières envoyées.
 - ⚠️ Petits points isolés de l'autre couleur sur les Alpine.
 - ⚠️ Un même gabarit sert parfois à plusieurs années : une seule année envoyée par gabarit.
 - ✅ Aucun code de l'app touché (site seulement). Fichiers des livrées dans `docs/prive/livrees/` (hors dépôt).
 
-**Prochaine étape** : pousser la fusion, puis redéployer le site d'ici. Ensuite : 27 LMGT3 corrigées à renvoyer, autres années.
+**Prochaine étape** : les 4 GTE si Cris le veut ; mettre à jour l'autre exemplaire du projet. Ensuite : 27 LMGT3 corrigées à renvoyer, autres années.
 
 ### 2026-12-26 (livrées, corrections de Cris) — BMW 2025 définitive en ligne, LMP2, LMP3 et Hypercars redessinées
 

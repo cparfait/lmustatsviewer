@@ -113,12 +113,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "voice",
             text: {
-              en: "Pit wall ambience: distant cars and a wheel gun behind the engineer's voice, never on urgent alerts. Off by default, in Engineer / spotter › Sound and radio effect.",
-              fr: "Ambiance du stand : voitures au loin et pistolet à roues derrière la voix de l'ingénieur, jamais sur les alertes urgentes. À activer dans Ingénieur / spotter › Son et effet radio.",
-              es: "Ambiente del muro: coches a lo lejos y pistola de ruedas tras la voz del ingeniero, nunca en alertas urgentes. Actívalo en Ingeniero / spotter › Sonido y efecto de radio.",
-              de: "Boxenmauer-Atmosphäre: ferne Autos und Schlagschrauber hinter der Stimme des Ingenieurs, nie bei dringenden Warnungen. Aktivieren unter Ingenieur / Spotter › Klang und Funkeffekt.",
-              it: "Atmosfera del muretto: auto in lontananza e pistola per le ruote dietro la voce dell'ingegnere, mai sugli avvisi urgenti. Si attiva in Ingegnere / spotter › Suono ed effetto radio.",
-              pt: "Ambiente do pit wall: carros ao longe e pistola de rodas atrás da voz do engenheiro, nunca em alertas urgentes. Ative em Engenheiro / spotter › Som e efeito de rádio.",
+              en: "Pit wall ambience: distant cars and a wheel gun behind the engineer's voice, never on urgent alerts. Adjust or turn off in Engineer / spotter › Sound and radio effect.",
+              fr: "Ambiance du stand : voitures au loin et pistolet à roues derrière la voix de l'ingénieur, jamais sur les alertes urgentes. À régler ou couper dans Ingénieur / spotter › Son et effet radio.",
+              es: "Ambiente del muro: coches a lo lejos y pistola de ruedas tras la voz del ingeniero, nunca en alertas urgentes. Ajústalo o quítalo en Ingeniero / spotter › Sonido y efecto de radio.",
+              de: "Boxenmauer-Atmosphäre: ferne Autos und Schlagschrauber hinter der Stimme des Ingenieurs, nie bei dringenden Warnungen. Regeln oder abschalten: Ingenieur / Spotter › Klang und Funkeffekt.",
+              it: "Atmosfera del muretto: auto in lontananza e pistola per le ruote dietro la voce dell'ingegnere, mai sugli avvisi urgenti. Si regola o disattiva in Ingegnere / spotter › Suono ed effetto radio.",
+              pt: "Ambiente do pit wall: carros ao longe e pistola de rodas atrás da voz do engenheiro, nunca em alertas urgentes. Ajuste ou desligue em Engenheiro / spotter › Som e efeito de rádio.",
             },
           },
           {

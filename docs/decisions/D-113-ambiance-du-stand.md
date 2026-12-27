@@ -6,7 +6,7 @@
   celui qui parle. Rumeur, voitures au loin (effet Doppler), pistolet à roues.
 - **Aucun son du jeu** : archives au contenu non lisible en clair, et sons du studio, à ne pas redistribuer sans accord.
   Tout est calculé par l'app (`src/lib/pitAmbience.ts`), aucun fichier audio livré.
-- **Coupée par défaut**, volume à part (0 à 200 %), seulement avec l'effet radio. Bande 90–2 600 Hz : plus de grave
+- **Active par défaut** (demande de Cris, 2026-12-27 ; coupée à l'origine), volume à part (0 à 200 %), seulement avec l'effet radio. Bande 90–2 600 Hz : plus de grave
   que la voix, sinon le moteur perd son grondement.
   Clés `voice_pit_ambience` et `voice_pit_ambience_volume`.
 - **Jamais sur une alerte critique ni sur le spotter.** Une réponse au pilote y a droit bien qu'elle soit jouée en

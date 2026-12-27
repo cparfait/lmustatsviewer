@@ -275,7 +275,7 @@ interface AppState {
   classPositions: boolean;
   /** Profil de l'effet radio : `pitwall` « Radio stand » (défaut), profils plus sales, ou `classic` (historique). */
   radioStyle: RadioStyle;
-  /** Ambiance du stand sous la voix de l'ingénieur (D-113, défaut coupée). */
+  /** Ambiance du stand sous la voix de l'ingénieur (D-113, défaut active). */
   pitAmbience: boolean;
   /** Volume de cette ambiance par rapport à la voix (0–2, défaut 1). */
   pitAmbienceVolume: number;
@@ -663,7 +663,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   announceEverywhere: true,
   classPositions: true,
   radioStyle: "pitwall",
-  pitAmbience: false,
+  pitAmbience: true,
   pitAmbienceVolume: 1,
   pttBeeps: true,
   radioQuietZones: true,
@@ -804,7 +804,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const voiceRadio = cfg.voice_radio !== "false";
     // « Radio stand » par défaut ; « Classique » seulement si choisi explicitement.
     const radioStyle: RadioStyle = toRadioStyle(cfg.voice_radio_style);
-    const pitAmbience = cfg.voice_pit_ambience === "true";
+    const pitAmbience = cfg.voice_pit_ambience !== "false";
     const pitAmbienceVolume =
       cfg.voice_pit_ambience_volume != null && Number(cfg.voice_pit_ambience_volume) >= 0
         ? Math.min(MAX_AMBIENCE_VOLUME, Number(cfg.voice_pit_ambience_volume))

@@ -45,6 +45,7 @@ export const MAX_VOICE_VOLUME = 2;
 export function setRadioEnabled(v: boolean) {
   enabled = v;
   if (!v) cancelRadio();
+  else if (ambienceOn) void prepareAmbience();
 }
 
 export function radioOn(): boolean {
@@ -310,7 +311,7 @@ function fadeStatic(c: AudioContext, when: number) {
   staticGain = null;
 }
 
-// ── Ambiance du stand (option, coupée par défaut) ────────────────────────────
+// ── Ambiance du stand (option, active par défaut) ────────────────────────────
 
 let ambienceOn = false;
 let ambienceVolume = 1;
@@ -340,7 +341,8 @@ function prepareAmbience(): Promise<void> {
 
 export function setPitAmbience(on: boolean): Promise<void> {
   ambienceOn = on;
-  if (on) return prepareAmbience();
+  // Effet radio coupé : jamais d'ambiance, rien à préparer.
+  if (on) return enabled ? prepareAmbience() : Promise.resolve();
   ambience?.stop();
   ambience = null;
   return Promise.resolve();

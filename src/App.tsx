@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Loader2 } from "lucide-react";
 import { QuickNav } from "@/components/layout/QuickNav";
 import { Header } from "@/components/layout/Header";
+import { WindowDragStrip } from "@/components/layout/WindowControls";
 import { Footer } from "@/components/layout/Footer";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { UpdateBanner } from "@/components/UpdateBanner";
@@ -206,8 +207,11 @@ export default function App() {
   // Tant que la configuration n'est pas chargée, on n'affiche rien.
   if (!configLoaded) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="min-h-screen flex flex-col">
+        <WindowDragStrip />
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
       </div>
     );
   }
@@ -240,6 +244,7 @@ export default function App() {
       {/* Animation de lancement (désactivable dans Configuration → Préférences). */}
       {!isLive && <LaunchIntro />}
       {!isLive && !needsOnboarding && <Header />}
+      {needsOnboarding && <WindowDragStrip />}
       {!isLive && !needsOnboarding && <UpdateBanner />}
       {!isLive && !needsOnboarding && <GameProfileBanner />}
       {showSetupReminder && <SetupReminderBanner />}

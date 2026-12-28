@@ -4,6 +4,7 @@ import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router
 import { Globe, User, Check, Moon, Sun } from "lucide-react";
 
 import { LmuWordmark } from "@/components/layout/LmuWordmark";
+import { dragWindowOnMove } from "@/components/layout/WindowControls";
 import { PlayLmuButton } from "@/components/layout/PlayLmuButton";
 import { COLOR_SCHEMES, useTheme } from "@/stores/theme";
 import { useAppStore } from "@/stores/app";
@@ -78,11 +79,16 @@ export function Header() {
   }, [pathname, search]);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/60 contrast:border-border contrast:bg-rail">
-      <div className="mx-auto flex h-14 max-w-[1800px] items-center gap-2 px-4 lg:gap-6">
+    <header data-tauri-drag-region="deep" className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/60 contrast:border-border contrast:bg-rail">
+      {/* Marge droite : place des boutons de la fenêtre (`WindowControls`), sauf si l'écran large la laisse déjà. */}
+      <div className="mx-auto flex h-14 max-w-[1800px] items-center gap-2 pl-4 pr-[max(1rem,calc(146px-max(0px,(100vw-1800px)/2)))] lg:gap-6">
         <NavLink
           to="/"
           onClick={clearPageSelections}
+          // Clic : accueil. Cliquer-glisser : déplace la fenêtre (pas le lien ni l'image).
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
+          onMouseDown={dragWindowOnMove}
           aria-label={t("header.home")}
           className="flex h-11 shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >

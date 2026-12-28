@@ -1478,6 +1478,10 @@ export default {
     button: "Aller à… (Ctrl+K)",
   },
   header: {
+    winMinimize: "Réduire",
+    winMaximize: "Agrandir",
+    winRestore: "Restaurer",
+    winClose: "Fermer",
     home: "LMU Stats Viewer · Accueil",
     searchList: "Rechercher…",
     playLmu: "Lancer Le Mans Ultimate",

@@ -160,6 +160,8 @@ export function Modal({
           }}
         >
           <DialogPrimitive.Title className="sr-only">{label}</DialogPrimitive.Title>
+          {/* L'en-tête est couvert : le haut du voile déplace la fenêtre à sa place. */}
+          <div data-tauri-drag-region aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-8" />
           <ModalSpeechScope target={content} enabled={speech}>
             <PanelContainerContext.Provider value={content}>{children}</PanelContainerContext.Provider>
           </ModalSpeechScope>

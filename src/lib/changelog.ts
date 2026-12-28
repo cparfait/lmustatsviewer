@@ -102,23 +102,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "voice",
             text: {
-              en: "Beep volume: new slider in Engineer / spotter › Sound and radio effect. Turn the voice down and still hear braking, shift and blind-spot beeps.",
-              fr: "Volume des bips : nouveau curseur dans Ingénieur / spotter › Son et effet radio. Baisse la voix, les bips de freinage, de rapports et d'angle mort restent audibles.",
-              es: "Volumen de los pitidos: nuevo control en Ingeniero / spotter › Sonido y efecto de radio. Baja la voz y sigue oyendo los pitidos de frenada, marchas y ángulo muerto.",
-              de: "Lautstärke der Pieptöne: neuer Regler unter Ingenieur / Spotter › Klang und Funkeffekt. Stimme leiser, Brems-, Schalt- und Toter-Winkel-Töne bleiben hörbar.",
-              it: "Volume dei bip: nuovo cursore in Ingegnere / spotter › Suono ed effetto radio. Abbassa la voce e senti ancora i bip di frenata, cambiata e angolo cieco.",
-              pt: "Volume dos bipes: novo controle em Engenheiro / spotter › Som e efeito de rádio. Abaixe a voz e continue ouvindo os bipes de frenagem, marchas e ponto cego.",
-            },
-          },
-          {
-            theme: "voice",
-            text: {
-              en: "Pit wall ambience: distant cars and a wheel gun behind the engineer's voice, never on urgent alerts. Adjust or turn off in Engineer / spotter › Sound and radio effect.",
-              fr: "Ambiance du stand : voitures au loin et pistolet à roues derrière la voix de l'ingénieur, jamais sur les alertes urgentes. À régler ou couper dans Ingénieur / spotter › Son et effet radio.",
-              es: "Ambiente del muro: coches a lo lejos y pistola de ruedas tras la voz del ingeniero, nunca en alertas urgentes. Ajústalo o quítalo en Ingeniero / spotter › Sonido y efecto de radio.",
-              de: "Boxenmauer-Atmosphäre: ferne Autos und Schlagschrauber hinter der Stimme des Ingenieurs, nie bei dringenden Warnungen. Regeln oder abschalten: Ingenieur / Spotter › Klang und Funkeffekt.",
-              it: "Atmosfera del muretto: auto in lontananza e pistola per le ruote dietro la voce dell'ingegnere, mai sugli avvisi urgenti. Si regola o disattiva in Ingegnere / spotter › Suono ed effetto radio.",
-              pt: "Ambiente do pit wall: carros ao longe e pistola de rodas atrás da voz do engenheiro, nunca em alertas urgentes. Ajuste ou desligue em Engenheiro / spotter › Som e efeito de rádio.",
+              en: "Beep volume has its own slider, and the pit wall has its ambience: distant cars, wheel gun, never on urgent alerts. Both in Engineer / spotter › Sound and radio effect.",
+              fr: "Les bips ont leur curseur de volume, et le stand son ambiance : voitures au loin, pistolet à roues, jamais sur l'urgent. Dans Ingénieur / spotter › Son et effet radio.",
+              es: "Los pitidos tienen su propio volumen y el muro su ambiente: coches a lo lejos, pistola de ruedas, nunca en lo urgente. En Ingeniero / spotter › Sonido y efecto de radio.",
+              de: "Eigener Lautstärkeregler für Pieptöne und Boxenmauer-Atmosphäre: ferne Autos, Schlagschrauber, nie bei Dringendem. Unter Ingenieur / Spotter › Klang und Funkeffekt.",
+              it: "I bip hanno il loro volume e il muretto la sua atmosfera: auto in lontananza, pistola per le ruote, mai sull'urgente. In Ingegnere / spotter › Suono ed effetto radio.",
+              pt: "Os bipes têm seu próprio volume e o pit wall seu ambiente: carros ao longe, pistola de rodas, nunca no urgente. Em Engenheiro / spotter › Som e efeito de rádio.",
             },
           },
           {
@@ -137,6 +126,17 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "changed",
         items: [
+          {
+            theme: "app",
+            text: {
+              en: "App window: the Windows title bar is gone. Minimize, maximize and close sit in the header; drag any empty part of it to move the window.",
+              fr: "Fenêtre de l'app : plus de barre de titre Windows. Réduire, agrandir et fermer sont dans l'en-tête ; tire une zone vide de l'en-tête pour déplacer la fenêtre.",
+              es: "Ventana de la app: sin barra de título de Windows. Minimizar, maximizar y cerrar están en la cabecera; arrastra una zona vacía de ella para mover la ventana.",
+              de: "App-Fenster: keine Windows-Titelleiste mehr. Minimieren, Maximieren und Schließen sitzen in der Kopfzeile; an einer freien Stelle ziehen verschiebt das Fenster.",
+              it: "Finestra dell'app: niente più barra del titolo di Windows. Riduci, ingrandisci e chiudi sono nell'intestazione; trascina una sua zona vuota per spostare la finestra.",
+              pt: "Janela do app: sem a barra de título do Windows. Minimizar, maximizar e fechar ficam no cabeçalho; arraste uma área vazia dele para mover a janela.",
+            },
+          },
           {
             theme: "community",
             text: {

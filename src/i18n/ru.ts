@@ -1637,6 +1637,10 @@ export default {
     button: "Перейти… (Ctrl+K)",
   },
   header: {
+    winMinimize: "Свернуть",
+    winMaximize: "Развернуть",
+    winRestore: "Восстановить",
+    winClose: "Закрыть",
     home: "LMU Stats Viewer · Главная",
     searchList: "Поиск…",
     playLmu: "Запустить Le Mans Ultimate",

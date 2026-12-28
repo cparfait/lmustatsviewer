@@ -19,7 +19,7 @@
         "minHeight": 720,
         "resizable": true,
         "fullscreen": false,
-        "decorations": true,
+        "decorations": false,
         "transparent": false,
         "shadow": true,
         "center": true,

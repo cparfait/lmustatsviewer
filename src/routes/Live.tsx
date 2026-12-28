@@ -61,6 +61,7 @@ import {
 import { useAppStore } from "@/stores/app";
 import { useLmuRunning } from "@/stores/lmuRunning";
 import { Header } from "@/components/layout/Header";
+import { WindowDragStrip } from "@/components/layout/WindowControls";
 
 import { LiveCoachPanel } from "@/components/AICoachPanel";
 import { CornerComparePanel } from "@/components/CornerComparePanel";
@@ -1079,10 +1080,13 @@ function Dashboard({
       {/* Hors session active (figé / pause / fin de course) : on remet le menu de
           navigation AU-DESSUS du voile (z-50 > z-40) pour pouvoir quitter la page
           Live sans être bloqué. Masqué pendant une session (mode immersif). */}
-      {overlay && (
+      {overlay ? (
         <div className="relative z-50">
           <Header />
         </div>
+      ) : (
+        // Pas dans l'aperçu (`hideFlagHalo`), affiché sous l'en-tête.
+        !hideFlagHalo && <WindowDragStrip />
       )}
 
       {/* Bandeau d'état (pause / fin de course) — bien visible : on assombrit le

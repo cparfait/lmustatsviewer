@@ -3,6 +3,68 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-28 (fenêtre blanche de l'app de dev) — Cache d'affichage abîmé
+
+- ❌ App de dev ouverte sur une page blanche, deux fois de suite. Page saine dans un navigateur ; dans l'app, `ERR_CACHE_READ_FAILURE` sur une partie des fichiers.
+- ✅ Cache de WebView2 vidé (et lui seul), page affichée, puis encore bonne après une relance normale. Cause probable, pas prouvée : l'app installée arrêtée net à la fermeture de l'onglet de terminal qui l'avait lancée. Les deux apps partagent le même dossier `EBWebView`.
+- ℹ️ Diagnostic : lancer avec `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`, puis lire les erreurs de la page.
+- ✅ Relecture complète des résultats à ce démarrage : `INDEX_LOGIC_VERSION` vaut 3 dans le code, 2 dans la 1.2.1. Base retrouvée à l'identique : 162 séances, 3 569 résultats, 14 323 tours.
+- ⚠️ Alterner app installée et app de dev relance cette relecture à chaque passage. En dev elle a tourné deux fois de suite (sans doute `StrictMode`).
+
+**Prochaine étape** : inchangée, rouler avec la vérification mémoire (entrée suivante).
+
+### 2026-12-28 (fenêtre) — Plus de barre de titre Windows
+
+- 📋 Demande de Cris : ne plus avoir la barre de fenêtre « qui fait vieille app ». Puis : pouvoir déplacer la fenêtre par le logo.
+- ✅ Barre retirée ; réduire, agrandir et fermer dans l'en-tête (`WindowControls.tsx`, D-118). La croix suit le même chemin qu'avant (zone de notification ou arrêt).
+- ✅ Déplacement par toute zone vide de l'en-tête et par le logo (simple clic : toujours l'accueil). Bande de 32 px au chargement, au premier lancement et en Live en piste.
+- ✅ Fenêtres de l'app ouvertes : les boutons restent cliquables sans les fermer, et le haut du voile déplace la fenêtre.
+- ✅ Changelog 1.2.2 déjà à 22 lignes : les deux lignes « voix » (volume des bips, ambiance du stand) sont fusionnées pour faire de la place.
+- ✅ Page Sessions regardée dans la vraie fenêtre de développement. Typage, lint, tests et comparaison avec le dernier commit OK.
+- ⏳ Pas essayés par l'assistant : les trois boutons, le déplacement, les bords, le Live en piste, la fenêtre à 1280 px (`VALIDATION-EN-JEU.md`).
+- ⚠️ Le choix de disposition de Windows 11 au survol d'Agrandir n'apparaît plus (Win+Z reste).
+
+**Prochaine étape** : Cris essaie les boutons et le déplacement, puis le Live en piste.
+
+### 2026-12-28 (scripts de vérification mémoire) — Attraper l'écriture fautive au prochain plantage
+
+- 📋 Demande de Cris : « Prépare les scripts ». Aucun code de l'app modifié.
+- ✅ `scripts/memcheck-on.ps1` : vérification mémoire de Windows (`GlobalFlag` 0x02000000, `PageHeapFlags` 3) et image mémoire complète (`DumpType` 2, deux au plus), pour `lmustatsviewer.exe` seul. Relancé pendant que l'app est ouverte, il dit si la vérification y tourne.
+- ✅ `scripts/memcheck-off.ps1` : retire ces réglages et eux seuls (marque `LmuMemcheck`), puis liste les images obtenues sans les effacer.
+- ✅ Essayés sur une clé d'essai de l'utilisateur : activer, deux fois, couper, deux fois, réglage d'un autre outil laissé en place, relance. Une faute volontaire que Windows laissait passer est arrêtée sur l'écriture. 145 tests Rust passés avec la vérification : 3,1 s au lieu de 2,6 s.
+- ✅ Vérification activée sur le PC de Cris à 10 h 45. App 1.2.1 installée ouverte sans le jeu, plus de 4 min : vérifiée, stable, 110 Mo, environ 0,5 % du processeur (fenêtre réduite).
+- ⚠️ À ce démarrage, Piper a dépassé son délai deux fois (8 s puis 20 s), cause non prouvée. Processeur à 100 % (exports vidéo). Hors de l'app, même vitesse avec et sans la vérification. Un retard pareil le 26/12, sans elle.
+- ⏳ Pas essayés : l'app avec le jeu, et couper la vérification pour de vrai.
+- ⚠️ L'image mémoire complète peut contenir les clés d'accès : ne pas la partager, ne pas la ranger dans le dépôt.
+
+**Prochaine étape** : la vérification est active ; Cris roule jusqu'au plantage, puis lance `memcheck-off.ps1`. Lire alors l'image dans `%LOCALAPPDATA%\CrashDumps`.
+
+### 2026-12-28 (Discord, hors dépôt) — L'espagnol revient, comme le français et l'anglais
+
+- 📋 Un membre a demandé un espace hispanophone ; Cris : « ajoute les rubriques espagnoles », « comme le fr et en ». Revient, pour l'espagnol seulement, sur la suppression du 15/12.
+- ✅ Catégorie espagnole : `los-boxes`, `ayuda`, `errores`, `sugerencias` (sujets en espagnol pour les trois derniers), et vocal `Español`.
+- ✅ Accueil : question « Langue ? / Language? / ¿Idioma? », réponse Español → catégorie + vocal + rôle @Español (il existait encore). Relu après rechargement : accueil actif, 15 salons attribuables sur 16.
+- ✅ Cris : « EN FR ES c'est moche », puis pas de drapeau espagnol, la langue étant aussi celle de l'Amérique du Sud → une couleur par langue : `⬜ ENGLISH`, `🟦 FRANÇAIS`, `🟥 ESPAÑOL`, sur les catégories et dans la question d'accueil. De toute façon, Windows affiche « GB » au lieu du drapeau dans les noms.
+- ✅ Accord de Cris (« Oui, complète ») : messages épinglés en espagnol dans `ayuda` et `errores` (repris de l'anglais, version d'exemple 1.2.1) ; `#rules` en espagnol renvoie aux salons espagnols ; fiche du serveur « FR/EN/ES ». Relu après rechargement.
+- ℹ️ Drapeaux laissés : `#rules`, espagnol compris (décision de Cris), sujets et messages épinglés français et anglais.
+- ⏳ Pas vu avec une vraie arrivée hispanophone. Guide du serveur (mot d'accueil, tâches) non relu : français et anglais seulement depuis le 15/12.
+
+**Prochaine étape** : vérifier à la première arrivée hispanophone, et relire le guide du serveur.
+
+### 2026-12-28 (plantage du 27/12) — Mémoire abîmée dans la 1.2.1 installée, cause non trouvée
+
+- 📋 Demande de Cris : « Cherche la cause ». Aucun code modifié.
+- ❌ **Fait** : la 1.2.1 installée s'est arrêtée le 27/12 à 19 h 21 min 20 s (`0xc0000374`), en ligne à l'Algarve, 46 s après l'accueil de la séance 5. Seul plantage natif consigné par Windows en 90 jours.
+- ✅ **Établi** (image mémoire `CrashDumps`) : type `0xd`, liste des blocs libres abîmée, donc écriture dans un bloc déjà rendu ou débordement du voisin. Le fil arrêté lisait `/rest/strategy/usagerealistic` (`lmu_rest.rs`) : il constate le dégât, rien n'indique qu'il l'a causé.
+- ✅ **Écartés, pas exécutés** : Vosk et Parakeet (aucun modèle installé), `hidapi` (bouton lu par `winmm`), atténuation du son du jeu (fil absent), tubes nommés de `mio` 1.2.0 (défaut réel, corrigé en 1.2.4, mais l'app n'en ouvre aucun).
+- ✅ **Sans alerte sous le tas de contrôle de Windows** (témoin fautif bien attrapé) : `winmm` (1,3 million de lectures), micro `cpal` (13 ouvertures), 447 des 525 tests Rust. Code `unsafe` de l'app relu : rien trouvé.
+- ⏳ **Pas écartés** : WebView2, modules de l'antivirus chargés dans l'app, DuckDB (peu probable : aucun fichier de télémétrie ce jour-là), et tout défaut qui demande le jeu en marche.
+- ⚠️ `wry` 0.55.1 a une faute mémoire à la fermeture d'une fenêtre (corrigée en 0.56.1). Aucun overlay actif dans les réglages, donc sans doute pas la cause ; à mettre à jour quand même.
+- ⚠️ Le binaire publié n'a pas ses symboles (`strip = true`) : noms de fonctions retrouvés à la main. Garder le `.pdb` de chaque version.
+- ℹ️ Une app lancée depuis Claude écrit `app.log` et `session.running` dans une copie à part (`Packages\Claude_…\LocalCache`) ; la base, elle, est la vraie. Lire le vrai journal depuis un terminal ordinaire.
+
+**Prochaine étape** : rouler avec la vérification mémoire de Windows (« page heap ») sur `lmustatsviewer.exe`, réglage administrateur à faire par Cris : elle arrête l'app sur l'écriture fautive.
+
 ### 2026-12-28 (corrections de l'audit) — 8 points graves et ordres au stand
 
 - 📋 Demande de Cris : « Corrige-les » (les 8 points 🔴 et les ordres au stand du rapport du jour).

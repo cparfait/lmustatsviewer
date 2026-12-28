@@ -1602,6 +1602,10 @@ export default {
     button: "Ga naar… (Ctrl+K)",
   },
   header: {
+    winMinimize: "Minimaliseren",
+    winMaximize: "Maximaliseren",
+    winRestore: "Herstellen",
+    winClose: "Sluiten",
     home: "LMU Stats Viewer · Home",
     searchList: "Zoeken…",
     playLmu: "Le Mans Ultimate starten",

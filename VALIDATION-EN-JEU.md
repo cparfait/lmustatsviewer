@@ -12,6 +12,14 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 28 décembre : fenêtre sans barre Windows
+
+- [ ] Réduire, agrandir, restaurer, fermer ; double-clic sur l'en-tête : agrandit.
+- [ ] Déplacer par une zone vide de l'en-tête et par le logo ; un simple clic sur le logo ouvre l'accueil.
+- [ ] Redimensionner par les bords ; fenêtre au plus étroit : le menu tient, rien sous les boutons.
+- [ ] Une fenêtre de l'app ouverte : réduire ne la ferme pas.
+- [ ] Live en piste : bande du haut libre, boutons sans rien cacher ; « Plein écran » les masque.
+
 ## 28 décembre : corrections de l'audit
 
 **Radio**

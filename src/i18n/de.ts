@@ -1477,6 +1477,10 @@ export default {
     button: "Gehe zu… (Strg+K)",
   },
   header: {
+    winMinimize: "Minimieren",
+    winMaximize: "Maximieren",
+    winRestore: "Wiederherstellen",
+    winClose: "Schließen",
     home: "LMU Stats Viewer · Startseite",
     searchList: "Suchen…",
     playLmu: "Le Mans Ultimate starten",

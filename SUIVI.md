@@ -167,6 +167,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-115 | Copies de la base : gardées tant qu'elles contiennent des séances perdues (2026-12-27) | [D-115-copies-de-la-base-gardees.md](docs/decisions/D-115-copies-de-la-base-gardees.md) |
 | D-116 | Serveur : bannissement qui tient, version du jeu confirmée à 20 pilotes, nouveau repère en anonyme (2026-12-27) | [D-116-serveur-bannissement-version-anonymat.md](docs/decisions/D-116-serveur-bannissement-version-anonymat.md) |
 | D-117 | Ordre du stand : il n'attend le « oui » qu'une fois relu (2026-12-28) | [D-117-ordre-ouvert-une-fois-relu.md](docs/decisions/D-117-ordre-ouvert-une-fois-relu.md) |
+| D-118 | Fenêtre sans la barre de titre de Windows : boutons dans l'en-tête (2026-12-28) | [D-118-fenetre-sans-barre-windows.md](docs/decisions/D-118-fenetre-sans-barre-windows.md) |
 
 ---
 
@@ -357,6 +358,7 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 
 - `vite.config.ts` fixe `strictPort: true` : si 5173 est occupé, Vite **échoue** au lieu de glisser sur 5174, et Tauri signale `beforeDevCommand` en erreur. Un `tauri dev` resté vivant garde le port : `netstat -ano | findstr :5173`, puis `taskkill /PID <pid> /T /F`. Tuer le seul `node vite.js` ne suffit pas — le CLI Tauri le relance ; il faut couper l'arbre depuis `npm run tauri dev`.
 - **`npm run dev:reset` / `npm run dev:clean`** (`scripts/dev-reset.ps1`) règlent les deux blocages de dev d'un coup : arrêt de l'app `target\debug\lmustatsviewer.exe` restée vive, arrêt des CLI `node`/`tauri` du dépôt, vérification du **verrou Windows** sur l'exécutable (une app en cours d'exécution ne peut pas être réécrite : cargo échoue alors en `os error 5` et `tauri dev` sort sans fenêtre), puis libération du port 5173. `dev:reset` enchaîne sur le lancement, `dev:clean` s'arrête après le nettoyage ; `-Force` n'est là que pour un port tenu par un processus étranger au dépôt (jamais tué par défaut). L'app installée n'est jamais touchée.
+- **Plantage « mémoire abîmée » (`0xc0000374`)** : `scripts/memcheck-on.ps1` active la vérification mémoire de Windows pour `lmustatsviewer.exe` (installée et dev), `scripts/memcheck-off.ps1` la coupe. Administrateur, à lancer par Cris. L'image mémoire complète va dans `%LOCALAPPDATA%\CrashDumps` : elle peut contenir des clés d'accès, jamais dans le dépôt.
 - Specs (`COACH-LIVE-SPEC.md`, `COMMUNITY-SPEC.md`, `PLAN-VOIX-PREPAREE.md`) : citées par le code Rust/TS, **ne pas les déplacer**.
 - Autre session ouverte sur le dépôt ? `SUIVI-JOURNAL.md` est le seul endroit où l'on ajoute — en tête, jamais à la fin.
 

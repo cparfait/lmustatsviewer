@@ -10,6 +10,7 @@ import { isTauri } from "./lib/api";
 import { installGlobalErrorLogging, startHeartbeat } from "./lib/frontGuard";
 import { i18nReady } from "./i18n";
 import { startDisplayScale } from "./lib/displayScale";
+import { mountWindowControls } from "./components/layout/WindowControls";
 import { applyStartTheme } from "./stores/theme";
 import "./index.css";
 
@@ -58,6 +59,7 @@ i18nReady.then(() => {
   } else {
     applyStartTheme();
     startDisplayScale();
+    mountWindowControls();
     root.render(
       <StrictMode>
         <BrowserRouter>

@@ -166,6 +166,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-114 | Carburant de départ : lu au tour 1 du fichier, ou inconnu (2026-12-27) | [D-114-carburant-de-depart-tour-1.md](docs/decisions/D-114-carburant-de-depart-tour-1.md) |
 | D-115 | Copies de la base : gardées tant qu'elles contiennent des séances perdues (2026-12-27) | [D-115-copies-de-la-base-gardees.md](docs/decisions/D-115-copies-de-la-base-gardees.md) |
 | D-116 | Serveur : bannissement qui tient, version du jeu confirmée à 20 pilotes, nouveau repère en anonyme (2026-12-27) | [D-116-serveur-bannissement-version-anonymat.md](docs/decisions/D-116-serveur-bannissement-version-anonymat.md) |
+| D-117 | Ordre du stand : il n'attend le « oui » qu'une fois relu (2026-12-28) | [D-117-ordre-ouvert-une-fois-relu.md](docs/decisions/D-117-ordre-ouvert-une-fois-relu.md) |
 
 ---
 
@@ -397,6 +398,7 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 25. Huit défauts relevés par lecture de code : corrigés, à essayer en jeu
 26. Idée pour plus tard : travail en équipe sur plusieurs PC (endurance)
 27. Mémoire du coach par circuit : faite (D-90), à essayer en jeu
+28. Audit du 2026-12-28 : [rapport](docs/audits/AUDIT-2026-12-28.md), 8 points graves et ordres au stand corrigés, le reste à faire
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

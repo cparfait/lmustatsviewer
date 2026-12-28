@@ -2939,6 +2939,8 @@ export default {
     pitReqShort: "Dat dekt {{n}} rondes, {{m}} te weinig: nog één stop",
     pitReqEnergyPct: "Het pitmenu van deze auto werkt met energiepercentage: geef me een percentage",
     pitReqNothingToAdd: "Niets toe te voegen: je hebt genoeg om te finishen",
+    pitReqNothingToRemove: "Niets weg te halen: er staat geen brandstof gepland voor de stop | Er valt niets weg te halen, geen brandstof gepland",
+    pitReqPartUnclear: "Ik begreep je niet over {{what}}: dat laat ik zo | Over {{what}} begreep ik je niet, daar verander ik niets aan",
     pitReqFuelFloor: "Het menu gaat niet onder {{n}} liter: als je geen brandstof wilt, stel het zelf in",
     pitReqNoCompound: "Geen {{what}} op deze auto",
     pitReqTyreStock: "Let op, nog maar {{n}} nieuwe banden",

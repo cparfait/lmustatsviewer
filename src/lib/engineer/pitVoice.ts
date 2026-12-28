@@ -20,7 +20,7 @@ import { appLog, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { chooseEnergy, energyItem, energyNeed, energyOptions } from "@/lib/pitMenu";
 import { computeStrategy, lapsBehindLeader, playerLapFraction } from "@/lib/strategy";
 import { energyPerLap } from "./answers";
-import { orderSize, parsePitOrder, pressUnitOf, type AdjustOrder, type AdjustPart, type PitOrder, type PressUnit, type Wheel } from "./pitRequest";
+import { orderSize, parsePitOrder, pressUnitOf, unclearParts, type AdjustOrder, type AdjustPart, type PitOrder, type PressUnit, type Wheel } from "./pitRequest";
 import { VariantPicker } from "./variants";
 import { playerAtWheel } from "./driverSwap";
 import { loadRatio, pickRatioOption, RATIO_MARGIN } from "./fuelRatio";
@@ -126,6 +126,8 @@ export interface PitCtx {
   stopRules?: RestPitRules | null;
   /** Ratio d'essence conseillé (mesuré en piste + marge), si connu. */
   ratioAdvised?: number | null;
+  /** Ordre relu qui attend encore le « oui » : « enlève 10 litres » part de lui, pas du menu. */
+  pending?: PitChange[];
 }
 
 // Options du menu : traduites dans la langue du jeu → `pitMenuText.ts`.
@@ -751,7 +753,7 @@ export async function preparePitCommand(
   data: LiveData | null,
   norm: string,
   t: TFunction,
-  o: { allowed: boolean; reserveLaps: number; lang?: string },
+  o: { allowed: boolean; reserveLaps: number; lang?: string; pending?: PitChange[] },
 ): Promise<{ text: string; changes?: PitChange[]; notes?: string }> {
   let menu: PitMenuItem[];
   try {
@@ -764,7 +766,7 @@ export async function preparePitCommand(
   if (notAtWheel(data)) return { text: notAtWheelText(t) };
   // « Annule le dernier ordre » : les réglages d'avant reviennent.
   if (cmd === "pitUndo") return lastUndo.length ? { text: "", changes: lastUndo } : { text: t("live.pitCmdNothingToUndo") };
-  if (cmd === "pitOrder") return preparePitRequest(parsePitOrder(norm, o.lang ?? "en"), menu, data, norm, t, o.reserveLaps);
+  if (cmd === "pitOrder") return preparePitRequest(parsePitOrder(norm, o.lang ?? "en"), menu, data, norm, t, o);
   if (cmd === "pitNextStop") return prepareNextStop(menu, data, t);
   const plan = planPitCommand(cmd, menu, pitCtxFrom(data, norm, o.reserveLaps));
   if ("error" in plan) {
@@ -772,7 +774,16 @@ export async function preparePitCommand(
       text: t(plan.error === "noItem" ? "live.pitCmdNoItem" : plan.error === "noData" ? "live.pitCmdNoData" : "live.pitCmdNoOption"),
     };
   }
-  return plan.note ? { text: "", changes: plan.changes, notes: notesText([{ key: plan.note }], t) } : { text: "", changes: plan.changes };
+  const notes: PitNote[] = plan.note ? [{ key: plan.note }] : [];
+  // « 40 litres et (…) les pneus » : le sujet pas compris est dit, au lieu d'être tu.
+  notes.push(...unclearNotes(parsePitOrder(norm, o.lang ?? "en"), norm, o.lang, t));
+  return notes.length ? { text: "", changes: plan.changes, notes: notesText(notes, t) } : { text: "", changes: plan.changes };
+}
+
+/** Remarque sur les sujets cités mais pas compris (rien n'y est changé). */
+function unclearNotes(order: PitOrder | null, norm: string, lang: string | undefined, t: TFunction): PitNote[] {
+  const parts = order && lang ? unclearParts(norm, order, lang) : [];
+  return parts.length ? [{ key: "live.pitReqPartUnclear", vars: { what: partsList(parts, t) } }] : [];
 }
 
 /** Réglages d'avant le dernier ordre écrit (« annule le dernier ordre »). */
@@ -980,7 +991,75 @@ function keepEnergy(ve: PitMenuItem, energyNow: number | null | undefined): PitC
   return below ? change(ve, below.index) : null;
 }
 
+/** Option prévue pour une ligne : celle de l'ordre en attente s'il la règle, sinon le menu. */
+const plannedIndex = (item: PitMenuItem, ctx: PitCtx): number => ctx.pending?.find((c) => c.name === item.name)?.index ?? item.current;
+
+/**
+ * « Enlève 10 litres », « 10 % de moins » : le niveau prévu (ordre en attente, sinon menu)
+ * moins la quantité, sans jamais descendre sous ce qu'il y aura à bord. Rien de prévu :
+ * on le dit, sans rien régler (audit du 28/12, R-8).
+ */
+function planLess(order: Extract<NonNullable<PitOrder["fuel"]>, { kind: "less" }>, menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan): void {
+  const nearest = <T extends { v: number }>(list: T[], target: number): T | null =>
+    list.length ? list.reduce((a, b) => (Math.abs(b.v - target) < Math.abs(a.v - target) ? b : a)) : null;
+  const ve = energyItem(menu);
+  if (ve) {
+    if (order.unit === "l") {
+      out.notes.push({ key: "live.pitReqEnergyPct" });
+      return;
+    }
+    const opts = energyOptions(ve).map((o) => ({ index: o.index, v: o.frac }));
+    const base = opts.find((o) => o.index === plannedIndex(ve, ctx))?.v ?? null;
+    const aboard = ctx.energyNow ?? 0;
+    if (base == null || base <= aboard + 1e-9) {
+      out.notes.push({ key: "live.pitReqNothingToRemove" });
+      return;
+    }
+    const target = base - order.value / 100;
+    if (target <= aboard) return planFuel({ kind: "none" }, menu, ctx, out);
+    const pick = nearest(opts.filter((o) => o.v < base - 1e-9), target);
+    if (!pick) {
+      out.notes.push({ key: "live.pitCmdNoOption" });
+      return;
+    }
+    out.changes.push(change(ve, pick.index));
+    const r = rangeNote(pick.v, ctx.energyPerLap, ctx, false, "pct");
+    if (r) out.notes.push(r);
+    return;
+  }
+  const fuel = items(menu, /^fuel:?$/i)[0];
+  if (!fuel) {
+    out.notes.push({ key: "live.pitCmdNoItem" });
+    return;
+  }
+  const relative = fuel.options.some((o) => /^\s*\+/.test(o));
+  const nums = numericOptions(fuel);
+  const now = ctx.fuelAtBox ?? ctx.fuelNow ?? 0;
+  const base = nums.find((o) => o.index === plannedIndex(fuel, ctx))?.v ?? null;
+  /** Litres que l'équipe mettrait aujourd'hui. */
+  const added = base == null ? 0 : relative ? base : base - now;
+  if (base == null || added <= 0.5) {
+    out.notes.push({ key: "live.pitReqNothingToRemove" });
+    return;
+  }
+  const less = order.unit === "l" ? order.value : ctx.capacityL ? (order.value / 100) * ctx.capacityL : null;
+  if (less == null) {
+    out.notes.push({ key: "live.pitCmdNoData" });
+    return;
+  }
+  if (added - less <= 0.5) return planFuel({ kind: "none" }, menu, ctx, out);
+  const pick = nearest(nums.filter((o) => o.v < base - 1e-9), base - less);
+  if (!pick) {
+    out.notes.push({ key: "live.pitCmdNoOption" });
+    return;
+  }
+  out.changes.push(change(fuel, pick.index));
+  const r = rangeNote(relative ? now + pick.v : Math.max(pick.v, now), ctx.fuelPerLap, ctx, false, "l");
+  if (r) out.notes.push(r);
+}
+
 function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan): void {
+  if (order.kind === "less") return planLess(order, menu, ctx, out);
   const ve = energyItem(menu);
   if (ve) {
     // Voiture à énergie virtuelle : le stand se règle en % d'énergie (niveau visé).
@@ -1407,7 +1486,7 @@ export async function preparePitOrderFrom(
   data: LiveData | null,
   norm: string,
   t: TFunction,
-  o: { allowed: boolean; reserveLaps: number },
+  o: { allowed: boolean; reserveLaps: number; lang?: string; pending?: PitChange[] },
 ): Promise<{ text: string; changes?: PitChange[]; notes?: string }> {
   let menu: PitMenuItem[];
   try {
@@ -1417,7 +1496,7 @@ export async function preparePitOrderFrom(
   }
   if (!o.allowed) return { text: t("live.pitCmdWritesOff") };
   if (notAtWheel(data)) return { text: notAtWheelText(t) };
-  return preparePitRequest(order, menu, data, norm, t, o.reserveLaps);
+  return preparePitRequest(order, menu, data, norm, t, o);
 }
 
 async function preparePitRequest(
@@ -1426,7 +1505,7 @@ async function preparePitRequest(
   data: LiveData | null,
   norm: string,
   t: TFunction,
-  reserveLaps: number,
+  o: { reserveLaps: number; lang?: string; pending?: PitChange[] },
 ): Promise<{ text: string; changes?: PitChange[]; notes?: string }> {
   if (!order) return { text: t("live.pitCmdNoOption") };
   // « Change 2 pneus » : quatre roues changées en silence serait faux ; on demande lesquels.
@@ -1436,10 +1515,13 @@ async function preparePitRequest(
     // « Je rentre » seul : accusé + programme du stand.
     return { text: [boxAck, describeMenu(menu, t)].filter(Boolean).join(". ") };
   }
-  const plan = planPitRequest(order, menu, pitCtxFrom(data, norm, reserveLaps), t);
+  const plan = planPitRequest(order, menu, { ...pitCtxFrom(data, norm, o.reserveLaps), pending: o.pending }, t);
+  plan.notes.push(...unclearNotes(order, norm, o.lang, t));
   const notes = [boxAck, notesText(plan.notes, t)].filter(Boolean).join(". ");
   if (!plan.changes.length) return { text: notes || t("live.pitCmdNoOption") };
-  return { text: "", changes: plan.changes, notes };
+  // « Enlève 10 litres » corrige l'ordre en attente : ses autres réglages restent.
+  const kept = order.fuel?.kind === "less" ? (o.pending ?? []).filter((p) => !plan.changes.some((c) => c.name === p.name) && !(order.tyres && pitPartOf(p.name) === "tyres")) : [];
+  return { text: "", changes: [...plan.changes, ...kept], notes };
 }
 
 /**

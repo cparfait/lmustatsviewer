@@ -16,4 +16,9 @@ ignore = [
   "RUSTSEC-2026-0545", # zip : entrées AES rendues sans contrôle d'authenticité
   "RUSTSEC-2026-0547", # zip : anciens formats (Shrink, Reduce, Implode), mémoire réservée d'avance
   "RUSTSEC-2026-0548", # zip : `ZipStreamReader`, noms d'entrées différents
+  # zbus 5 (corrigé en 6.9) : un message D-Bus peut couper un programme du bus. D-Bus est propre à
+  # Linux ; l'app n'est livrée que pour Windows, où zbus n'est pas compilé
+  # (`cargo tree --target x86_64-pc-windows-msvc -i zbus` : vide). Vient de tauri-plugin-opener et
+  # tauri-plugin-single-instance : à retirer dès qu'ils passent à zbus 6.9, ou si l'app sort sous Linux.
+  "RUSTSEC-2026-0724",
 ]

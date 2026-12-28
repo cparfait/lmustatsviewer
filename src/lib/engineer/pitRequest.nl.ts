@@ -183,7 +183,7 @@ export const PIT_NL: SlavicPit = {
   lex: {
     notOrder: new RegExp(
       `${ASK.source}` +
-        `|(^| )(?:als|indien|wanneer|mocht|zodra|tenzij|hoe|hoeveel|hoelang|wat(?! (?:meer|minder|hoger|lager|extra|lucht|druk|${FUEL})(?: |$))|welke?|waarom|waarmee|waar|wie|of(?! (?:nee|beter|liever|toch))|dat ik|misschien|eventueel|ik denk|denk je|denk jij|vind je|vind jij|volgens jou|raad je|stel je voor|zouden|zou(?! (?:graag|liever|het liefst))|advies|iemand|hij|zij|ze (?:hebben|rijden|zijn|staan|gaan|komen)|(?:de |het )?leiders?|koploper|teamgenoot|teammaat|ploegmaat|ploeggenoot|concurrent\\w*|tegenstander\\w*|achter (?:mij|me|ons)|(?:auto|wagen|gast|die) voor (?:mij|me|ons)|voor (?:mij|me) (?:zit|rijdt|heeft)|vorige|vorig|daarnet|daarstraks|zonet|het (?:nog )?(?:vol|uit)(?:houden)?|genoeg (?:is|hebben)|rijders?wissel|twijfel|twijfelen|vraag|\\d+ liters? minder|${FUEL} genoeg|genoeg$|(?:auto|wagen|gast|iemand) (?:links|rechts)\\w*)( |$)` +
+        `|(^| )(?:als|indien|wanneer|mocht|zodra|tenzij|hoe|hoeveel|hoelang|wat(?! (?:meer|minder|hoger|lager|extra|lucht|druk|${FUEL})(?: |$))|welke?|waarom|waarmee|waar|wie|of(?! (?:nee|beter|liever|toch))|dat ik|misschien|eventueel|ik denk|denk je|denk jij|vind je|vind jij|volgens jou|raad je|stel je voor|zouden|zou(?! (?:graag|liever|het liefst))|advies|iemand|hij|zij|ze (?:hebben|rijden|zijn|staan|gaan|komen)|(?:de |het )?leiders?|koploper|teamgenoot|teammaat|ploegmaat|ploeggenoot|concurrent\\w*|tegenstander\\w*|achter (?:mij|me|ons)|(?:auto|wagen|gast|die) voor (?:mij|me|ons)|voor (?:mij|me) (?:zit|rijdt|heeft)|vorige|vorig|daarnet|daarstraks|zonet|het (?:nog )?(?:vol|uit)(?:houden)?|genoeg (?:is|hebben)|rijders?wissel|twijfel|twijfelen|vraag|${FUEL} genoeg|genoeg$|(?:auto|wagen|gast|iemand) (?:links|rechts)\\w*)( |$)` +
         `|(^| )(?:toch|he|niet waar|of niet|of wel|niet dan)$` +
         `|(^| )(?:heb|hebt|heeft|hebben|had|hadden|ben|is|zijn|was|waren|werd|werden) (?:\\S+ )*(?:ge\\w+(?:d|t)|vervangen|genomen|gekozen|bijgevuld|volgetankt|hersteld|verwisseld)$` +
         `|^(?!(?:.* )?${ORDER_VERB}(?: |$)).*(?:^| )(?:heb|hebt|hebben|had)(?: |$)` +
@@ -229,7 +229,7 @@ export const PIT_NL: SlavicPit = {
       ["rr", wheel("rechts", "rechter", "achter")],
     ],
     keep: W(
-      `(?:geen|zonder) (?:(?:nieuwe|verse|andere|frisse|de|een|1|nieuw|te|om) )*(?:${TY}|bandenwissel|banden wissel|set|setje)(?: (?:te )?(?:wisselen|vervangen))?|niet ${FIT}(?: ${FILL_IN})* (?:${TY}|ze)|niet van banden wisselen|${TY} niet (?:te |laten )?${FIT_INF}|niet (?:te )?wisselen|dezelfde ${TY}|zelfde ${TY}|laat (?:(?:de|deze|mijn|die) )*${TY} (?:zitten|erop|staan|zo)`,
+      `(?:geen|zonder) (?:(?:nieuwe|verse|andere|frisse|de|een|1|nieuw|te|om) )*(?:${TY}|bandenwissel|banden wissel|set|setje)(?: (?:te )?(?:wisselen|vervangen))?|niet ${FIT}(?: ${FILL_IN})* (?:${TY}|ze)|niet van banden wisselen|${TY} niet (?:te |laten )?${FIT_INF}|niet (?:te )?wisselen|dezelfde ${TY}|zelfde ${TY}|raak (?:(?:de|deze|mijn|die) )*${TY} niet aan|(?:kom|zit) niet aan (?:(?:de|deze|mijn|die) )*${TY}|laat (?:(?:de|deze|mijn|die) )*${TY} (?:zitten|erop|staan|zo)`,
     ),
     compounds: [
       ["soft", W(SOFT)],

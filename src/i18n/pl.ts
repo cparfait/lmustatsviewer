@@ -3016,6 +3016,8 @@ export default {
     pitReqShort: "Pokrywasz {{n}} okrążeń, zabraknie {{m}} okrążeń: jeden postój więcej",
     pitReqEnergyPct: "W tym samochodzie boks ustawia się w procentach energii: podaj mi procent",
     pitReqNothingToAdd: "Nie trzeba nic dodawać: masz wystarczająco do końca",
+    pitReqNothingToRemove: "Nie ma czego ująć: na postój nie zaplanowano tankowania | Nic do ujęcia, tankowania nie ma w planie",
+    pitReqPartUnclear: "Nie zrozumiałem: {{what}}. Tego nie zmieniam | {{what}}: nie zrozumiałem, zostawiam bez zmian",
     pitReqFuelFloor: "Menu nie schodzi poniżej {{n}} litrów. Jeśli nie chcesz paliwa, ustaw to sam",
     pitReqNoCompound: "Brak w tym samochodzie: {{what}}",
     pitReqTyreStock: "Uwaga, zostało tylko {{n}} nowych opon",

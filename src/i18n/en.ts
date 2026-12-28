@@ -2736,6 +2736,8 @@ export default {
     pitReqShort: "That covers {{n}} laps, {{m}} short: one more stop",
     pitReqEnergyPct: "This car's pit menu works in energy percent: give me a percentage",
     pitReqNothingToAdd: "Nothing to add: you've got enough to finish",
+    pitReqNothingToRemove: "Nothing to take off: no refuelling is planned for the stop | There's nothing to remove, no refuelling planned",
+    pitReqPartUnclear: "I didn't get what you said about {{what}}: I'm leaving that alone | Not sure about {{what}}, so I'm not changing that",
     pitReqFuelFloor: "The menu won't go below {{n}} litres: if you want no fuel, set it yourself",
     pitReqNoCompound: "No {{what}} on this car",
     pitReqTyreStock: "Careful, only {{n}} new tyres left",

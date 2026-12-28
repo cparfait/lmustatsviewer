@@ -17,8 +17,8 @@
  *  3. **Enrichit** chaque virage : marqueur (m si parseable, mais **jamais** une
  *     coordonnée piste absolue — les panneaux n'en ont pas, §3.3/§3.4.3), plage
  *     de vitesse entrée→apex, rapport, trail détecté, tip FR/EN.
- *  4. **Mappe** les virages macro sur les fenêtres de la réf dense (§4.2) par
- *     alignement ordinal monotone — matière des **callouts prédictifs** (§8,
+ *  4. **Mappe** les virages macro sur les fenêtres du tour (§4.2) par la position des
+ *     virages officiels du circuit — matière des **callouts prédictifs** (§8,
  *     mode Découverte/Drill), câblés en P3.3.
  *
  * Module **pur** (aucune dépendance React/Tauri) → rejouable et testable (§14).
@@ -26,6 +26,7 @@
 
 import { BRAKING_GUIDE, type BrakingCorner, type BrakingRef } from "@/lib/ai/knowledge/braking-guide-data";
 import { matchBrakingClass, matchBrakingTrackId } from "@/lib/ai/knowledge/braking-guide";
+import { MATCH_M, nearestCorner, type NamedCorner } from "@/lib/engineer/cornerVoice";
 import type { CoachWindow } from "./windows";
 
 // ── Parsing des numéros de virage ────────────────────────────────────────────
@@ -53,11 +54,6 @@ export function parseCornerNumber(raw: string): ParsedTurn | null {
     return null;
   }
   return { start, end, suffix: m[2] ?? null };
-}
-
-/** Position ordinale d'une plage : milieu (`T2-T9` → 5,5) pour l'alignement. */
-function turnMidpoint(p: ParsedTurn): number {
-  return p.end != null ? (p.start + p.end) / 2 : p.start;
 }
 
 // ── Parseurs de champs (marqueur, vitesse, rapport, trail) ────────────────────
@@ -232,7 +228,7 @@ export function macroForCombo(args: {
   return guideMacroCorners(trackId, classId);
 }
 
-// ── Mapping ordinal macro → fenêtres de la réf dense (§4.2) ───────────────────
+// ── Rattachement macro → fenêtres de la réf dense, par position (§4.2) ─────────
 
 /** Association d'un virage macro à une fenêtre de la réf (ou aucune). */
 export interface MappedMacro {
@@ -244,52 +240,110 @@ export interface MappedMacro {
 }
 
 /**
- * Apparie les virages macro (ordonnés) aux fenêtres de la réf (ordonnées),
- * par **alignement monotone** sur la position normalisée : le guide ne couvre
- * qu'un sous-ensemble des virages, et les marqueurs n'ont **pas** de coordonnée
- * piste (§3.3) → on ne peut aligner que l'*ordre*, pas des distances absolues.
- *
- * Heuristique (documentée comme telle) : chaque virage macro vise la fenêtre la
- * plus proche en position relative (n° de virage / n° max ↔ apexDist / apexMax),
- * sans jamais reculer (monotone). Une fenêtre déjà prise n'est pas réutilisée.
- * Sert les callouts prédictifs quand une réf existe (P3.3) ; la Découverte pure
- * (sans réf → sans fenêtre) délivrera sur les virages détectés à la volée.
+ * Virage du guide → virage de la fiche officielle (`cornerNames.ts`), par circuit : un nom
+ * de la fiche, ou `#n` quand la fiche ne nomme pas ce virage. Les deux sources ne comptent
+ * pas pareil (Le Mans : Indianapolis = T15 dans le guide, 20 et 21 sur la carte) : le
+ * numéro seul ne suffit jamais. Un virage dont la correspondance n'est pas sûre (« Stavelot »
+ * à Spa, que la fiche nomme Campus et Paul Frère) est absent : il ne sera pas annoncé.
  */
-export function mapMacroToWindows(corners: MacroCorner[], windows: CoachWindow[]): MappedMacro[] {
-  if (windows.length === 0) {
-    return corners.map((corner) => ({ corner, windowIndex: null, corner_uid: null }));
-  }
-  const maxTurn = Math.max(1, ...corners.map((c) => c.parsed.end ?? c.parsed.start));
-  const maxApex = Math.max(1, ...windows.map((w) => w.apexDist));
-  const winPos = windows.map((w) => w.apexDist / maxApex);
+export const GUIDE_TO_OFFICIAL: Record<string, Record<string, readonly string[]>> = {
+  "le-mans": {
+    "T1-T2": ["Chicane Dunlop"],
+    "T3-T4": ["Esses de la Forêt"],
+    T5: ["Tertre Rouge"],
+    "T8-T9": ["Chicane 1"],
+    "T11-T12": ["Chicane 2"],
+    T13: ["Mulsanne"],
+    T15: ["Indianapolis"],
+    T17: ["Arnage"],
+    "T20-T26": ["Virages Porsche"],
+    "T32-T33": ["Chicane Ford"],
+  },
+  monza: {
+    "T1-T2": ["Prima Variante"],
+    "T3-T4": ["Curva Biassono"],
+    "T5-T6": ["Variante della Roggia"],
+    T7: ["Lesmo 1"],
+    T8: ["Lesmo 2"],
+    "T9-T10": ["Variante Ascari"],
+    T11: ["Curva Alboreto"],
+  },
+  spa: {
+    T1: ["La Source"],
+    "T3-T5": ["Eau Rouge", "Raidillon"],
+    "T7-T8": ["Les Combes"],
+    T11: ["Bruxelles"],
+    T13: ["Pouhon"],
+    T17: ["Blanchimont"],
+    "T18-T19": ["Chicane"],
+  },
+  imola: {
+    "T1-T2": ["Variante Tamburello"],
+    "T3-T4": ["Variante Villeneuve"],
+    T5: ["Tosa"],
+    T7: ["Piratella"],
+    "T11-T12": ["Acque Minerali"],
+    // Renommée Curva Gresini.
+    "T14-T15": ["Curva Gresini"],
+    "T17-T18": ["Rivazza"],
+  },
+  "road-atlanta": { T1: ["#1"], T2: ["#2"], T5: ["#5"], T6: ["#6"], T7: ["#7"], T10A: ["#10A"], T12: ["#12"] },
+  daytona: { T1: ["#1"], T3: ["International Horseshoe"], T4: ["#4"], T5: ["#5"], "T8-T11": ["Le Mans Chicane"] },
+  "laguna-seca": { T2: ["Andretti Hairpin"], T3: ["#3"], T5: ["#5"], T6: ["#6"], T9: ["Rainey Curve"], T11: ["#11"] },
+  "long-beach": {
+    T1: ["#1"],
+    "T2-T3": ["Fountain"],
+    T4: ["#4"],
+    T5: ["#5"],
+    T6: ["#6"],
+    T8: ["#8"],
+    T9: ["#9"],
+    T10: ["#10"],
+    T11: ["Hairpin"],
+  },
+};
 
-  const result: MappedMacro[] = [];
-  let cursor = 0; // 1ʳᵉ fenêtre encore disponible (garantit la monotonie)
-  for (let i = 0; i < corners.length; i++) {
-    const corner = corners[i];
-    const target = turnMidpoint(corner.parsed) / maxTurn;
-    // Réserve une fenêtre pour chacun des virages restants : sans ce plafond, le
-    // glouton peut sauter une fenêtre et échouer à en attribuer une au dernier.
-    const remaining = corners.length - i - 1;
-    const maxJ = windows.length - 1 - remaining;
-    let bestIdx = -1;
-    let bestGap = Infinity;
-    for (let j = cursor; j <= maxJ; j++) {
-      const gap = Math.abs(winPos[j] - target);
-      if (gap < bestGap) {
+/**
+ * Rattache chaque virage du guide à la zone de freinage qui y mène, par **position** : le
+ * repère officiel du même virage (`officialCornerDists`, contrôlé sur le tracé du jeu), puis
+ * la fenêtre dont le sommet en est à moins de `MATCH_M`. Pour une série (« Virages
+ * Porsche »), le premier virage de la série qui a sa fenêtre.
+ *
+ * Avant, l'ordre et la proportion « numéro / dernier numéro » servaient de position : la
+ * moitié des noms était fausse au Mans, trois sur sept à Monza (audit du 28/12, A-2).
+ * Correspondance ou position inconnue : pas de nom, plutôt qu'un faux.
+ */
+export function mapMacroToWindows(
+  trackId: string | null,
+  corners: MacroCorner[],
+  windows: CoachWindow[],
+  official: readonly NamedCorner[],
+  lapLen: number,
+): MappedMacro[] {
+  const table = trackId ? GUIDE_TO_OFFICIAL[trackId] : undefined;
+  const taken = new Set<number>();
+  return corners.map((corner) => {
+    const refs = table?.[corner.number] ?? [];
+    for (const c of official) {
+      if (!refs.some((r) => (r.startsWith("#") ? c.n === r.slice(1) : c.name === r))) continue;
+      let best = -1;
+      let bestGap = MATCH_M;
+      windows.forEach((w, i) => {
+        if (taken.has(i)) return;
+        const raw = Math.abs(w.apexDist - c.dist);
+        const gap = lapLen > 0 ? Math.min(raw, lapLen - raw) : raw;
+        if (gap > bestGap) return;
+        // Un autre virage officiel est plus près de cette fenêtre : elle est à lui.
+        if (nearestCorner(official as NamedCorner[], w.apexDist, lapLen) !== c) return;
+        best = i;
         bestGap = gap;
-        bestIdx = j;
-      }
+      });
+      if (best < 0) continue;
+      taken.add(best);
+      return { corner, windowIndex: best, corner_uid: windows[best].corner_uid };
     }
-    if (bestIdx >= 0) {
-      result.push({ corner, windowIndex: bestIdx, corner_uid: windows[bestIdx].corner_uid });
-      cursor = bestIdx + 1;
-    } else {
-      // Plus de virages macro que de fenêtres : celui-ci reste sans ancre.
-      result.push({ corner, windowIndex: null, corner_uid: null });
-    }
-  }
-  return result;
+    return { corner, windowIndex: null, corner_uid: null };
+  });
 }
 
 // ── Validation de la table de correction (= filet contre la dérive des données) ─

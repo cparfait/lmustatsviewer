@@ -4,6 +4,10 @@
 > se font dans `SUIVI.md` §7 ; ce fichier garde le détail et l'historique de chaque point.
 > Marqueurs : ⏳ ouvert · ✅ fait · 🔴 risque/danger · ℹ️ information · 🔒 verrouillé.
 
+- ⏳ **Audit du 2026-12-28** — [rapport](../audits/AUDIT-2026-12-28.md). Les 8 points graves et les ordres au stand (R-5 à R-9) sont corrigés. À faire :
+  1. ⏳ Le reste du rapport : R-10 à R-19, E-1, C-2 à C-8, A-4 à A-15, B-1, tests et code mort. Essais en piste : `VALIDATION-EN-JEU.md`, section du 28 décembre.
+  2. ⏳ Deux choix de Cris, §8 : erreur répétée à chaque tour (A-4), deux ordres de stand de suite.
+  3. ⏳ À confirmer en jeu : stands fermés (R-14), dernier choc gardé par le jeu (A-5), distance négative avant la ligne (C-8).
 - ✅ **Audit du 2026-12-27** — [rapport](../audits/AUDIT-2026-12-27.md) corrigé le jour même. Reste :
   1. ⏳ Déployer le serveur (migration 15, D-116) **avant** de publier la 1.2.2 : d'ici là, passer en anonyme garde l'ancien repère.
   2. ⏳ Essais en piste : `VALIDATION-EN-JEU.md`, section du 27 décembre.

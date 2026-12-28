@@ -32,6 +32,7 @@ import { TableTitle } from "@/components/TableTitle";
 import { ClassBadge } from "@/components/ClassBadge";
 import { Tip } from "@/components/ui/tooltip";
 import { CarLogo } from "@/components/CarLogo";
+import { gapsToLeader } from "@/lib/leaderGaps";
 import { loadEventLocator, trackLimitLap, type EventLocator } from "@/lib/eventLocator";
 import { finishStatusLabel, settingLabel } from "@/lib/finishStatus";
 import { CarNumber } from "@/components/CarNumber";
@@ -2686,19 +2687,8 @@ function ComparisonTab({
     [results]
   );
 
-  const cumulByDriver = useMemo(() => {
-    const map = new Map<string, number[]>();
-    for (const [d, laps] of lapsByDriver) {
-      const cumul: number[] = [];
-      let sum = 0;
-      for (const l of laps) {
-        sum += l.lap_time ?? 0;
-        cumul.push(sum);
-      }
-      map.set(d, cumul);
-    }
-    return map;
-  }, [lapsByDriver]);
+  // Heures de fin de tour, pas la somme des chronos (`leaderGaps.ts`).
+  const gaps = useMemo(() => gapsToLeader(lapsByDriver), [lapsByDriver]);
 
   const colorOf = (name: string) =>
     COMPARE_COLORS[slots.indexOf(name)] ?? COMPARE_COLORS[0];
@@ -2714,10 +2704,6 @@ function ComparisonTab({
   const chartData = useMemo(() => {
     const rows: Record<string, number | null>[] = [];
     for (let i = 0; i < maxLaps; i++) {
-      let leader = Infinity;
-      for (const cumul of cumulByDriver.values()) {
-        if (cumul[i] != null) leader = Math.min(leader, cumul[i]);
-      }
       const row: Record<string, number | null> = { lap: i + 1 };
       for (const d of selected) {
         const laps = lapsByDriver.get(d) ?? [];
@@ -2727,17 +2713,13 @@ function ComparisonTab({
         } else if (chartMode === "lap") {
           row[d] = lap?.lap_time ?? null;
         } else {
-          const cumul = cumulByDriver.get(d);
-          row[d] =
-            cumul && cumul[i] != null && leader !== Infinity
-              ? Number((cumul[i] - leader).toFixed(3))
-              : null;
+          row[d] = (lap && gaps.get(d)?.get(lap.lap_num)) ?? null;
         }
       }
       rows.push(row);
     }
     return rows;
-  }, [maxLaps, selected, chartMode, lapsByDriver, cumulByDriver]);
+  }, [maxLaps, selected, chartMode, lapsByDriver, gaps]);
 
   if (isPractice) {
     return (

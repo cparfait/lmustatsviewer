@@ -12,6 +12,30 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 28 décembre : corrections de l'audit
+
+**Radio**
+- [ ] « Le moteur coupe » : l'ingénieur continue de parler. « Coupe » ou « tais-toi s'il te plaît » : il se tait.
+- [ ] « Je rentre quand ? », « je rentre ou je reste dehors ? » : une réponse, et les rappels d'arrêt continuent.
+- [ ] « Combien de tours je peux faire ? » : l'autonomie, pas la fin de course.
+- [ ] Deux neutralisations à quelques tours d'écart : « drapeau vert » et le conseil d'arrêt sont dits les deux fois.
+
+**Ordres au stand** (regarder le menu du jeu)
+- [ ] « Mets 40 litres » au freinage, puis « reçu » tout de suite : rien n'est écrit avant la relecture.
+- [ ] « Mets 40 litres », puis « enlève 10 litres », puis « oui » : 10 litres de moins au menu.
+- [ ] « Mets 40 litres et change pas les pneus » : les pneus restent sur « pas de changement ».
+- [ ] « Mets 20 litres », puis « annule tout » : annulé, et un « oui » ensuite n'écrit rien.
+
+**Coach**
+- [ ] Le Mans, Monza ou Spa sans tour de référence : le nom dit est celui du virage qui arrive.
+- [ ] Freiner plus tard que la référence en gagnant du temps : aucun « freine plus tôt ».
+- [ ] Page Live, deux questions à l'IA à dix tours d'écart : la seconde réponse parle du tour en cours.
+
+**Écran**
+- [ ] Sessions › une course avec un tour sans chrono : l'« Écart au leader » ne fait plus de saut d'un tour.
+
+---
+
 ## 27 décembre : corrections de l'audit
 
 **Radio**

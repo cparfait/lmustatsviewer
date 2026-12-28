@@ -3,6 +3,34 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-28 (corrections de l'audit) — 8 points graves et ordres au stand
+
+- 📋 Demande de Cris : « Corrige-les » (les 8 points 🔴 et les ordres au stand du rapport du jour).
+- ✅ Commandes à la voix (R-1 à R-3) : une commande doit couvrir la phrase entière, politesses comprises. Les questions « je rentre quand », « box or stay out » (`boxOrStay.ts`) et l'autonomie ont leur réponse, en 9 langues.
+- ✅ Ordres au stand (R-5 à R-9) : l'ordre ne s'ouvre qu'une fois relu (D-117) ; « enlève 10 litres » retire (`fuelLess.ts`) ; refus compris ; pièce citée mais pas comprise signalée ; le ratio proposé ne remplace plus l'ordre du pilote.
+- ✅ Annonces (R-4) : `repeatS` dans l'arbitre. Deux neutralisations rejouées : relance et conseil dits les deux fois.
+- ✅ Écart au leader (C-1) : `leaderGaps.ts`, d'après l'heure de fin de tour. Spa : 52,27 s affichées, 52,27 s officielles.
+- ✅ Coach (A-1 à A-3) : données du moment à chaque question en direct (`liveTurns.ts`) ; virage nommé d'après sa position officielle, sinon pas nommé ; conseil de rythme seulement si le virage coûte au moins 0,05 s.
+- ✅ Tests : nouvelle suite `audit2812.suite.ts`. App 40 526 / 0, typage OK, lint 0 erreur, 79 752 questions à la voix sans réponse changée (1 nouvellement comprise). Rust et serveur non relancés : aucun de leurs fichiers n'a changé.
+- ⚠️ Trois anciens tests changés, que la comparaison avec le dernier commit signale donc (écarts voulus). Deux du coach (`coach.suite.ts`) : leur mesure décalait le freinage sans perdre de temps, cas que A-3 rend muet exprès ; ils ont maintenant 0,2 s de perte. Un en néerlandais (`dutchOrders.suite.ts`) : « Tank 20 liter minder » était refusé faute de savoir retirer ; il retire maintenant 20 litres.
+- ⏳ Rien essayé en jeu, à l'écran, ni avec de vraies voix ou une vraie IA : `VALIDATION-EN-JEU.md`, section du 28 décembre.
+- ℹ️ Limites connues : rapport, §0.
+
+**Prochaine étape** : essais en piste, puis R-10 à R-15 (annonces perdues) et E-1 avec C-2 (énergie). Deux choix attendent Cris, §8 du rapport.
+
+### 2026-12-28 (audit complet) — Calculs, Coach IA, ingénieur, marché, code mort, tests
+
+- 📋 Demande de Cris : « Fais un audit complet de l'app ». Lecture seule, aucun code modifié. Rapport : `docs/audits/AUDIT-2026-12-28.md`.
+- ✅ Tests : app 40 234 / 0, Rust 513 / 0, serveur 131 / 0, typage et lint OK, 79 752 questions à la voix sans réponse changée.
+- ❌ 8 points 🔴 : « le moteur coupe » éteint l'ingénieur (R-1), questions prises pour des décisions (R-2), autonomie confondue avec la fin de course (R-3), relance muette à la seconde neutralisation (R-4), « Écart au leader » faux dans 31 courses sur 40 (C-1), IA en direct sur de vieilles données (A-1), noms de virages faux sans référence (A-2), « freine plus tôt » à un pilote qui gagne du temps (A-3).
+- ⚠️ Base réelle : 9 jours de séances ne sont que dans `lmu_cache.db-wal`. Ne jamais copier `lmu_cache.db` seul (B-1).
+- ⚠️ Un test instable quand le PC est chargé : `radioFlow.suite.ts` (T-1).
+- ℹ️ Code mort : peu de chose (un composant 3D, un module vocal, 5 commandes Rust, environ 132 textes).
+- ℹ️ Comparaison avec le marché : fichier local dans `docs/prive/`, non commité.
+- ⏳ Rien essayé en jeu, à l'écran, ni avec de vraies voix ou une vraie IA.
+
+**Prochaine étape** : accord de Cris pour corriger, en commençant par les commandes et ordres à la voix (R-1 à R-9, R-15). Deux choix à faire, §8 du rapport.
+
 ### 2026-12-27 (McLaren, bas de caisse en carbone) — 5 livrées refaites, doublons supprimés, site à jour
 
 - ✅ Remarque de Cris : la lame horizontale du bas de caisse des McLaren était peinte. Elle est maintenant en carbone, les flancs gardent leur couleur (règle valable pour toutes les livrées).

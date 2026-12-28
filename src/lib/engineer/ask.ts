@@ -71,7 +71,7 @@ import { FOLLOW_UP_S, followUp, hasPronoun, splitQuestions, type LastAsk } from 
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { coachRecentDiagnostics } from "@/lib/coach";
 import { commandFromPhrases, isAction, noOrWrong } from "@/lib/engineer/commandPick";
-import { pitOrderAnswer } from "@/lib/engineer/answerPick";
+import { pitOrderAnswer, refusesOrder } from "@/lib/engineer/answerPick";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { KIND_FACTS, MAX_FACTS, factsBlock } from "@/lib/ai/facts";
 import { driverRadio } from "./driverRadio";
@@ -82,6 +82,7 @@ import {
   changesLabel,
   preparePitCommand,
   preparePitOrderFrom,
+  type PitChange,
   type PitCmd,
 } from "@/lib/engineer/pitVoice";
 import { mentionsPit, orderSize, parsePitOrder, parsePitOrderJson } from "@/lib/engineer/pitRequest";
@@ -89,8 +90,8 @@ import { plannedPitLap } from "@/lib/engineer/pitWindow";
 import { MAX_LAP_REPORTS, parseLapReport, stopCandidates } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
-import { openPitOrder, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
-import { cancelHeldAnswer, holdAnswer, shouldHold } from "@/lib/engineer/answerHold";
+import { dropPitOrder, openPitOrder, orderClockS, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
+import { cancelHeldAnswer, heldOrder, holdAnswer, shouldHold, type HeldOrder } from "@/lib/engineer/answerHold";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
 import { citedCorner, cornerHere, findCorner, metresToExit, nextCorner, parseCornerCommand, trackCornerList, type TrackCorner } from "@/lib/engineer/cornerMute";
 import { useMutedCorners } from "@/lib/engineer/mutedCornerStore";
@@ -467,11 +468,18 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
   /** Juron + demande : nom du pilote, pour que l'IA fasse elle-même la remarque. */
   let insultName = "";
   let spokenReply = (text: string) => text;
-  const say = (answer: string, via: AskResult["via"], clip?: FirstRunReply, recompute?: () => Promise<string>): AskResult => {
+  /** « Non, … » dit devant un ordre en attente : l'annulation est dite avant la réponse. */
+  let orderDropped = "";
+  const say = (answer: string, via: AskResult["via"], clip?: FirstRunReply, recompute?: () => Promise<string>, order?: HeldOrder): AskResult => {
+    // Relecture d'ordre encore retenue par le freinage : elle part avec cette réponse,
+    // sinon l'ordre disparaîtrait sans un mot. Un nouvel ordre la remplace.
+    const kept = order || gone() || o.dryRun || !answer ? null : heldOrder();
+    const readBack = order ?? kept;
+    const whole = (a: string) => [orderDropped, a, kept?.text ?? ""].filter(Boolean).join(". ");
     // Réponse de l'IA : elle a déjà fait sa remarque (consigne `insultJabBrief`).
-    const text = answer && insultPrefix && via !== "ai" ? `${insultPrefix} ${answer}` : answer;
+    const text = answer ? `${insultPrefix && via !== "ai" ? `${insultPrefix} ` : ""}${whole(answer)}` : answer;
     // Nouvelle réponse : celle qui attendait le freinage n'a plus lieu d'être.
-    cancelHeldAnswer();
+    if (!gone()) cancelHeldAnswer();
     // Journal : chaque réponse de l'ingénieur (celles du paquet de voix n'étaient pas
     // tracées : « Répare tout » sans réponse visible en relisant la séance). L'IA a sa ligne.
     if (!o.dryRun && text && via !== "ai")
@@ -485,25 +493,39 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
       const spoken = spokenReply(text);
       if (!clip && !(split && via === "ai") && shouldHold(engineer.driver, spoken, Date.now())) {
         // Ne finirait pas avant le freinage : accusé bref, réponse (recalculée) ensuite.
+        // Ordre du stand : il ne s'ouvre qu'à la relecture (« reçu » d'ici là n'écrit rien),
+        // et l'ordre d'avant, que le pilote vient de remplacer, ne vaut plus.
+        if (order) dropPitOrder("ordre remplacé par un plus récent");
         announceAnswer(radioLine(t, "live.spAfterBraking"), lang);
         holdAnswer({
           text: spoken,
           snapshot: () => engineer.driver,
           speak: (s) => announceAnswer(s, lang),
-          recompute: recompute ? () => recompute().then(spokenReply) : undefined,
-          gone,
+          recompute: recompute ? () => recompute().then((a) => (a ? spokenReply(whole(a)) : "")) : undefined,
+          // Une relecture d'ordre survit à la question suivante (« ok », « reçu »).
+          gone: readBack ? undefined : gone,
+          order: readBack ?? undefined,
         });
       } else if (clip) {
         cancelSpeech();
         void playFirstRunReply(clip, lang, text).then((played) => {
           if (!played && !gone()) announceLocal(text, lang);
         });
-      } else if (split && via === "ai") deliverRadio(spokenReply(text), lang, gone);
-      else announceAnswer(spokenReply(text), lang);
+      } else {
+        readBack?.open();
+        if (split && via === "ai") deliverRadio(spoken, lang, gone);
+        else announceAnswer(spoken, lang);
+      }
       toastSuccess(text);
       void emit("coach-voice", { question: heard, answer: text });
     }
     return sample ? { text, via, sample } : { text, via };
+  };
+
+  /** Relit un ordre du stand : il attend le « oui » à partir de l'instant où il est relu. */
+  const sayOrder = (changes: PitChange[], lap: number, notes?: string): AskResult => {
+    const text = confirmText(t, changesLabel(changes, t), notes);
+    return say(text, "command", undefined, undefined, { text, changes, open: () => openPitOrder(changes, lap, notes) });
   };
 
   // Dictée parasite (« euh » seul, « merci d'avoir regardé » inventé sur un bruit) :
@@ -748,6 +770,36 @@ What the driver said: "${free}"`,
     void appLog.write("info", "voice", `entendu « ${heard} »${listed} → ${r.intent ?? (r.guess ? `? ${r.guess}` : "rien")}`).catch(() => {});
   }
 
+  // Un ordre relu (ou dont la relecture attend la fin du freinage) et une phrase qui
+  // commence par un refus : l'ordre est abandonné tout de suite.
+  {
+    const held = !o.dryRun ? heldOrder() : null;
+    const waiting = !o.dryRun && engineer.pitOrders.waiting;
+    // « Annule le dernier ordre » vise d'abord celui qui attend encore.
+    if (waiting && r.intent === "pitUndo") r = { ...r, intent: "no" };
+    if (held && (r.intent === "yes" || r.intent === "ackBox" || r.intent === "thanks" || pitOrderAnswer(norm) === "yes")) {
+      // « Reçu » répond à « je te réponds après le freinage » : rien n'est encore relu.
+      return { text: "", via: "command" };
+    }
+    const dropHeld = () => {
+      cancelHeldAnswer();
+      void appLog.write("info", "radio", "stand : ordre annulé par le pilote avant la relecture").catch(() => {});
+    };
+    const saysNo = r.intent === "no" || pitOrderAnswer(norm) === "no" || refusesOrder(norm, lang);
+    if (held && (r.intent === "no" || r.intent === "pitUndo" || (!r.intent && saysNo))) {
+      dropHeld();
+      return say(t("live.spPitOrderCancelled"), "command");
+    }
+    // « Annule tout », « non mets 30 » (rien de clair derrière), « non c'est bon » : annulé, et dit.
+    if (waiting && saysNo && (!r.intent || r.intent === "yes" || r.intent === "ackBox")) r = { ...r, intent: "no", ambiguous: false, candidates: ["no"], guess: "no" };
+    // « Non, j'ai combien d'essence ? » : annulé, et la question a sa réponse. Une autre
+    // commande (« annule les alertes ») ou un nouvel ordre ne passent pas par ici.
+    else if ((held || waiting) && r.intent && r.intent !== "no" && r.intent !== "watch" && !isAction(r.intent) && refusesOrder(norm, lang)) {
+      if (held) dropHeld();
+      orderDropped = waiting ? ((await resolvePitOrder(false, data, t)) ?? "") : t("live.spPitOrderCancelled");
+    }
+  }
+
   // Actions asynchrones : menu des stands (écritures dans le jeu), réveil, note vocale.
   if (r.intent && (PIT_CMDS.has(r.intent) || r.intent === "alarm" || r.intent === "voiceNote" || r.intent === "cornerMute" || r.intent === "cornerUnmute")) {
     if (o.dryRun) return say(t("config.engineerTestCommand", { name: commandLabel(t, r.intent) }), "command");
@@ -759,7 +811,7 @@ What the driver said: "${free}"`,
     }
     if (r.intent === "voiceNote") return say(await saveNoteHere(t), "command");
     if (r.intent === "cornerMute" || r.intent === "cornerUnmute") return say(cornerMuteReply(norm, lang, data, t), "command");
-    const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
+    const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang, pending: heldOrder()?.changes ?? engineer.pitOrders.peek(orderClockS()) };
     // Arrêt commencé (voiture arrêtée au box) : le menu ne compte plus pour cet arrêt.
     if (r.intent !== "pitPlan" && data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
     // « Je rentre » (seul ou avec un tour) : la fenêtre d'arrêt est acquittée, la question
@@ -783,8 +835,7 @@ What the driver said: "${free}"`,
     if (r.intent !== "pitPlan") {
       const prep = await preparePitCommand(r.intent as PitCmd, data, norm, t, pitO);
       if (!prep.changes) return say(prep.text, "command");
-      openPitOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
-      return say(confirmText(t, changesLabel(prep.changes, t), prep.notes), "command");
+      return sayOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
     }
     // « Programme du stand » : lecture seule.
     return say((await preparePitCommand(r.intent as PitCmd, data, norm, t, pitO)).text, "command");
@@ -1044,11 +1095,10 @@ What the driver said: "${free}"`,
       if (Date.now() - aiAskedAt > ANSWER_MAX_S * 1000) return say(radioLine(t, "coach.voiceTooLate"), "ai");
       const nowData = (await live.getData().catch(() => null)) ?? data;
       if (nowData?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
-      const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
+      const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang, pending: heldOrder()?.changes ?? engineer.pitOrders.peek(orderClockS()) };
       const prep = await preparePitOrderFrom(order, nowData, norm, t, pitO);
       if (!prep.changes) return say(prep.text, "command");
-      openPitOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
-      return say(confirmText(t, changesLabel(prep.changes, t), prep.notes), "command");
+      return sayOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
     }
   }
   try {

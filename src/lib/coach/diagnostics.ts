@@ -150,6 +150,12 @@ const PEAK_FLOOR: Record<DriverLevel, number> = { beginner: 30, intermediate: 20
 const PEAK_REF_MIN = 50;
 /** Temps perdu mini dans le virage (s) : un geste différent qui ne coûte rien ne se corrige pas. */
 const PEDAL_LOSS_S = 0.05;
+/**
+ * Même règle pour les conseils de rythme (freinage, vitesse, remise des gaz) : un pilote
+ * qui freinait 15 m plus tard et gagnait 0,15 s s'entendait dire de freiner plus tôt
+ * (audit du 28/12, A-3).
+ */
+const PACE_LOSS_S = 0.05;
 
 /** Taille de l'anneau de mesures propres par virage. */
 const HIST_MAX = 8;
@@ -313,6 +319,20 @@ function baseHits(
   };
 }
 
+/**
+ * L'écart coûte-t-il du temps ? Contre la réf dense : au moins `PACE_LOSS_S` perdues dans le
+ * virage (la moitié à l'extinction). Réf périmée : son chrono ne se compare plus ; on écarte
+ * seulement un passage plus rapide que d'habitude (médiane des passages précédents).
+ */
+function paceCosts(m: CornerMeasurement, cs: CornerDiagState, cfg: DiagConfig, mult: number): boolean {
+  // Temps inconnu : on ne peut rien écarter.
+  if (m.dtVsRef == null) return true;
+  if ((cfg.refMode ?? "fresh") === "fresh") return m.dtVsRef >= PACE_LOSS_S * (mult / 2);
+  if (cs.dtHist.length < CONSISTENCY_MIN_N) return true;
+  const sorted = [...cs.dtHist].sort((a, b) => a - b);
+  return m.dtVsRef > sorted[sorted.length >> 1] - PACE_LOSS_S;
+}
+
 /** Dépassements de *pace* de la mesure `m` vs les cibles `tg`, aux seuils `thr`. */
 function paceHits(
   m: CornerMeasurement,
@@ -369,6 +389,8 @@ function combinedHits(
   cs: CornerDiagState,
   cfg: DiagConfig,
   mult: number,
+  /** Faux : écarts bruts, même s'ils ne coûtent rien (tri de la base σ). */
+  costly = true,
 ): Partial<Record<DiagCode, boolean>> {
   const thr = thresholds(m, cs, cfg, mult);
   const hit: Partial<Record<DiagCode, boolean>> = baseHits(m, cs, thr);
@@ -388,6 +410,7 @@ function combinedHits(
   } else {
     pace = short ? paceHits(m, cfg, thr, short) : {};
   }
+  if (costly && !paceCosts(m, cs, cfg, mult)) pace = {};
   return { ...hit, ...pace, ...pedalHits(m, cfg, mult) };
 }
 
@@ -474,8 +497,9 @@ export function diagnoseCorner(
   // 3) Ce passage alimente la base σ de pace **uniquement s'il est dans le seuil** :
   //    un écart armé ne doit pas gonfler sa propre dispersion (sinon la confirmation
   //    au 2ᵉ passage retombe sous 2σ). `dtHist` reste complet → nourrit la constance.
-  if (!hits2["brake-timing"] && !m.noBrake) push(cs.brakeHist, m.brakeDist);
-  if (!hits2["over-slow"] && !hits2["entry-too-fast"]) push(cs.vminHist, m.vmin);
+  const raw2 = combinedHits(m, cs, cfg, 2, false);
+  if (!raw2["brake-timing"] && !m.noBrake) push(cs.brakeHist, m.brakeDist);
+  if (!raw2["over-slow"] && !raw2["entry-too-fast"]) push(cs.vminHist, m.vmin);
   if (m.dtVsRef !== null) push(cs.dtHist, m.dtVsRef);
 
   // 4) Calibration : au moins 3 tours valides avant tout message (§7).

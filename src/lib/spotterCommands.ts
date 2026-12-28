@@ -466,8 +466,42 @@ export const INTENTS: Intent[] = [
   "mute",
 ];
 
-/** Énoncé entier seulement : « no » ou « si » se retrouvent dans trop de mots (« now », « posición »). */
-const EXACT_ONLY = new Set<Intent>(["yes", "no"]);
+/**
+ * Énoncé entier seulement : « no » ou « si » se retrouvent dans trop de mots (« now »,
+ * « posición »), et une commande qui agit ne doit jamais partir d'un mot pris dans une
+ * phrase. « Le moteur coupe » coupait l'ingénieur, « je rentre quand » valait « reçu »,
+ * « what's the strategy » répétait la dernière annonce (audit du 28/12, R-1, R-2, R-18).
+ */
+const EXACT_ONLY = new Set<Intent>(["yes", "no", "ackBox", "stayOut", "watchCancel", "repeat", "mute"]);
+
+/** Politesses tolérées autour d'une commande (« tais-toi s'il te plaît », « repeat please »). */
+const POLITE: Record<string, string[]> = {
+  fr: ["s il te plait", "s il vous plait", "stp", "svp", "merci", "un peu", "maintenant", "ok"],
+  en: ["please", "thanks", "thank you", "now", "ok", "okay", "be", "can you", "could you"],
+  es: ["por favor", "gracias", "ahora", "ya", "vale", "ok", "puedes"],
+  de: ["bitte", "danke", "jetzt", "ok", "okay", "kannst du"],
+  it: ["per favore", "per piacere", "grazie", "adesso", "ora", "ok", "puoi"],
+  pt: ["por favor", "se faz favor", "obrigado", "obrigada", "agora", "ok", "pode", "podes"],
+  ru: ["пожалуйста", "спасибо", "сейчас", "ок"],
+  pl: ["prosze", "dzieki", "teraz", "ok"],
+  nl: ["alsjeblieft", "alstublieft", "bedankt", "graag", "nu", "even", "ok"],
+};
+
+/** Minuscules, sans accents ni ponctuation : « Tais-toi, s'il te plaît ! » → « tais toi s il te plait ». */
+const flat = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Texte sans les politesses de la langue (comparé ensuite à une phrase entière). */
+function withoutPolite(text: string, lang: string): string {
+  let s = ` ${flat(text)} `;
+  for (const w of POLITE[norm(lang)] ?? POLITE.en) s = s.split(` ${flat(w)} `).join("  ");
+  return s.replace(/\s+/g, " ").trim();
+}
 
 const norm = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
 
@@ -588,6 +622,12 @@ export function matchIntent(text: string, lang: string, exactOnly = false): Inte
   for (const intent of INTENT_ORDER) {
     if (getPhrases(lang, intent).some((p) => p === hay)) return intent;
   }
+  // … aux politesses près pour les commandes.
+  const bare = withoutPolite(hay, lang);
+  if (bare)
+    for (const intent of INTENT_ORDER) {
+      if (EXACT_ONLY.has(intent) && getPhrases(lang, intent).some((p) => flat(p) === bare)) return intent;
+    }
   if (exactOnly) return null;
   // 2) Inclusion (la phrase apparaît dans le texte reconnu).
   for (const intent of INTENT_ORDER) {

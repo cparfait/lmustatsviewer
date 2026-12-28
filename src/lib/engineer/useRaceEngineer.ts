@@ -23,6 +23,7 @@ import { effectiveExtras, raceKindOf } from "@/lib/radioAuto";
 import { radioSettingsBus } from "./radioSettingsBus";
 import { community, config, live as liveApi, queries, type LiveData } from "@/lib/api";
 import { openPitOrder } from "./pitOrderFlow";
+import { heldOrder } from "./answerHold";
 import type { Tr } from "@/i18n";
 import {
   speak as rawSpeak,
@@ -40,7 +41,7 @@ import { aeroDamage, AERO_CLEAR, brakePads, damagedSuspensionsOrNull, effectiveP
 import { AlertLatch } from "./alertLatch";
 import { useAppStore } from "@/stores/app";
 import { trackMood } from "@/lib/pitAmbience";
-import { RadioArbiter, TEXT_REPEAT_LAPS, type Candidate } from "./arbiter";
+import { NEWS_REPEAT_S, RAIN_REPEAT_S, RadioArbiter, TEXT_REPEAT_LAPS, type Candidate } from "./arbiter";
 import { classOf, qualiFlyingLap, type PolicyCtx } from "./policy";
 import { driverBusy } from "./focus";
 import { NameDoser, VariantPicker, splitVariants } from "./variants";
@@ -101,7 +102,7 @@ import { HARD_CONTACT, RIVAL_HIT_CONTACT, concerns, parseGameEvents, penaltyCaus
 import { FuelRatioCaller, findRatioLine, fmtRatio, lapsShort, loadRatio, pickRatioOption, saveRatio } from "./fuelRatio";
 import { fmtLimitPoints, limitsOnPace } from "./penalties";
 import { driverRadio } from "./driverRadio";
-import { clearDeferredMenu, hasDeferredMenu, resetPitUndo, restoreDeferredMenu, servePenaltyInMenu } from "./pitVoice";
+import { clearDeferredMenu, hasDeferredMenu, resetPitUndo, restoreDeferredMenu, servePenaltyInMenu, type PitChange } from "./pitVoice";
 import {
   answerIntent,
   energyPerLap,
@@ -332,6 +333,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const lapInvalid = useRef(new LapCancelWatch());
   /** Annonces issues d'une action asynchrone (écriture au menu), dites à la trame suivante. */
   const lateSays = useRef<{ key: string; text: string; prio: VoicePriority; score: number; ttlMs?: number; fill?: (d: LiveData) => string }[]>([]);
+  /** Correction du ratio proposée : l'ordre s'ouvre quand la question est entendue. */
+  const ratioOffer = useRef<{ changes: PitChange[]; lap: number } | null>(null);
+  /** Un ordre du pilote attend son « oui » (ou sa relecture attend la fin du freinage). */
+  const pilotOrdering = () => engineer.pitOrders.waiting || heldOrder() != null;
   /** Remarques spontanées du coach IA (réglage, coupé par défaut). */
   const remarks = useRef(new RemarkWatch());
   // Verdict d'un essai de réglage, dit une fois par essai (`setupTrial.ts`).
@@ -691,6 +696,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       cands.push({ key, text: picked, prio, ...opts, canon: picked !== text ? text : undefined });
     };
     // Annonces différées (résultat d'une écriture au menu des stands).
+    // Le pilote a donné un ordre entre-temps : la proposition du ratio s'efface devant lui.
+    if (ratioOffer.current && pilotOrdering()) {
+      ratioOffer.current = null;
+      lateSays.current = lateSays.current.filter((d) => d.key !== "ratio:ask");
+    }
     if (lateSays.current.length) {
       for (const d of lateSays.current.splice(0)) say(d.key, d.fill ? d.fill(data) : d.text, d.prio, { score: d.score, ...(d.ttlMs ? { ttlMs: d.ttlMs } : {}) });
     }
@@ -778,6 +788,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       clearDeferredMenu();
       limitsPaceSaid.current = false;
       lateSays.current = [];
+      ratioOffer.current = null;
       remarks.current.reset();
       trialSay.current.reset();
       engineer.resetSession();
@@ -863,7 +874,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       const fcyPending = flag === "yellow" && data.flags?.game_phase === 5 && data.flags?.yellow_flag_state === 1;
       const p = fcyPending && extras.safetyCar ? undefined : phrase[flag];
       if (p && (flag !== "green" || greenIsNews(prevFlag.current, isRace, sessionReset))) {
-        say(`flag:${flag}`, p.text, p.prio, { score: 90 });
+        say(`flag:${flag}`, p.text, p.prio, { score: 90, repeatS: NEWS_REPEAT_S });
       }
       prevFlag.current = flag;
     }
@@ -1843,10 +1854,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
               say("sc:restart", t("live.vRestart"), "critical");
               break;
             case "pitsClosed":
-              say("sc:pits", t("live.vPitsClosed"), "normal", { score: 70 });
+              say("sc:pits", t("live.vPitsClosed"), "normal", { score: 70, repeatS: NEWS_REPEAT_S });
               break;
             case "pitsOpen":
-              say("sc:pits", t("live.vPitsOpen"), "normal", { score: 70 });
+              say("sc:pits", t("live.vPitsOpen"), "normal", { score: 70, repeatS: NEWS_REPEAT_S });
               break;
             case "slot":
               say(
@@ -1915,7 +1926,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           warmupS: engineer.warmupFor(sc.track, playerStanding?.vehicle_class ?? "")?.s ?? warmupCost(4, (data.weather?.path_wetness_avg ?? 0) > 0.1),
           pitLossS: effectivePitLoss(data, app.pitLossSeconds, app.pitLaneLoss),
         });
-        if (advice) say("sc:advice", t(advice === "box" ? "live.vCautionBox" : advice === "tyres" ? "live.vCautionTyres" : "live.vCautionStay"), "normal", { score: 85 });
+        if (advice) say("sc:advice", t(advice === "box" ? "live.vCautionBox" : advice === "tyres" ? "live.vCautionTyres" : "live.vCautionStay"), "normal", { score: 85, repeatS: NEWS_REPEAT_S });
       }
 
       // ── Stands : box partagé, trafic à la sortie ─────────────────────────
@@ -2451,9 +2462,12 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
                 .then((menu) => {
                   const item = menu.find((m) => m.name === line.name) ?? menu.find((m) => /ratio/i.test(m.name));
                   const idx = item ? pickRatioOption(item.options, v.need) : null;
-                  if (!item || idx == null || idx === item.current) return;
+                  // Un ordre du pilote attend son « oui » : ne pas prendre sa place.
+                  if (!item || idx == null || idx === item.current || pilotOrdering()) return;
                   const shown = fmtRatio(Number(item.options[idx].replace(",", ".")) || v.need, lang);
-                  openPitOrder([{ name: item.name, index: idx, label: t("live.ratioLabel", { v: shown }) }], lap);
+                  // Ouvert seulement quand la question est vraiment dite (`onHeard` plus bas) :
+                  // une question retenue par l'arbitre laissait un ordre que le pilote ignorait.
+                  ratioOffer.current = { changes: [{ name: item.name, index: idx, label: t("live.ratioLabel", { v: shown }) }], lap };
                   lateSays.current.push({ key: "ratio:ask", text: t("live.vRatioAsk", { v: shown }), prio: "normal", score: 70 });
                 })
                 .catch(() => {});
@@ -2696,14 +2710,14 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     if (weather) {
       // Piste glissante puis mouillée (humidité de la trajectoire, pas la pluie qui tombe).
       const grip = trackGrip.current.update(weather.path_wetness_avg ?? 0);
-      if (grip) say("weather:grip", t(grip === "wet" ? "live.vTrackWet" : "live.vTrackSlippery"), "normal", { score: 65 });
+      if (grip) say("weather:grip", t(grip === "wet" ? "live.vTrackWet" : "live.vTrackSlippery"), "normal", { score: 65, repeatS: RAIN_REPEAT_S });
       const wet = weather.rain > 0.1;
       if (rainWet.current !== null && wet !== rainWet.current) {
-        say("weather:rain", wet ? t("live.vRainStart") : t("live.vRainStop"), "normal", { score: 60 });
+        say("weather:rain", wet ? t("live.vRainStart") : t("live.vRainStop"), "normal", { score: 60, repeatS: RAIN_REPEAT_S });
       }
       rainWet.current = wet;
       if (weather.rain > 0.5 && !rainHeavy.current) {
-        say("weather:heavy", t("live.vRainHeavier"), "normal", { score: 55 });
+        say("weather:heavy", t("live.vRainHeavier"), "normal", { score: 55, repeatS: RAIN_REPEAT_S });
         rainHeavy.current = true;
       } else if (weather.rain < 0.3) {
         rainHeavy.current = false;
@@ -3025,7 +3039,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // ── Arbitrage + diffusion ────────────────────────────────────────────────
     arbiter.current.textRepeatLaps = !full && replay ? TEXT_REPEAT_LAPS : 0;
     // Un candidat retenu ne repasse pas par la politique : le plafond d'incident vaut aussi pour lui.
-    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || engineer.policy.silenced(c) || mutedPass([c], safetyOnly).length === 0);
+    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || engineer.policy.silenced(c) || mutedPass([c], safetyOnly).length === 0 || (c.key === "ratio:ask" && pilotOrdering()));
     const { spoken, rejected } = arbiter.current.decide(allowed, nowS, lapNow, full);
     // Journal des rejets qui portent une annonce critique : « pourquoi ça n'a pas parlé »
     // était indiagnosticable (l'arbitre calculait la cause et personne ne la lisait).
@@ -3078,6 +3092,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         ? { replayPrefix: repeatPrefix, retryIfLost: c.prio === "critical" || classOf(c) === "decision" }
         : undefined;
       if (c.key === "prefs:ask") return { ...base, onHeard: () => engineer.markAsked(askKind) };
+      if (c.key === "ratio:ask") {
+        const offer = ratioOffer.current;
+        ratioOffer.current = null;
+        return { ...base, onHeard: () => void (offer && !pilotOrdering() && openPitOrder(offer.changes, offer.lap)) };
+      }
       // Accueil : recollé des morceaux préparés, pour partir sans attendre le réseau.
       return c.key === "recall:track"
         ? { ...base, preferAssembled: true, onHeard: () => trace("info", "accueil joué à la radio") }

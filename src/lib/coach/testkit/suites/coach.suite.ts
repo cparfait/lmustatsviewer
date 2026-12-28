@@ -53,7 +53,8 @@ export function run(): void {
     const d = createDrillState();
     setDrillTargets(d, [{ corner_uid: "c500", n: 3 }]);
     eq(recordDrillPass(d, synthMeasurement(), calib), null, "Drill : rien dit pendant l'étalonnage");
-    const pend = diagnoseCorner(synthMeasurement({ brakeDist: 320 }), createDiagState(), cfg);
+    // Erreur qui coûte du temps : sans perte, rien n'est à confirmer (audit du 28/12, A-3).
+    const pend = diagnoseCorner(synthMeasurement({ brakeDist: 320, dtVsRef: 0.2 }), createDiagState(), cfg);
     eq(recordDrillPass(d, synthMeasurement(), pend), null, "Drill : erreur en attente de confirmation ≠ « propre »");
 
     eq(nextCapMs(109_000, [109_800, 111_000]), null, "meilleur tour sous le palier alien : pas d'objectif plus lent");
@@ -97,7 +98,8 @@ export function run(): void {
 
     // Décalage franc et constant du point de freinage (+20 m) → confirmé au 2ᵉ passage.
     const st2 = createDiagState();
-    const late = () => synthMeasurement({ brakeDist: 320 }); // réf = 300
+    // Avec du temps perdu : sans perte, plus de conseil depuis l'audit du 28/12 (A-3).
+    const late = () => synthMeasurement({ brakeDist: 320, dtVsRef: 0.2 }); // réf = 300
     const r1 = diagnoseCorner(late(), st2, cfg);
     ok(r1.kind === "none", "1er passage décalé → confirmation en attente");
     const r2 = diagnoseCorner(late(), st2, cfg);

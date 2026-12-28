@@ -149,6 +149,8 @@ import { sayLapTarget } from "@/lib/engineer/rounding";
 import { engineer } from "@/lib/engineer/state";
 import type { CoachFrame } from "./frame";
 import { playerAtWheel } from "@/lib/engineer/driverSwap";
+import { officialCornerDists } from "@/lib/engineer/cornerVoice";
+import { matchBrakingTrackId } from "@/lib/ai/knowledge/braking-guide";
 
 type Listener = (event: CoachEvent, state: CoachEngineState) => void;
 type RefListener = (lapTime: number, refId: number) => void;
@@ -624,7 +626,13 @@ function refreshPredictiveTargets(lap: CompletedLap): void {
   const corners = lap.corners;
   if (corners.length === 0 || corners.length <= predict.builtFromCount) return;
   const windows = windowsFromDetected(corners, state.knownApex);
-  const mapped = mapMacroToWindows(macro, windows);
+  // Position officielle de chaque virage sur le tracé du jeu : sans elle, aucun nom n'est
+  // sûr et le coach se tait (nouvel essai au tour suivant).
+  const session = lastData?.session;
+  const lapLen = session?.track_length ?? 0;
+  const official = session ? officialCornerDists(session.track, lastData?.track_points ?? [], lastData?.track_dists ?? [], lapLen) : [];
+  if (!official.length) return;
+  const mapped = mapMacroToWindows(matchBrakingTrackId(session?.track ?? ""), macro, windows, official, lapLen);
   const targets = buildPredictiveTargets(mapped, windows);
   if (targets.length === 0) return;
   setPredictiveTargets(predict, targets, corners.length);

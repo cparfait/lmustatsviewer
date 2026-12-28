@@ -42,6 +42,12 @@ export class PitOrderBook {
     return this.pending != null;
   }
 
+  /** Réglages de l'ordre en attente, s'il vaut encore (sans le retirer). */
+  peek(nowS: number): PitChange[] {
+    const p = this.pending;
+    return p && nowS - p.at <= PIT_ORDER_TTL_S ? p.changes : [];
+  }
+
   /** Un nouvel ordre remplace le précédent (le pilote s'est repris). */
   open(order: PendingPitOrder): void {
     this.pending = order.changes.length ? order : null;

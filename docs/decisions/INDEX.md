@@ -114,3 +114,4 @@
 | D-114 | Carburant de départ : lu au tour 1 du fichier, ou inconnu (2026-12-27) | [D-114-carburant-de-depart-tour-1.md](D-114-carburant-de-depart-tour-1.md) |
 | D-115 | Copies de la base : gardées tant qu'elles contiennent des séances perdues (2026-12-27) | [D-115-copies-de-la-base-gardees.md](D-115-copies-de-la-base-gardees.md) |
 | D-116 | Serveur : bannissement qui tient, version du jeu confirmée à 20 pilotes, nouveau repère en anonyme (2026-12-27) | [D-116-serveur-bannissement-version-anonymat.md](D-116-serveur-bannissement-version-anonymat.md) |
+| D-117 | Ordre du stand : il n'attend le « oui » qu'une fois relu (2026-12-28) | [D-117-ordre-ouvert-une-fois-relu.md](D-117-ordre-ouvert-une-fois-relu.md) |

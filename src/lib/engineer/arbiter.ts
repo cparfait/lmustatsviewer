@@ -58,7 +58,19 @@ export interface Candidate {
    * dixième restent deux tours à dire).
    */
   exempt?: boolean;
+  /**
+   * Délai (s) après lequel le **même texte** redevient une nouvelle, même dans les tours de
+   * l'anti-redite : un deuxième drapeau vert, des stands qui rouvrent, la pluie qui revient.
+   * Sans lui, tout ce qui suivait une 2ᵉ neutralisation proche était tu (audit du 28/12, R-4).
+   * Le délai évite de répéter un état qui hésite.
+   */
+  repeatS?: number;
 }
+
+/** Drapeau vert, stands ouverts / fermés, conseil sous neutralisation : état qui vient de changer. */
+export const NEWS_REPEAT_S = 30;
+/** Pluie, adhérence : assez long pour qu'une averse hésitante ne radote pas. */
+export const RAIN_REPEAT_S = 150;
 
 export type RejectReason = "cooldown" | "dominated" | "burst" | "too-long" | "expired" | "duplicate" | "repeat";
 
@@ -89,7 +101,7 @@ export class RadioArbiter {
   private pending: { c: Candidate; until: number }[] = [];
   private recent: number[] = [];
   /** Phrases déjà dites (texte exact → tour) : anti-redite et anti-oscillation A-B-A. */
-  private texts = new Map<string, number>();
+  private texts = new Map<string, { lap: number; t: number }>();
   /**
    * Fenêtre de l'anti-redite (tours) ; 0 = coupé. Un même texte, quel que soit
    * l'émetteur, n'est pas redit avant ce délai : une info qui bascule
@@ -170,7 +182,8 @@ export class RadioArbiter {
       }
       if (c.prio !== "critical" && !c.exempt && this.textRepeatLaps > 0) {
         const at = this.texts.get(c.canon ?? c.text);
-        if (at != null && lap - at < this.textRepeatLaps) {
+        const news = at != null && c.repeatS != null && nowS - at.t >= c.repeatS;
+        if (at != null && !news && lap - at.lap < this.textRepeatLaps) {
           rejected.push({ c, reason: "repeat" });
           continue;
         }
@@ -239,7 +252,7 @@ export class RadioArbiter {
     for (const c of spoken) {
       for (const part of (c as Fused).parts ?? [c]) {
         this.said.set(part.key, { t: nowS, lap });
-        if (part.prio !== "critical") this.texts.set(part.canon ?? part.text, lap);
+        if (part.prio !== "critical") this.texts.set(part.canon ?? part.text, { lap, t: nowS });
       }
     }
     return { spoken, rejected };

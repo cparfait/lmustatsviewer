@@ -2738,6 +2738,8 @@ export default {
     pitReqShort: "Tu couvres {{n}} tours, il en manquera {{m}} : un arrêt de plus",
     pitReqEnergyPct: "Sur cette voiture le stand se règle en pourcentage d'énergie : donne-moi un pourcentage",
     pitReqNothingToAdd: "Rien à ajouter : tu as de quoi finir",
+    pitReqNothingToRemove: "Rien à enlever : aucun ravitaillement n'est prévu au stand | Il n'y a rien à enlever, pas de ravitaillement prévu au stand",
+    pitReqPartUnclear: "Pour {{what}}, je n'ai pas compris : je n'y touche pas | Je n'ai pas compris pour {{what}}, je laisse comme c'est",
     pitReqFuelFloor: "Le menu ne descend pas sous {{n}} litres : si tu ne veux pas d'essence, règle-le toi-même",
     pitReqNoCompound: "Pas de {{what}} sur cette voiture",
     pitReqTyreStock: "Attention, il ne reste que {{n}} pneus neufs",

@@ -5620,6 +5620,8 @@ export default {
     pitReqShort: "Isso cobre {{n}} voltas, faltam {{m}}: mais uma parada",
     pitReqEnergyPct: "O menu do pit deste carro trabalha em porcentagem de energia: me dá uma porcentagem",
     pitReqNothingToAdd: "Nada a acrescentar: você tem o suficiente para terminar",
+    pitReqNothingToRemove: "Nada a tirar: não há reabastecimento previsto no pit | Não tem nada para tirar, nenhum reabastecimento previsto",
+    pitReqPartUnclear: "Não entendi sobre {{what}}: não mexo nisso | Sobre {{what}} não entendi, deixo como está",
     pitReqFuelFloor: "O menu não desce abaixo de {{n}} litros: se não quiser combustível, ajusta você mesmo",
     pitReqNoCompound: "Sem pneus {{what}} neste carro",
     pitReqTyreStock: "Cuidado, só restam {{n}} pneus novos",

@@ -2737,6 +2737,8 @@ export default {
     pitReqShort: "Das reicht für {{n}} Runden, {{m}} fehlen: ein Stopp mehr",
     pitReqEnergyPct: "Bei diesem Auto wird die Box in Energie-Prozent eingestellt: nenn mir einen Prozentwert",
     pitReqNothingToAdd: "Nichts nachzufüllen: es reicht bis ins Ziel",
+    pitReqNothingToRemove: "Nichts wegzunehmen: für den Stopp ist kein Nachtanken geplant | Da gibt es nichts wegzunehmen, kein Nachtanken geplant",
+    pitReqPartUnclear: "Nicht verstanden: {{what}}. Daran ändere ich nichts | Zum Thema {{what}} habe ich dich nicht verstanden, das bleibt, wie es ist",
     pitReqFuelFloor: "Das Menü geht nicht unter {{n}} Liter: wenn du keinen Sprit willst, stell es selbst ein",
     pitReqNoCompound: "Keine {{what}} für dieses Auto",
     pitReqTyreStock: "Achtung, nur noch {{n}} neue Reifen",

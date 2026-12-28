@@ -8,6 +8,7 @@
  * d'un « oui » mal transcrit (« où », « ouïe », rien du tout…).
  */
 
+import { latinRx } from "@/lib/latinize";
 import { route } from "./router";
 
 /** Au-delà, la phrase n'est pas une simple réponse : la lecture restreinte ne compte pas. */
@@ -99,4 +100,25 @@ export function pitOrderAnswer(norm: string): "yes" | "no" | null {
   if (YES_WORDS.has(n)) return "yes";
   if (NO_WORDS.has(n)) return "no";
   return null;
+}
+
+/**
+ * Phrase qui commence par un refus (« annule tout », « non mets 30 », « no wait »,
+ * « nein warte »). Un ordre relu restait alors en attente : le « ok » suivant l'écrivait
+ * (audit du 28/12, R-7). Texte normalisé ; `null` de langue = anglais.
+ */
+const REFUSAL: Record<string, RegExp> = {
+  fr: /^(?:(?:ah|euh|oh|mais|bah|ben|ok|et) )*(?:non|nan|nope|negatif|annule[srz]?|attends?|attendez|stop|laisse[srz]?|oublie[srz]?|abandonne|surtout pas|finalement non|pas (?:ca|maintenant|besoin)|(?:ne )?(?:fais|touche|change) (?:a )?rien)( |$)/,
+  en: /^(?:(?:oh|uh|er|um|but|ok|okay|and) )*(?:no(?! (?:problem|problems|worries|doubt))|nope|nah|negative|cancel|wait|hold on|stop|forget|scrap|scratch|never mind|nevermind|leave it|abort|don t)( |$)/,
+  es: /^(?:(?:ah|eh|pero|vale|ok|y) )*(?:no(?! (?:te preocupes|hay problema|pasa nada))|nada|negativo|cancela\w*|anula\w*|espera|esperate|olvida\w*|dejalo|deja)( |$)/,
+  de: /^(?:(?:ah|ah|aber|ok|okay|und) )*(?:nein|ne|nee|negativ|abbrechen|brich|abbruch|stornier\w*|warte|warten|stopp?|vergiss|lass|doch nicht|nicht)( |$)/,
+  it: /^(?:(?:ah|eh|ma|ok|e) )*(?:no(?! (?:problem|problema))|negativo|annulla\w*|aspetta|ferma|lascia|dimentica)( |$)/,
+  pt: /^(?:(?:ah|eh|mas|ok|e) )*(?:nao(?! (?:tem problema|ha problema|faz mal))|negativo|cancela\w*|anula\w*|espera|esquec\w+|deixa)( |$)/,
+  ru: latinRx("^(?:(?:а|ой|но|ок|окей) )*(?:нет|не(?: надо| нужно)|отмена|отмени|отменить|отбой|отставить|отрицательно|подожди|погоди|стой|стоп|забудь|оставь)( |$)"),
+  pl: /^(?:(?:a|oj|ale|ok|okej) )*(?:nie(?! ma (?:problemu|sprawy))|negatywnie|anuluj\w*|odwolaj|czekaj|zaczekaj|poczekaj|stop|zapomnij|zostaw)( |$)/,
+  nl: /^(?:(?:ah|oh|maar|ok|oke|en) )*(?:nee|neen|negatief|annuleer|annuleren|wacht|stop|laat|vergeet|toch niet|niet)( |$)/,
+};
+
+export function refusesOrder(norm: string, lang: string): boolean {
+  return (REFUSAL[(lang || "en").slice(0, 2).toLowerCase()] ?? REFUSAL.en).test(norm.trim());
 }

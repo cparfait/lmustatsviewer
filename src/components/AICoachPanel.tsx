@@ -92,6 +92,7 @@ import {
   type PostRaceMode,
 } from "@/lib/ai/prompts/postrace";
 import { capContext, contextLimit } from "@/lib/ai/context/budget";
+import { LIVE_DATA_HEADER, LIVE_DATA_MISSING, dropOldLiveData } from "@/lib/ai/liveTurns";
 import { buildContactDossiersText } from "@/lib/contactDossier";
 import { eventsForSession } from "@/lib/liveEvents";
 import { loadEvents, useEventsStore } from "@/lib/useLiveEvents";
@@ -113,6 +114,8 @@ type Turn = {
   display?: string;
   /** Setup complet préparé par l'app pour cette question (carte sous la réponse). */
   setup?: CoachSetupDraft;
+  /** Question posée en course : son contenu porte les données du moment (`liveTurns.ts`). */
+  live?: boolean;
 };
 
 /** Objectif structuré proposé par le coach (bloc JSON de l'analyse complète). */
@@ -265,6 +268,7 @@ export function CoachPanel({
   modes = true,
   title,
   followUpContext,
+  freshContext = false,
   inline = false,
   presets,
   questionScope = "session",
@@ -289,6 +293,8 @@ export function CoachPanel({
   inline?: boolean;
   /** Données à joindre à une question de suivi (ex. page Coach : circuits nouvellement cités) ; "" = rien. */
   followUpContext?: (question: string) => Promise<string>;
+  /** En course : l'état du moment part avec **chaque** question, celui d'avant est retiré du fil. */
+  freshContext?: boolean;
   /** Tuiles « Analyse rapide / complète » (analyse d'une séance) ; faux sur la page Coach. */
   modes?: boolean;
   /** Titre de la carte et de la fenêtre ; par défaut « Coach IA — analyse post-course ». */
@@ -688,6 +694,7 @@ export function CoachPanel({
         role: "user",
         content: `${postRacePrompt(mode, i18n.language)}\n\n---\n${context}`,
         display: mode === "quick" ? t("coach.quick") : t("coach.full"),
+        ...(freshContext ? { live: true } : {}),
       };
       void runTurn([first], POST_RACE_MAX_TOKENS[mode]);
     } finally {
@@ -725,6 +732,8 @@ export function CoachPanel({
     setQuestion(""); // vidé tout de suite : la question est partie
     try {
       const isFirst = thread.length === 0;
+      /** Cette question emporte toutes les données (première du fil, ou coach en course). */
+      const withData = isFirst || freshContext;
       // « Fais-moi un setup complet… » : l'app prépare le fichier, le coach l'explique.
       // Réponse courte à « quelle voiture ? / quel circuit ? » : complète la demande de setup en attente.
       const lastUser = [...thread].reverse().find((x) => x.role === "user");
@@ -744,7 +753,8 @@ export function CoachPanel({
         : "";
       // Contexte de données : sans la consigne « base = setup du pilote » quand
       // l'app fabrique elle-même le setup (doctrine unique, décision 2026-12-07).
-      const context = isFirst ? await resolveContext(q, { skipSetupRequest: !!setupText }) : "";
+      const resolved = withData ? resolveContext(q, { skipSetupRequest: !!setupText }) : Promise.resolve("");
+      const context = await (freshContext ? resolved.catch(() => LIVE_DATA_MISSING) : resolved);
       const followUp = !isFirst && followUpContext ? await followUpContext(q).catch(() => "") : "";
       // Suite d'une demande de setup en attente (« tu ne peux pas le faire ? ») : rappel de l'état réel.
       const lastSetup = lastUser?.setup;
@@ -755,30 +765,32 @@ export function CoachPanel({
       const ch = useChassisStore.getState();
       const sameSession = resetKey === "live" || (!!combo && ch.car === combo.car && ch.track === combo.track);
       const chassisText =
-        isFirst && sameSession ? chassisContext(ch.report, ch.trial, { car: ch.car, track: ch.track }) : "";
+        withData && sameSession ? chassisContext(ch.report, ch.trial, { car: ch.car, track: ch.track }) : "";
       // Analyses de séance (dégradation, tête-à-queue, duel, virages face au plateau, dépassements).
       const insightsText =
-        isFirst && sameSession ? insightsContext(useInsightsStore.getState(), (d) => cornerNamer.labelAt(d)) : "";
+        withData && sameSession ? insightsContext(useInsightsStore.getState(), (d) => cornerNamer.labelAt(d)) : "";
       const extra = [followUp, setupText, pendingNote].filter(Boolean).join("\n\n");
       const user: Turn = {
         role: "user",
-        content: isFirst
-          ? `${q}\n\n--- Session data ---\n${capContext([context, chassisText, insightsText, setupText].filter(Boolean).join("\n\n"), contextLimit(provider))}`
+        content: withData
+          ? `${q}\n\n${freshContext ? LIVE_DATA_HEADER : "--- Session data ---"}\n${capContext([context, chassisText, insightsText, setupText, freshContext ? pendingNote : ""].filter(Boolean).join("\n\n"), contextLimit(provider))}`
           : extra
             ? `${q}\n\n--- Additional data ---\n${extra}`
             : q,
         display: q,
+        ...(freshContext ? { live: true } : {}),
         ...(setup ? { setup } : {}),
       };
+      const past = freshContext ? dropOldLiveData(thread) : thread;
       // Voiture, circuit ou base manquants : l'app répond elle-même (le modèle inventait
       // voiture, circuit et réglages) ; la carte dessous fait valider le combo.
       if (setup && setup.status !== "ok") {
         setOpen(true);
-        setThread([...thread, user, { role: "assistant", content: t("lab.coachSetup.reply") }]);
+        setThread([...past, user, { role: "assistant", content: t("lab.coachSetup.reply") }]);
         setScrollTick((n) => n + 1);
         return;
       }
-      void runTurn([...thread, user], ASK_MAX_TOKENS);
+      void runTurn([...past, user], ASK_MAX_TOKENS);
     } finally {
       sendingRef.current = false;
     }
@@ -1883,13 +1895,14 @@ export function TelemetryCoachPanel({
 
 /**
  * Coach IA en **live** : le contexte est un snapshot frais de la shared memory
- * (`live.getData()`) capturé au moment de l'envoi — pas réactif (sinon le fil se
+ * (`live.getData()`) capturé à l'envoi de **chaque** question — pas réactif (sinon le fil se
  * réinitialiserait à chaque tick). Conversation continue pendant le relais.
  */
 export function LiveCoachPanel() {
   return (
     <CoachPanel
       getContext={async (q) => buildLiveCoachContext(await live.getData(), q)}
+      freshContext
       resetKey="live"
     />
   );

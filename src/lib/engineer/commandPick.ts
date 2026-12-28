@@ -23,6 +23,12 @@ const ACTIONS = new Set<string>([
   ...PIT_CMDS,
 ]);
 
+/** Commandes de la liste qui changent quelque chose ou répondent à une question en attente. */
+const LISTED_COMMANDS = new Set<string>(["yes", "no", "ackBox", "stayOut", "watchCancel", "repeat", "mute"]);
+
+/** La lecture stricte couvre-t-elle toute la prise de parole (et pas un mot au milieu) ? */
+const covers = (strict: string, free: string) => free.trim().length <= strict.trim().length * 1.3;
+
 export function isAction(id: string): boolean {
   return ACTIONS.has(id) || RADIO_COMMANDS.has(id as AnswerIntent);
 }
@@ -44,7 +50,9 @@ export function commandFromPhrases(free: string, strict: string, lang: string, a
     const m = matchIntent(strict, lang);
     // La grammaire fermée colle un mot à n'importe quel son : un « non » strict ne vaut
     // que seul, pas à la place d'une dictée libre qui a entendu autre chose.
-    if (m && !((m === "yes" || m === "no") && free.trim())) return m as AnswerIntent;
+    // Même règle pour toute commande : « coupe » lu dans « le moteur coupe » n'en est pas une.
+    const listed = !!m && LISTED_COMMANDS.has(m) && !!free.trim();
+    if (m && !(listed && (m === "yes" || m === "no" || !covers(strict, free)))) return m as AnswerIntent;
   }
   return null;
 }

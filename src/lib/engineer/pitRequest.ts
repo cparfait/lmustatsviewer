@@ -16,6 +16,7 @@
  */
 
 import { HOURS, LAPS, QUANTITY } from "./enough";
+import { takesAway } from "./fuelLess";
 import { gallonsAsLitres, spokenLitres } from "./gallons";
 import { PIT_NL } from "./pitRequest.nl";
 import { PIT_PL } from "./pitRequest.pl";
@@ -28,7 +29,9 @@ export type FuelOrder =
   | { kind: "end" }
   | { kind: "litres"; value: number }
   | { kind: "pct"; value: number }
-  | { kind: "laps"; value: number };
+  | { kind: "laps"; value: number }
+  /** « Enlève 10 litres » : à retirer de ce qui est prévu (ordre en attente, sinon menu). */
+  | { kind: "less"; value: number; unit: "l" | "pct" };
 
 export type Compound = "soft" | "medium" | "hard" | "wet" | "dry";
 
@@ -169,7 +172,7 @@ const LEX: Record<string, Lex> = {
     correction: "non|pardon|euh|plutot|enfin|attends|en fait|disons",
     full: /(^| )(le plein|fais le plein|remplis( le reservoir)?|reservoir plein|plein d (essence|energie)|a ras bord)( |$)/,
     end: /(^| )(plein jusqu a la fin|de quoi (finir|aller au bout|terminer|tenir jusqu au bout)|ce qu il faut pour (finir|terminer)|jusqu a la fin|pour finir)( |$)/,
-    none: /(^| )(pas d (essence|energie)|pas de (carburant|plein|ravitaillement|ravito)|sans (essence|carburant|energie)|0 (litre|litres|essence)|on ne touche pas (a l essence|au carburant|a l energie)|pas la peine de (mettre|remettre|rajouter) (de l essence|du carburant))( |$)/,
+    none: /(^| )(pas d (essence|energie)|pas de (carburant|plein|ravitaillement|ravito)|sans (essence|carburant|energie)|0 (litre|litres|essence)|(on ne )?touche(s|z)? pas (a l essence|au carburant|a l energie|au plein)|pas la peine de (mettre|remettre|rajouter) (de l essence|du carburant))( |$)/,
     litres: new RegExp(`(^| )${N} (l|litre|litres)( |$)`),
     pct: new RegExp(`(^| )${N} pour ?cent( |$)`),
     laps: new RegExp(`(^| )(pour ${N} tours?|${N} tours? d (essence|energie|carburant))( |$)`),
@@ -185,7 +188,7 @@ const LEX: Record<string, Lex> = {
     left: /(^| )((pneus|roues|gommes) (du cote )?gauches?|cote gauche|la gauche seulement|que la gauche|a gauche seulement)( |$)/,
     right: /(^| )((pneus|roues|gommes) (du cote )?droits?|cote droit|la droite seulement|que la droite|a droite seulement)( |$)/,
     wheels: [["fl", /(^| )avant gauche( |$)/], ["fr", /(^| )avant droite?( |$)/], ["rl", /(^| )arriere gauche( |$)/], ["rr", /(^| )arriere droite?( |$)/]],
-    keep: /(^| )(pas de pneus|garde (les |mes )?pneus|on garde (les )?pneus|ne change pas (les )?pneus|on laisse (les )?pneus|touche pas aux pneus|memes pneus|aucun pneu|on ne change pas les pneus)( |$)/,
+    keep: /(^| )(pas de pneus|garde (les |mes )?pneus|on garde (les )?pneus|ne change pas (les )?pneus|(on )?laisse (les |mes )?pneus|(change|changes|changez|changer|touche|touches|touchez|toucher|mets|mettez|monte|montez|remplace|remplacez) (surtout )?pas (a |aux |de |des |les |mes |ces |4 )*(pneus|gommes|roues)|(garde|laisse) (les |mes )?gommes|pas de gommes|memes (pneus|gommes)|aucun pneu|on ne change pas les pneus)( |$)/,
     compounds: [
       ["soft", /(^| )(tendres?|softs?|souples?|mous|molles?|pneus? soft)( |$)/],
       ["medium", /(^| )(mediums?|mediuns?)( |$)/],
@@ -195,7 +198,7 @@ const LEX: Record<string, Lex> = {
     ],
     repairAll: /(^| )((repare|reparer|repares|reparez|repars|repart|reparons)( moi| nous| nous)? (tout|tous|toute|toutes|le tout|la voiture|l auto|la caisse|toute la voiture|les degats|tous les degats|le chassis|la suspension|les suspensions|le moteur|la boite)|repartout|tout reparer|tout repare|reparer tout|reparation (complete|totale|generale)|reparations (completes|totales)|on repare(?! pas| rien)( tout)?|fais (les|toutes les)? reparations|fais reparer|(il )?faut reparer|(tu )?peux (tu )?reparer|on peut reparer|remets (la voiture|l auto|nous)( nous)? en etat|repare (moi |nous )?(ca|tout ca|c est tout)|(repare|reparer|reparez|repars) (moi )?(la |les )?(suspensions?|direction|transmission)|remets tout en etat)( |$)/,
     repairBody: /(^| )((repare|reparer|reparez|repars)( moi)? (juste |seulement |que )?(la )?carrosserie|carrosserie (seulement|uniquement)|que la carrosserie|juste la carrosserie|uniquement la carrosserie|(repare|reparer|reparez|repars)( moi)? (juste |seulement |que )?(l )?(aero|aerodynamique)|(juste |que |seulement )(l )?aero)( |$)/,
-    repairNone: /(^| )(ne repare (rien|pas)|ne reparez (rien|pas)|ne reparer (rien|pas)|repare rien|reparer rien|pas de reparations?|aucune reparation|sans reparer|sans reparation|on ne repare (pas|rien)|on repare pas|laisse (tomber )?les reparations|laisse les degats|pas la peine de reparer|ne t occupe pas des reparations)( |$)/,
+    repairNone: /(^| )(ne repare (rien|pas)|(repare|repares|reparez|reparer) (surtout )?(pas|rien)|touche(s|z)? pas (aux reparations|aux degats|a la carrosserie)|ne reparez (rien|pas)|ne reparer (rien|pas)|repare rien|reparer rien|pas de reparations?|aucune reparation|sans reparer|sans reparation|on ne repare (pas|rien)|on repare pas|laisse (tomber )?les reparations|laisse les degats|pas la peine de reparer|ne t occupe pas des reparations)( |$)/,
     penalty: /(^| )(purge|sers|fais) (la |ma )?penalite( |$)/,
     except: /(^| )tout sauf (l |la |le |les )?(essence|carburant|plein|energie|pneus|gommes|reparations?)( |$)/,
     exceptFuel: /essence|carburant|plein|energie/,
@@ -218,7 +221,7 @@ const LEX: Record<string, Lex> = {
     correction: "no|sorry|i mean|rather|actually|make it|wait",
     full: /(^| )(fill (it |her |the tank )?up|full tank|fill the tank|brim it|top it up)( |$)/,
     end: /(^| )((fuel|energy) (to|for) the (end|finish)|enough to finish|fuel to finish|to the end|to the finish)( |$)/,
-    none: /(^| )(no (fuel|gas|energy|refuel(ling)?)|don t (add|put) (any )?(fuel|gas|energy)|zero fuel|skip (the )?fuel)( |$)/,
+    none: /(^| )(no (fuel|gas|energy|refuel(ling)?)|don t (add|put) (any )?(fuel|gas|energy)|zero fuel|skip (the )?fuel|don t touch the (fuel|gas|energy)|leave the fuel)( |$)/,
     litres: new RegExp(`(^| )${N} (l|litre|litres|liter|liters)( |$)`),
     pct: new RegExp(`(^| )${N} (percent|per cent)( |$)`),
     laps: new RegExp(`(^| )((fuel|energy)? ?for ${N} laps?|${N} laps? of (fuel|energy))( |$)`),
@@ -234,7 +237,7 @@ const LEX: Record<string, Lex> = {
     left: /(^| )(left (side|tyres|tires|ones)|left side only|lefts)( |$)/,
     right: /(^| )(right (side|tyres|tires|ones)|right side only|rights)( |$)/,
     wheels: [["fl", /(^| )(front left|left front)( |$)/], ["fr", /(^| )(front right|right front)( |$)/], ["rl", /(^| )(rear left|left rear)( |$)/], ["rr", /(^| )(rear right|right rear)( |$)/]],
-    keep: /(^| )(no (tyres|tires|tyre change|tire change)|keep (the |my )?(tyres|tires)|same (tyres|tires)|don t change (the )?(tyres|tires)|leave (the )?(tyres|tires))( |$)/,
+    keep: /(^| )(no (tyres|tires|tyre change|tire change)|keep (the |my )?(tyres|tires)|same (tyres|tires)|don t change (the )?(tyres|tires)|leave (the |my )?(tyres|tires)|don t (touch|swap|replace|change|fit) (the |my |any |new )*(tyres|tires))( |$)/,
     compounds: [
       ["soft", /(^| )(softs?|softer)( |$)/],
       ["medium", /(^| )mediums?( |$)/],
@@ -244,7 +247,7 @@ const LEX: Record<string, Lex> = {
     ],
     repairAll: /(^| )((repair|fix) (everything|all|it all|it|it up|the car|the damage|all the damage|her up)|full repairs?|do (the |all the )?repairs|repairs please|(repair|fix) (the )?suspension|suspension (repair|fix)|patch (it|her) up)( |$)/,
     repairBody: /(^| )((repair|fix) (the |just the |only the )?bodywork|bodywork only|just the bodywork|(repair|fix) (just |only )?the aero|aero only|just the aero)( |$)/,
-    repairNone: /(^| )(no repairs?|don t (repair|fix)( anything| it)?|skip (the )?repairs?|leave the damage|no fixing)( |$)/,
+    repairNone: /(^| )(no repairs?|don t (repair|fix)( anything| it)?|skip (the )?repairs?|leave the (damage|repairs?)|don t touch the (damage|repairs?|bodywork)|no fixing)( |$)/,
     penalty: /(^| )(serve (the |my )?penalty)( |$)/,
     except: /(^| )(everything|all) (but|except) (the )?(fuel|gas|energy|tyres|tires|repairs?)( |$)/,
     exceptFuel: /fuel|gas|energy/,
@@ -267,7 +270,7 @@ const LEX: Record<string, Lex> = {
     correction: "no|perdon|mejor|digo|espera",
     full: /(^| )(llena(lo)?( el deposito)?|deposito lleno|el lleno|a tope|lleno de (gasolina|combustible))( |$)/,
     end: /(^| )((gasolina|combustible|energia) (hasta|para) el final|para terminar|hasta el final)( |$)/,
-    none: /(^| )(sin (gasolina|combustible|energia)|no (pongas|eches|anadas) (gasolina|combustible|energia)|nada de (gasolina|combustible))( |$)/,
+    none: /(^| )(sin (gasolina|combustible|energia)|no (pongas|eches|anadas) (gasolina|combustible|energia)|nada de (gasolina|combustible)|no toques (la gasolina|el combustible|la energia))( |$)/,
     litres: new RegExp(`(^| )${N} (l|litro|litros)( |$)`),
     pct: new RegExp(`(^| )${N} por ?ciento( |$)`),
     laps: new RegExp(`(^| )((gasolina|combustible|energia )?para ${N} vueltas?|${N} vueltas? de (gasolina|combustible|energia))( |$)`),
@@ -283,7 +286,7 @@ const LEX: Record<string, Lex> = {
     left: /(^| )((neumaticos|ruedas) (del lado )?izquierd[oa]s|lado izquierdo|solo (la )?izquierda)( |$)/,
     right: /(^| )((neumaticos|ruedas) (del lado )?derech[oa]s|lado derecho|solo (la )?derecha)( |$)/,
     wheels: [["fl", /(^| )delanter[oa] izquierd[oa]( |$)/], ["fr", /(^| )delanter[oa] derech[oa]( |$)/], ["rl", /(^| )traser[oa] izquierd[oa]( |$)/], ["rr", /(^| )traser[oa] derech[oa]( |$)/]],
-    keep: /(^| )(sin neumaticos|no cambies (los )?neumaticos|mismos neumaticos|deja los neumaticos|nada de neumaticos)( |$)/,
+    keep: /(^| )(sin neumaticos|(no (cambies|cambiar|toques|tocar|montes|pongas|quites) (los |las |mis )?(neumaticos|ruedas|gomas))|mismos neumaticos|deja (los |las |mis )?(neumaticos|ruedas|gomas)|manten (los |las )?(neumaticos|ruedas|gomas)|nada de neumaticos)( |$)/,
     compounds: [
       ["soft", /(^| )(blandos?|blandas?|suaves?|softs?)( |$)/],
       ["medium", /(^| )(medios|medianos|mediums?)( |$)/],
@@ -293,7 +296,7 @@ const LEX: Record<string, Lex> = {
     ],
     repairAll: /(^| )((repara|reparar|reparame|arregla|arreglar|arreglame)(lo)? (todo|el coche|los danos|el auto)|reparalo todo|arreglalo todo|reparacion (completa|total)|(repara|reparar|arregla|arreglar) (la )?suspension|arreglalo todo)( |$)/,
     repairBody: /(^| )((repara|reparar|arregla) (solo )?(la )?carroceria|solo (la )?carroceria|(repara|arregla) solo (la )?aerodinamica|solo (la )?aerodinamica|solo el aero)( |$)/,
-    repairNone: /(^| )(sin reparacion(es)?|no (repares|arregles|repararemos)( nada)?|nada de reparaciones|ninguna reparacion)( |$)/,
+    repairNone: /(^| )(sin reparacion(es)?|no (repares|reparar|arregles|arreglar|repararemos)( nada)?|no toques los danos|nada de reparaciones|ninguna reparacion)( |$)/,
     penalty: /(^| )(cumple|sirve) (la |mi )?penalizacion( |$)/,
     except: /(^| )todo menos (la |el |los )?(gasolina|combustible|energia|neumaticos|ruedas|reparacion(es)?)( |$)/,
     exceptFuel: /gasolina|combustible|energia/,
@@ -332,7 +335,7 @@ const LEX: Record<string, Lex> = {
     left: /(^| )(linke (seite|reifen)|reifen links|nur links)( |$)/,
     right: /(^| )(rechte (seite|reifen)|reifen rechts|nur rechts)( |$)/,
     wheels: [["fl", /(^| )(vorne links|links vorne)( |$)/], ["fr", /(^| )(vorne rechts|rechts vorne)( |$)/], ["rl", /(^| )(hinten links|links hinten)( |$)/], ["rr", /(^| )(hinten rechts|rechts hinten)( |$)/]],
-    keep: /(^| )(keine reifen|reifen (drauf )?lassen|gleiche reifen|reifen bleiben|keinen reifenwechsel)( |$)/,
+    keep: /(^| )(keine reifen|reifen (drauf )?lassen|gleiche reifen|reifen bleiben|keinen reifenwechsel|(die |meine )?(reifen|rader) nicht (wechseln|tauschen|anfassen|andern)|(wechsel|wechsle|tausch|tausche|andere|andre) (die |meine )?(reifen|rader) nicht|fass (die |meine )?(reifen|rader) nicht an|lass (die |meine )?(reifen|rader)( drauf| dran)?)( |$)/,
     compounds: [
       ["soft", /(^| )(weich|weiche[n]?|softreifen|softs?)( |$)/],
       ["medium", /(^| )(mittel|mittlere[n]?|mediums?)( |$)/],
@@ -342,7 +345,7 @@ const LEX: Record<string, Lex> = {
     ],
     repairAll: /(^| )(alles (reparieren|flicken)|(repariere|reparier|reparieren) (alles|das auto|den schaden|die schaden)|komplett reparieren|voll reparieren|schaden reparieren|komplette reparatur|(die )?aufhangung reparieren|(repariere|reparier) die aufhangung|fahrwerk reparieren|alles flicken)( |$)/,
     repairBody: /(^| )((nur )?karosserie reparieren|nur (die )?karosserie|nur (die )?aero(dynamik)?( reparieren)?)( |$)/,
-    repairNone: /(^| )(keine reparatur(en)?|nicht reparieren|nichts reparieren|ohne reparatur)( |$)/,
+    repairNone: /(^| )(keine reparatur(en)?|nicht reparieren|nichts reparieren|ohne reparatur|(repariere|reparier|reparieren) (das auto |den wagen |den schaden |die karosserie )?(nicht|nichts))( |$)/,
     penalty: /(^| )strafe (absitzen|abbussen|antreten)( |$)/,
     except: /(^| )alles ausser (dem |den |die |der )?(sprit|benzin|energie|reifen|reparatur(en)?)( |$)/,
     exceptFuel: /sprit|benzin|energie/,
@@ -365,7 +368,7 @@ const LEX: Record<string, Lex> = {
     correction: "no|scusa|anzi|cioe|meglio|aspetta",
     full: /(^| )(il pieno|fai il pieno|serbatoio pieno|riempi( il serbatoio)?)( |$)/,
     end: /(^| )((benzina|carburante|energia) fino alla fine|per finire|fino alla fine)( |$)/,
-    none: /(^| )(niente (benzina|carburante|energia)|senza (benzina|carburante|energia)|non mettere (benzina|carburante))( |$)/,
+    none: /(^| )(niente (benzina|carburante|energia)|senza (benzina|carburante|energia)|non (mettere|aggiungere) (benzina|carburante)|non toccare (la benzina|il carburante|l energia))( |$)/,
     litres: new RegExp(`(^| )${N} (l|litro|litri)( |$)`),
     pct: new RegExp(`(^| )${N} per ?cento( |$)`),
     laps: new RegExp(`(^| )((benzina|carburante|energia )?per ${N} giri|${N} giri di (benzina|carburante|energia))( |$)`),
@@ -381,7 +384,7 @@ const LEX: Record<string, Lex> = {
     left: /(^| )((gomme|ruote) (di )?sinistr[ae]|lato sinistro|solo (a )?sinistra)( |$)/,
     right: /(^| )((gomme|ruote) (di )?destr[ae]|lato destro|solo (a )?destra)( |$)/,
     wheels: [["fl", /(^| )anteriore sinistr[ao]( |$)/], ["fr", /(^| )anteriore destr[ao]( |$)/], ["rl", /(^| )posteriore sinistr[ao]( |$)/], ["rr", /(^| )posteriore destr[ao]( |$)/]],
-    keep: /(^| )(niente gomme|tieni le gomme|stesse gomme|non cambiare (le )?gomme|lascia le gomme)( |$)/,
+    keep: /(^| )(niente gomme|tieni le gomme|stesse gomme|non (cambiare|cambi|toccare|tocchi|montare|mettere|sostituire) (le |mie |i |gli )*(gomme|pneumatici|ruote)|lascia (le gomme|i pneumatici|gli pneumatici)|mantieni le gomme)( |$)/,
     compounds: [
       ["soft", /(^| )(morbide|morbida|morbidi|softs?)( |$)/],
       ["medium", /(^| )(medie|media|medi|mediums?)( |$)/],
@@ -391,7 +394,7 @@ const LEX: Record<string, Lex> = {
     ],
     repairAll: /(^| )((ripara|riparare|riparami|aggiusta|aggiustami|sistema) (tutto|la macchina|l auto|i danni)|riparazione (completa|totale)|(ripara|riparare|aggiusta|sistema) (la sospensione|le sospensioni)|sistema tutto)( |$)/,
     repairBody: /(^| )((ripara|riparare) (solo )?(la )?carrozzeria|solo (la )?carrozzeria|(ripara|sistema) solo (l )?aero(dinamica)?|solo (l )?aero(dinamica)?)( |$)/,
-    repairNone: /(^| )(niente riparazioni|non riparare( niente| nulla)?|nessuna riparazione|senza riparazioni?)( |$)/,
+    repairNone: /(^| )(niente riparazioni|non (riparare|ripari|aggiustare)( niente| nulla)?|non toccare i danni|nessuna riparazione|senza riparazioni?)( |$)/,
     penalty: /(^| )sconta (la )?penalita( |$)/,
     except: /(^| )tutto tranne (la |il |le |i )?(benzina|carburante|energia|gomme|pneumatici|riparazioni?)( |$)/,
     exceptFuel: /benzina|carburante|energia/,
@@ -415,7 +418,7 @@ const LEX: Record<string, Lex> = {
     correction: "nao|desculpa|perdao|quer dizer|melhor|digo|espera|alias",
     full: /(^| )(enche o tanque|enche|tanque cheio|completa o tanque|abastece tudo|enche de (gasolina|combustivel))( |$)/,
     end: /(^| )((combustivel|gasolina|energia) (ate|para|pra) o (fim|final)|pra terminar|para terminar|ate o fim|ate o final|o suficiente pra terminar)( |$)/,
-    none: /(^| )(sem (combustivel|gasolina|energia)|nao (coloca|coloque|poe|bota) (combustivel|gasolina|energia)|nada de (combustivel|gasolina)|0 (litro|litros|combustivel|gasolina)|nao abastece)( |$)/,
+    none: /(^| )(sem (combustivel|gasolina|energia)|nao (coloca|coloque|poe|bota) (combustivel|gasolina|energia)|nada de (combustivel|gasolina)|0 (litro|litros|combustivel|gasolina)|nao abastece|nao (mexe|mexa|mexas|toca|toque) (no combustivel|na gasolina|na energia))( |$)/,
     litres: new RegExp(`(^| )${N} (l|litro|litros)( |$)`),
     pct: new RegExp(`(^| )${N} por ?cento( |$)`),
     laps: new RegExp(`(^| )(((combustivel|gasolina|energia) )?(para|pra) ${N} voltas?|${N} voltas? de (combustivel|gasolina|energia))( |$)`),
@@ -432,7 +435,7 @@ const LEX: Record<string, Lex> = {
     left: /(^| )((pneus|rodas) (do lado )?esquerdos?|lado esquerdo|so (o lado )?esquerdo|so a esquerda)( |$)/,
     right: /(^| )((pneus|rodas) (do lado )?direitos?|lado direito|so (o lado )?direito|so a direita)( |$)/,
     wheels: [["fl", /(^| )dianteir[oa] esquerd[oa]( |$)/], ["fr", /(^| )dianteir[oa] direit[oa]( |$)/], ["rl", /(^| )traseir[oa] esquerd[oa]( |$)/], ["rr", /(^| )traseir[oa] direit[oa]( |$)/]],
-    keep: /(^| )(sem pneus|nao troca (os )?pneus|nao troque (os )?pneus|mesmos pneus|deixa os pneus|mantem os pneus|mantenha os pneus|sem troca de pneus|nada de pneus)( |$)/,
+    keep: /(^| )(sem pneus|nao (troca|troque|trocar|trocas|muda|mude|mudes|coloca|coloque|poe|ponhas) (os |meus )*pneus|nao (mexe|mexa|mexas|mexer|toca|toque|toques) (nos|em|aos) pneus|mesmos pneus|deixa os pneus|mantem os pneus|mantenha os pneus|sem troca de pneus|nada de pneus)( |$)/,
     compounds: [
       ["soft", /(^| )(macios?|macias?|softs?)( |$)/],
       ["medium", /(^| )(medios?|mediums?)( |$)/],
@@ -442,7 +445,7 @@ const LEX: Record<string, Lex> = {
     ],
     repairAll: /(^| )((conserta|consertar|conserte|repara|reparar|repare|arruma|arrumar|arrume) (tudo|o carro|os danos|todos os danos|a suspensao|o motor|o cambio)|reparo (completo|total)|reparos completos|faz os reparos|(conserta|repara|arruma) a suspensao|(conserta|repara|arruma) a suspencao|deixa (o carro )?novo)( |$)/,
     repairBody: /(^| )((conserta|consertar|repara|reparar|arruma) (so |somente |apenas )?(a )?(carroceria|lataria)|so (a )?(carroceria|lataria)|apenas (a )?(carroceria|lataria)|(conserta|repara|arruma) (so |apenas )?a aerodinamica|so a aerodinamica|so o aero)( |$)/,
-    repairNone: /(^| )(sem reparos?|sem conserto|nao (conserta|repara|conserte|repare|arruma)( nada)?|nenhum reparo|nada de reparos?|deixa os danos)( |$)/,
+    repairNone: /(^| )(sem reparos?|sem conserto|nao (conserta|repara|conserte|repare|repares|reparar|consertar|arruma|arrume)( nada)?|nao (mexe|mexa|mexas) nos danos|nenhum reparo|nada de reparos?|deixa os danos)( |$)/,
     penalty: /(^| )(cumpre|cumprir|paga|pagar) (a |minha )?(penalidade|punicao)( |$)/,
     except: /(^| )tudo menos (o |a |os )?(combustivel|gasolina|energia|pneus|rodas|reparos?)( |$)/,
     exceptFuel: /combustivel|gasolina|energia/,
@@ -765,10 +768,16 @@ export function notAnOrder(norm: string, lang: string): boolean {
   return asksAbout(norm) || lexOf(lang).notOrder.test(slavicOf(lang)?.prep(said) ?? said);
 }
 
+/** « N'oublie pas (de) », « don't forget (to) »… */
+const FORGET_NOT =
+  /(^| )(?:(?:n )?oublie[sz]? pas(?: (?:de|d))?|(?:don t|do not) forget(?: to)?|no (?:te )?olvides(?: de)?|vergiss nicht|non (?:ti )?dimenticare(?: di)?|nao (?:te )?esque(?:ce|ca|cas)(?: de)?|ne zabud|nie zapomnij|vergeet niet(?: om)?)(?= |$)/g;
+
 /** Formules de politesse retirées (« s'il te plaît » passait pour une condition « si »). */
 function polite(norm: string): string {
   return norm
     .replace(/(^| )(s il (te|vous) plait|stp|svp|please|por favor|bitte|per favore|por favore|pozhaluysta|prosze|poprosze)( |$)/g, " ")
+    // « N'oublie pas de changer les pneus » : un ordre ; le « pas » ne nie que l'oubli.
+    .replace(FORGET_NOT, "$1")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -855,6 +864,46 @@ function undoneAt(norm: string, at: number, lang: string): "cancel" | "remove" |
   return null;
 }
 
+/** Mots des pneus et des réparations, par langue (le carburant a déjà les siens). */
+const TYRE_WORD: Record<string, RegExp> = {
+  fr: /(^| )(pneus?|gommes?|roues)( |$)/,
+  en: /(^| )(tyres?|tires?)( |$)/,
+  es: /(^| )(neumaticos?|ruedas|gomas)( |$)/,
+  de: /(^| )(reifen|rader)( |$)/,
+  it: /(^| )(gomme|gomma|pneumatici|ruote)( |$)/,
+  pt: /(^| )(pneus?)( |$)/,
+  ru: /(^| )(shin|shiny|rezin[auy]|kolesa|pokryshki)( |$)/,
+  pl: /(^| )(opony|opon|gumy|kola)( |$)/,
+  nl: /(^| )(banden|bandjes|wielen)( |$)/,
+};
+const REPAIR_WORD: Record<string, RegExp> = {
+  fr: /(^| )(repare\w*|reparations?|degats|carrosserie)( |$)/,
+  en: /(^| )(repairs?|repairing|damage|bodywork)( |$)/,
+  es: /(^| )(repar\w+|danos|carroceria)( |$)/,
+  de: /(^| )(reparatur\w*|reparier\w*|schaden|karosserie)( |$)/,
+  it: /(^| )(ripar\w+|danni|carrozzeria)( |$)/,
+  pt: /(^| )(reparos?|repar\w+|consert\w+|danos|lataria|carroceria)( |$)/,
+  ru: /(^| )(remont\w*|pochin\w+|povrezhdeniya|kuzov)( |$)/,
+  pl: /(^| )(napraw\w*|uszkodzenia|karoseri\w+)( |$)/,
+  nl: /(^| )(repar\w+|schade|carrosserie)( |$)/,
+};
+
+/**
+ * Sujets cités dans la phrase mais absents de l'ordre compris : « 40 litres et (…) les
+ * pneus » n'écrivait que l'essence, sans un mot sur les pneus (audit du 28/12, R-9).
+ */
+export function unclearParts(norm: string, order: PitOrder, lang: string): ("fuel" | "tyres" | "repair")[] {
+  const l = (lang || "en").slice(0, 2).toLowerCase();
+  const said = polite(norm);
+  // Une pièce réglable a pu employer le mot (« pression des pneus », « ratio d'essence »).
+  const adjusts = (p: AdjustPart) => !!order.adjust?.some((a) => a.part === p);
+  const out: ("fuel" | "tyres" | "repair")[] = [];
+  if (!order.fuel && !adjusts("ratio") && (slavicOf(lang)?.fuelWord ?? FUEL_WORD[l] ?? FUEL_WORD.en).test(said)) out.push("fuel");
+  if (!order.tyres && !adjusts("pressure") && (TYRE_WORD[l] ?? TYRE_WORD.en).test(said)) out.push("tyres");
+  if (!order.repair && (REPAIR_WORD[l] ?? REPAIR_WORD.en).test(said)) out.push("repair");
+  return out;
+}
+
 /** « … et répare » tout court : réparation complète. */
 const BARE_REPAIR =
   /(^|(^| )(et|puis|and|then|y|luego|und|dann|e|poi|depois|~) )(repare|reparer|repares|reparez|repair|fix|repara|reparar|arregla|reparieren|repariere|reparier|ripara|riparare|aggiusta|conserta|consertar|arruma)(?= (et|puis|and|then|y|und|e|poi|depois) |$)/;
@@ -892,17 +941,26 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   push(lastAt(norm, L.none), { kind: "none" });
   const lit = lastMatch(norm, L.litres);
   const litV = numberIn(lit);
-  if (lit && litV != null) push(lit.index, { kind: "litres", value: spokenLitres(litV, rawNorm) });
+  // « Enlève 10 litres », « 10 % de moins » : à retirer de ce qui est prévu, pas à mettre.
+  const adds = (w: string) => SWAP.test(w) || FILL_UP.test(w);
+  const away = (m: RegExpExecArray) => {
+    const digit = m[0].search(/\d/);
+    return takesAway(norm, m.index + digit, m[0].length - digit, lang, adds);
+  };
+  if (lit && litV != null) {
+    const value = spokenLitres(litV, rawNorm);
+    push(lit.index, away(lit) ? { kind: "less", value, unit: "l" } : { kind: "litres", value });
+  }
   const pct = lastMatch(norm, L.pct);
   const pctV = numberIn(pct);
-  if (pct && pctV != null && pctV > 0 && pctV <= 100) push(pct.index, { kind: "pct", value: pctV });
+  if (pct && pctV != null && pctV > 0 && pctV <= 100) push(pct.index, away(pct) ? { kind: "less", value: pctV, unit: "pct" } : { kind: "pct", value: pctV });
   for (const [re, v] of L.fractions) push(lastAt(norm, re), { kind: "pct", value: v });
   const laps = lastMatch(norm, L.laps);
   const lapsV = numberIn(laps);
   if (laps && lapsV != null && lapsV > 0 && fuelWord) push(laps.index, { kind: "laps", value: lapsV });
   if (fuelHits.length) {
     // À position égale, le plus précis d'abord (« plein jusqu'à la fin » = fin).
-    const rank: Record<FuelOrder["kind"], number> = { end: 5, laps: 4, litres: 3, pct: 3, none: 2, full: 1 };
+    const rank: Record<FuelOrder["kind"], number> = { end: 5, laps: 4, litres: 3, pct: 3, less: 3, none: 2, full: 1 };
     fuelHits.sort((a, b) => a.at - b.at || rank[a.o.kind] - rank[b.o.kind]);
     order.fuel = fuelHits[fuelHits.length - 1].o;
   }

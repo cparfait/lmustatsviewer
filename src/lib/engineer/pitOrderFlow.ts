@@ -82,6 +82,13 @@ export function openPitOrder(changes: PitChange[], lap: number, notes?: string):
   expectAnswer();
 }
 
+/** L'ordre en attente est abandonné sans réponse du pilote (un ordre plus récent le remplace). */
+export function dropPitOrder(why: string): void {
+  if (!engineer.pitOrders.cancel()) return;
+  logOrder(why, pending);
+  publishPitOrder("cancelled", pending);
+}
+
 /** Réglages de l'ordre en attente (pour les publier s'il est refusé ou périmé). */
 let pending: PitChange[] = [];
 

@@ -22,7 +22,8 @@ import { gallonsAsLitres } from "./gallons";
 import type { Intent } from "@/lib/spotterCommands";
 import { DEFAULTS, type WatchCond } from "./watches";
 import type { PitCmd } from "./pitVoice";
-import { quietUntilLap, topicOf, untilEnd, untilFurtherNotice } from "./radioTopics";
+import { SPOTTER_RX, isSafetyTopic, namedTopics, namesSafety, resumedTopics, type MuteTopic } from "./radioMutes";
+import { quietUntilLap, untilEnd, untilFurtherNotice } from "./radioTopics";
 import { radioHabitIntent, type RadioHabitIntent } from "./radioHabits";
 import { parseAlarm } from "./alarm";
 import { asksBoxOrStay } from "./boxOrStay";
@@ -143,6 +144,8 @@ export const RADIO_COMMANDS = new Set<AnswerIntent>([
   "radioMore",
   "radioRecap",
   "radioForget",
+  "voiceSlower",
+  "voiceFaster",
   "yes",
   "no",
   "lapPrefEvery",
@@ -1690,12 +1693,12 @@ const JUDGMENT =
 
 /** Demande de silence (ou de moins de radio), par langue. */
 const QUIET_RX: Record<string, RegExp> = {
-  fr: /\b(parle moi moins|plus (?:un|1) mot|ne me parle plus|arrete de me parler|arrete de parler|plus d annonces?|moins d annonces|moins de messages|parle moins|tais toi|silence|laisse moi tranquille|coupe)\b/,
-  en: /\b(not (?:a|1|another) word|stop talking|no more|don t tell me|quiet|silence|talk less|fewer calls|less talk|shut up|cut)\b/,
-  es: /\b(ni (?:una|1) palabra|no me hables|deja de hablar|callate|silencio|menos mensajes|habla menos|no mas|corta)\b/,
-  de: /\b(kein wort|ruhe|funkstille|keine ansagen|weniger|sei still|hor auf|schluss mit)\b/,
-  it: /\b((?:neanche|nemmeno|non) (?:una|1) parola|parlami meno|non parlarmi|smetti di parlare|zitto|silenzio|meno messaggi|parla meno|basta (?:con|parlar\w*|messaggi|annunci|avvisi))\b/,
-  pt: /\b(nem mais (?:uma|1) palavra|nem (?:uma|1) palavra|calado|nao fala|para de falar|silencio|quieto|menos mensagens|fala menos|chega de|cala)\b/,
+  fr: /\b((?:m|n) annonce plus|(?:ne|me) (?:les )?(?:dis|signale|previens) plus|me parle plus|arrete d annoncer|je (?:ne )?veux plus (?:entendre|d annonces|que tu)|parle moi moins|plus (?:un|1) mot|ne me parle plus|arrete de me parler|arrete de parler|plus d annonces?|moins d annonces|moins de messages|parle moins|tais toi|silence|laisse moi tranquille|coupe)\b/,
+  en: /\b(not (?:a|1|another) word|stop (?:talking|telling|calling|announcing|reporting|warning|mentioning)|no more|don t (?:tell|talk|call|mention|announce|report|warn)|quiet|silence|talk less|fewer calls|less talk|shut up|cut)\b/,
+  es: /\b(ni (?:una|1) palabra|no me (?:digas|avises|anuncies|cuentes)|no (?:anuncies|avises)|deja de (?:avisar|anunciar|decir)\w*|no me hables|deja de hablar|callate|silencio|menos mensajes|habla menos|no mas|corta)\b/,
+  de: /\b(kein wort|sage? (?:mir )?(?:nichts|keine)|(?:rede|sprich) nicht mehr|melde (?:mir )?keine|nichts mehr (?:zu|uber|von)|ruhe|funkstille|keine ansagen|weniger|sei still|hor auf|schluss mit)\b/,
+  it: /\b((?:neanche|nemmeno|non) (?:una|1) parola|parlami meno|non (?:parlarmi|dirmi|annunciar\w*|avvisarmi|segnalar\w*)|smetti di (?:parlar\w*|dir\w*|annunciar\w*|avvisar\w*|segnalar\w*)|zitto|silenzio|meno messaggi|parla meno|basta (?:con|parlar\w*|messaggi|annunci|avvisi))\b/,
+  pt: /\b(nem mais (?:uma|1) palavra|nem (?:uma|1) palavra|calado|nao (?:me )?(?:fala|fale|fales|avise|avisa|avises|anuncie|anuncia|diga|digas)|para de (?:me )?(?:falar|avisar|anunciar|dizer)|silencio|quieto|menos mensagens|fala menos|chega de|cala)\b/,
   ru: RU.quiet,
   pl: PL.quiet,
   nl: NL.quiet,
@@ -1707,9 +1710,18 @@ const LESS_RX = /\b(moins|parle moins|less|fewer|menos|weniger|meno)\b/;
  * pendant 3 tours » : régime radio avec sujet ou durée, ou null. Sans sujet ni durée,
  * les expressions habituelles du routeur s'appliquent.
  */
+const hasQuietEnd = (norm: string, lang: string) => quietUntilLap(norm, 0) != null || untilEnd(norm, lang) || untilFurtherNotice(norm, lang);
+/** « Arrête avec les drapeaux », « moins d'accidents » : une coupure, pour ces sujets seulement. */
+const STOP_SAFETY = / (?:arrete (?:avec|les)|assez de|stop (?:with|the)|enough|basta|genug|chega) /;
+const asksQuiet = (norm: string, lang: string) =>
+  (QUIET_RX[lng(lang)] ?? QUIET_RX.en).test(norm) || (namesSafety(norm, lang) && (STOP_SAFETY.test(` ${norm} `) || routeLex(lang).less.test(norm)));
+
+/** Sujets que le pilote demande de couper (vide : aucun nommé). */
+export const quietTopics = (norm: string, lang: string): MuteTopic[] => namedTopics(norm, lang, (c) => asksQuiet(c, lang));
+
 export function radioQuietRequest(norm: string, lang: string): "radioQuiet" | "radioEssential" | null {
-  if (!(QUIET_RX[lng(lang)] ?? QUIET_RX.en).test(norm)) return null;
-  if (!topicOf(norm) && quietUntilLap(norm, 0) == null && !untilEnd(norm, lang) && !untilFurtherNotice(norm, lang)) return null;
+  if (!asksQuiet(norm, lang)) return null;
+  if (!quietTopics(norm, lang).length && !hasQuietEnd(norm, lang)) return null;
   return routeLex(lang).less.test(norm) ? "radioEssential" : "radioQuiet";
 }
 
@@ -1778,7 +1790,9 @@ export function route(text: string, lang: string): Route {
   const empty: Route = { intent: null, ambiguous: false, candidates: [], entities, watch: null, norm, guess: null };
   if (!norm) return empty;
 
-  if (isWatchRequest(norm, lang)) {
+  // « Ne me préviens plus des accidents » coupe une annonce, il n'en demande pas une.
+  const cutsSafety = quietTopics(norm, lang).some(isSafetyTopic) && asksQuiet(norm, lang);
+  if (!cutsSafety && isWatchRequest(norm, lang)) {
     const watch = parseWatch(norm, entities, lang);
     // « Tell me if there's a car on my left » : aucune alerte à poser, on dit qui est là.
     if (!watch && isSideCheck(text, norm, lang)) return { ...empty, intent: "sideCheck", candidates: ["sideCheck"] };
@@ -1812,6 +1826,10 @@ export function route(text: string, lang: string): Route {
   // « No more lap times » : réglage des chronos, pas un silence sur le sujet.
   const quiet = defs.some((d) => d.id === "lapPrefNone" && d.idioms?.includes(norm)) ? null : radioQuietRequest(norm, lang);
   if (quiet) return { ...empty, intent: quiet, candidates: [quiet] };
+  // « Ne me parle plus du spotter » : le spotter se tait, pas toute la radio.
+  if (asksQuiet(norm, lang) && SPOTTER_RX.test(` ${norm} `) && !routeLex(lang).less.test(norm)) return { ...empty, intent: "spotterOff", candidates: ["spotterOff"] };
+  // « Remets les drapeaux » : un seul sujet rouvert.
+  if (resumedTopics(norm, lang).length) return { ...empty, intent: "radioNormal", candidates: ["radioNormal"] };
   // « Je rentre ou je reste dehors ? » : une question, pas l'une des deux décisions.
   if (asksBoxOrStay(norm, lang)) return { ...empty, intent: "pitWindow", candidates: ["pitWindow"], guess: "pitWindow" };
   const rx = routeLex(lang);

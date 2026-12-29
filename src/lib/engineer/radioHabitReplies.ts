@@ -59,6 +59,16 @@ export function talkLess(d: LiveData | null, say: Say): string | null {
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
+/** Vitesse de la voix (réglage de la Config) : bornes du curseur, et pas d'une demande. */
+const RATE_MIN = 0.6;
+const RATE_MAX = 1.6;
+const RATE_STEP = 0.1;
+/** « Parle moins vite » : nouvelle vitesse, ou null si la voix est déjà à la limite. */
+export function nextVoiceRate(rate: number, dir: 1 | -1): number | null {
+  const next = Math.round(Math.min(RATE_MAX, Math.max(RATE_MIN, rate + dir * RATE_STEP)) * 100) / 100;
+  return Math.abs(next - rate) < 0.01 ? null : next;
+}
+
 /** Tout ce que le pilote a réglé à la voix et qui est en vigueur. */
 export function radioRecap(d: LiveData | null, t: Tr, say: Say, topicLabel: (id: string) => string, presence: CoachPresence): string {
   const parts: string[] = [];
@@ -71,6 +81,10 @@ export function radioRecap(d: LiveData | null, t: Tr, say: Say, topicLabel: (id:
   for (const [n, list] of byEvery) parts.push(n === 1 ? t("live.spRecapEvery", { list: list.join(", ") }) : t("live.spRecapEveryN", { n, list: list.join(", ") }));
   const muted = engineer.policy.mutedTopicList();
   if (muted.length) parts.push(t("live.spRecapMuted", { list: muted.map((x) => t(`live.radioTopic_${x}`)).join(", ") }));
+  for (const scope of ["race", "offRace"] as const) {
+    const list = engineer.policy.scopedMutes().filter((m) => m.scope === scope).map((m) => t(`live.radioTopic_${m.topic}`));
+    if (list.length) parts.push(t("live.spRecapMutedIn", { list: list.join(", "), when: t(`live.radioWhen_${scope}`) }));
+  }
   // Alerte derrière retenue, mais pas encore posée (avant la course).
   const gap = engineer.habits.gapBehind;
   const conds = engineer.watches.all().map((w) => w.cond);

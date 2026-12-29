@@ -342,5 +342,5 @@ export const PL: SlavicLex = {
   alarm: /(^| )(obudz|zbudz|budzik|przypomnij)( |$)/,
   note: /(^notatka |(^| )(notatk\w* (?:do |o |dla |na )?(?:tego|tym|ten) zakre\w*|zapisz notatke|zrob notatke|nagraj notatke|notatka glosowa|notatke glosowa)( |$))/,
   quiet:
-    /\b(nie mow|nie gadaj|nie informuj|nie podawaj|nie odzywaj|przestan|przestancie|cisza|cicho|ciszej|milcz|zamilcz|ucisz sie|dosc (?:gadania|mowienia|o|z)|koniec (?:z|komunikatow|gadania)|(?:mniej|rzadziej) (?:mow|gadaj|komunikat\w*|informacj\w*|wiadomosci|o|na temat)|zadnych|ani slowa|zamknij sie)\b/,
+    /\b(nie mow|nie ostrzegaj|nie zglaszaj|nie gadaj|nie informuj|nie podawaj|nie odzywaj|przestan|przestancie|cisza|cicho|ciszej|milcz|zamilcz|ucisz sie|dosc (?:gadania|mowienia|o|z)|koniec (?:z|komunikatow|gadania)|(?:mniej|rzadziej) (?:mow|gadaj|komunikat\w*|informacj\w*|wiadomosci|o|na temat)|zadnych|ani slowa|zamknij sie)\b/,
 };

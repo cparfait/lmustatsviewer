@@ -543,7 +543,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       (engineer.spotterMode === "start" && (data.player?.total_laps ?? 0) >= 1) ||
       // Type « Trafic et spotter » coupé dans le menu des annonces (ou à la voix).
       // « Annonce seulement les voitures à côté » le rouvre : le pilote vient de le demander.
-      (engineer.spotterMode !== "sides" && engineer.policy.mutedTopicList().includes("traffic")) ||
+      (engineer.spotterMode !== "sides" && engineer.policy.mutedTopicList((data.session?.session ?? 0) >= 10).includes("traffic")) ||
       // Course avant le drapeau vert (grille, tour de formation, décompte) : voitures
       // côte à côte en file, rien à signaler ; le spotter reprend au vert.
       spotterBeforeGreen(data.session)
@@ -1429,7 +1429,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           const diff = ref > 0 ? player.last_lap_time - ref : null;
           const deltaTxt =
             // Type « Delta » coupé : le chrono seul, sans l'écart à la fin.
-            diff == null || engineer.policy.mutedTopicList().includes("delta")
+            diff == null || engineer.policy.mutedTopicList(isRace).includes("delta")
               ? ""
               : decision === "pb" && diff < -0.05
                 ? t("live.vLapPbGain", { d: (-diff).toFixed(1) })

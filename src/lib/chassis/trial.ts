@@ -4,8 +4,11 @@
  * Quand le setup chargé change en cours de séance, on compare les tours propres faits
  * avec l'ancien et avec le nouveau : moyenne des 3 meilleurs de chaque côté. Plus
  * rapide d'au moins 0,05 s = mieux ; plus lent d'au moins 0,2 s = pire ; entre les
- * deux = pareil (l'écart est dans la dispersion normale d'un pilote). Il faut au
- * moins 3 tours propres de chaque côté.
+ * deux = pareil. Il faut au moins 3 tours propres de chaque côté.
+ *
+ * L'écart doit aussi dépasser ce que les tours varient d'eux-mêmes (`trialNoise`) : avec
+ * trois tours étalés sur une demi-seconde, « mieux » à 0,05 s était un tirage au sort.
+ * Sinon l'essai n'est pas tranché (`unsure`), et d'autres tours peuvent encore le faire.
  */
 
 export interface LapRecord {
@@ -29,6 +32,8 @@ export interface TrialVerdict {
   /** Après − avant (s) : négatif = plus rapide. */
   delta: number;
   outcome: TrialOutcome;
+  /** Écart au-delà des seuils, mais plus petit que la dispersion des tours : pas tranché. */
+  unsure: boolean;
   lapsBefore: number;
   lapsAfter: number;
 }
@@ -39,8 +44,27 @@ export const WORSE_S = 0.2;
 /** Un tour à plus de 7 % du meilleur du même setup est un tour à part (trafic, faute). */
 const OUTLIER = 1.07;
 
+/** Un écart compte au-delà de ce nombre d'erreurs types. */
+const NOISE_FACTOR = 2;
+
+const bestLaps = (times: number[]) => [...times].sort((a, b) => a - b).slice(0, LAPS_PER_SIDE);
+
+/**
+ * Plus petit écart (s) que ces tours permettent de voir : deux fois l'erreur type de la
+ * différence des deux moyennes, d'après l'étalement des tours comparés.
+ */
+export function trialNoise(before: number[], after: number[]): number {
+  const varOfMean = (times: number[]) => {
+    const s = bestLaps(times);
+    if (s.length < 2) return 0;
+    const m = s.reduce((a, b) => a + b, 0) / s.length;
+    return s.reduce((a, x) => a + (x - m) ** 2, 0) / (s.length - 1) / s.length;
+  };
+  return NOISE_FACTOR * Math.sqrt(varOfMean(before) + varOfMean(after));
+}
+
 function bestMean(times: number[]): number {
-  const s = [...times].sort((a, b) => a - b).slice(0, LAPS_PER_SIDE);
+  const s = bestLaps(times);
   return s.reduce((a, b) => a + b, 0) / s.length;
 }
 
@@ -102,5 +126,7 @@ export function trialVerdict(laps: LapRecord[]): TrialVerdict | null {
   const b = bestMean(before);
   const a = bestMean(after);
   const delta = Math.round((a - b) * 1000) / 1000;
-  return { from, to, before: b, after: a, delta, outcome: outcomeOf(delta), lapsBefore: before.length, lapsAfter: after.length };
+  const raw = outcomeOf(delta);
+  const unsure = raw !== "same" && Math.abs(delta) < trialNoise(before, after);
+  return { from, to, before: b, after: a, delta, outcome: unsure ? "same" : raw, unsure, lapsBefore: before.length, lapsAfter: after.length };
 }

@@ -55,7 +55,7 @@ export function chassisContext(
     lines.push(`Kerbs, ${k.axle} axle: ${k.passages} passages, ${k.bounce} bouncing, ${k.touch} touching the ground.`);
   if (trial)
     lines.push(
-      `Last setup trial (${trial.from} → ${trial.to}): ${trial.outcome}, ${trial.delta > 0 ? "+" : ""}${trial.delta.toFixed(3)} s on the mean of the 3 best clean laps (${trial.lapsBefore} vs ${trial.lapsAfter} laps).`,
+      `Last setup trial (${trial.from} → ${trial.to}): ${trial.unsure ? "undecided (gap smaller than the lap-to-lap spread)" : trial.outcome}, ${trial.delta > 0 ? "+" : ""}${trial.delta.toFixed(3)} s on the mean of the 3 best clean laps (${trial.lapsBefore} vs ${trial.lapsAfter} laps).`,
     );
   lines.push(
     "Use these measures to support or question a setup advice. A fault marked as driving must be answered with a driving tip, not a setting change. Never invent other measures.",

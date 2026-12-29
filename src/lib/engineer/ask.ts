@@ -56,7 +56,7 @@ import { aiErrorKind, type AiErrorKind } from "@/lib/ai/errorKind";
 import { VariantPicker } from "@/lib/engineer/variants";
 import { noAnswerKey, radioErrorKey } from "@/lib/engineer/radioErrors";
 import { buildStatus } from "@/lib/spotter";
-import { route, asksLess, INTENT_HELP, aiTopicChoices, mayPickTopic, extractEntities, normalize, type AnswerIntent } from "@/lib/engineer/router";
+import { route, asksLess, quietTopics, INTENT_HELP, aiTopicChoices, mayPickTopic, extractEntities, normalize, type AnswerIntent } from "@/lib/engineer/router";
 import { radioLog, type Rating } from "@/lib/engineer/radioFeedback";
 import { keepWrongExcerpt } from "@/lib/engineer/wrongExcerpt";
 
@@ -114,8 +114,7 @@ import { carOnly, carPickGrammar, carPickPending, parseCarPickReply } from "@/li
 import { isOffRole } from "@/lib/engineer/offRole";
 import { periodicOnceOnly } from "@/lib/engineer/lapReports";
 import { onlyThisSession } from "@/lib/engineer/radioHabits";
-import { forgetRadio, kindOf, radioRecap, talkLess, talkMore } from "@/lib/engineer/radioHabitReplies";
-import { topicOf } from "@/lib/engineer/radioTopics";
+import { forgetRadio, kindOf, nextVoiceRate, radioRecap, talkLess, talkMore } from "@/lib/engineer/radioHabitReplies";
 import { notAtWheel, notAtWheelText } from "@/lib/engineer/pitVoice";
 import { carPickAnswer, type AnswerOpts } from "@/lib/engineer/answers";
 import type { Entities } from "@/lib/engineer/router";
@@ -903,11 +902,19 @@ What the driver said: "${free}"`,
     if (id === "watch") return say(registerWatch(r.watch, r.entities, r.norm, data, t, st0.classPositions, lang), "command");
     {
       const line = (key: string, vars?: Record<string, string | number>) => radioLine(t, key, vars);
+      if (id === "voiceSlower" || id === "voiceFaster") {
+        // Vitesse seule : le nombre d'annonces ne change pas (« parle moins » le fait).
+        const app = useAppStore.getState();
+        const rate = nextVoiceRate(app.voiceRate, id === "voiceSlower" ? -1 : 1);
+        if (rate == null) return say(line(id === "voiceSlower" ? "live.spVoiceSlowest" : "live.spVoiceFastest"), "command");
+        void app.setVoiceRate(rate).catch(() => {});
+        return say(line(id === "voiceSlower" ? "live.spVoiceSlower" : "live.spVoiceFaster"), "command");
+      }
       if (id === "radioMore") return say(talkMore(data, line, st0.radioExtras.lapReports), "command");
       if (id === "radioForget") return say(forgetRadio(data, line), "command");
       if (id === "radioRecap") return say(radioRecap(data, t, line, (x) => commandLabel(t, x), st0.coachPresence), "command");
       // « Parle moins » retire d'abord ce que « parle plus » a ajouté ; redit, l'essentiel seul.
-      const less = id === "radioEssential" && !topicOf(norm) && asksLess(norm, lang) ? talkLess(data, line) : null;
+      const less = id === "radioEssential" && !quietTopics(norm, lang).length && asksLess(norm, lang) ? talkLess(data, line) : null;
       if (less) return say(less, "command");
     }
     if (id.startsWith("rate")) {

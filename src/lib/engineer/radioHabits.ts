@@ -2,7 +2,8 @@
  * Habitudes radio du pilote (module pur + petite persistance locale).
  *
  * « Parle plus », « comment on travaille ensemble ? », « oublie mes réglages radio », et la
- * mémoire de ce qu'il a demandé : points à chaque tour (par type de séance) et alerte
+ * mémoire de ce qu'il a demandé, et la vitesse de parole (« parle moins vite », à ne pas
+ * confondre avec « parle moins ») : points à chaque tour (par type de séance) et alerte
  * derrière répétée. Avant, tout s'effaçait à chaque séance et il fallait redemander.
  *
  * Les demandes sont retenues d'office ; « juste pour cette course » ne retient rien.
@@ -14,7 +15,7 @@ import { latinRx } from "@/lib/latinize";
 import type { LapReportTopic } from "./lapReports";
 import type { LapPref, SessionKind } from "./prefs";
 
-export type RadioHabitIntent = "radioMore" | "radioRecap" | "radioForget";
+export type RadioHabitIntent = "radioMore" | "radioRecap" | "radioForget" | "voiceSlower" | "voiceFaster";
 
 const lng = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
 const whole = (src: string) => new RegExp(`^(?:${src})$`);
@@ -25,6 +26,8 @@ const POLITE = latinRx(" (?:s il te plait|stp|please|por favor|bitte|per favore|
 
 const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
   fr: {
+    voiceSlower: whole("(?:tu peux |est ce que tu peux |peux tu )?(?:me )?(?:parler?|parles|articuler?) (?:moi )?(?:(?:un|1) peu |beaucoup )?(?:moins (?:vite|rapidement)|plus (?:lentement|doucement))|(?:tu parles|c est|ca va) (?:beaucoup |(?:un|1) peu )?trop (?:vite|rapide)|(?:un |1 )?(?:peu )?moins vite|(?:un |1 )?(?:peu )?plus lentement|ralentis (?:la|ta) voix"),
+    voiceFaster: whole("(?:tu peux |est ce que tu peux |peux tu )?(?:me )?(?:parler?|parles) (?:moi )?(?:(?:un|1) peu |beaucoup )?(?:plus (?:vite|rapidement)|moins lentement)|tu parles (?:beaucoup |(?:un|1) peu )?trop lentement|accelere (?:la|ta) voix"),
     radioMore: whole(
       "(?:tu peux )?parler? (?:moi )?(?:(?:un|1) peu )?(?:plus|davantage)(?: souvent)?" +
         "|(?:donne moi|je veux|il me faut|envoie moi) (?:(?:un|1) peu )?(?:plus|davantage) d (?:infos?|informations?|annonces)" +
@@ -42,6 +45,8 @@ const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
     ),
   },
   en: {
+    voiceSlower: whole("(?:(?:can|could) you )?(?:please )?(?:talk|speak) (?:to me )?(?:(?:a|1) (?:bit|little) |much )?(?:slower|more slowly|less quickly|less fast)|(?:talk|speak) slowly|(?:you re |you are )?(?:talking|speaking) too (?:fast|quickly)|you (?:talk|speak) too (?:fast|quickly)|slow down your (?:voice|speech)"),
+    voiceFaster: whole("(?:(?:can|could) you )?(?:please )?(?:talk|speak) (?:to me )?(?:(?:a|1) (?:bit|little) |much )?(?:faster|quicker|more quickly|less slowly)|(?:you re |you are )?(?:talking|speaking) too slow(?:ly)?|you (?:talk|speak) too slow(?:ly)?|speed up your (?:voice|speech)"),
     radioMore: whole(
       "(?:you can )?(?:talk|speak) (?:to me )?(?:(?:a|1) (?:bit|little) )?more(?: often)?|give me (?:(?:a|1) (?:bit|little) )?more (?:info|information|updates|calls)" +
         "|(?:i want )?more (?:info|information|updates)|be more talkative",
@@ -53,6 +58,8 @@ const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
     radioForget: whole("(?:forget|reset|clear) (?:all )?(?:my|our|the) radio settings|forget (?:everything |what )i(?: have|ve)? asked(?: you)?(?: for)?"),
   },
   es: {
+    voiceSlower: whole("(?:puedes )?habla(?:r|me)? (?:(?:un|1) poco )?(?:mas (?:despacio|lento)|menos rapido)|hablas (?:demasiado|muy) rapido"),
+    voiceFaster: whole("(?:puedes )?habla(?:r|me)? (?:(?:un|1) poco )?(?:mas (?:rapido|deprisa)|menos (?:despacio|lento))|hablas (?:demasiado|muy) (?:despacio|lento)"),
     radioMore: whole("habla(?:me)? (?:(?:un|1) poco )?mas|dame (?:(?:un|1) poco )?mas (?:de )?(?:info|informacion|avisos)|(?:quiero )?mas (?:info|informacion)"),
     radioRecap: whole(
       "como trabajamos juntos|(?:cuales son |recuerdame |dime )?(?:mis|nuestros|los) ajustes de (?:la )?radio|que (?:recuerdas|sabes) de mi" +
@@ -61,6 +68,8 @@ const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
     radioForget: whole("(?:olvida|borra|reinicia) (?:todos )?(?:mis|nuestros|los) ajustes de (?:la )?radio|olvida (?:todo )?lo que te (?:he pedido|pedi)"),
   },
   de: {
+    voiceSlower: whole("(?:kannst du )?(?:bitte )?(?:rede|red|sprich|reden|sprechen) (?:bitte )?(?:(?:ein|1) (?:bisschen|wenig) |etwas )?(?:langsamer|weniger schnell|nicht so schnell)|(?:kannst du )?(?:bitte )?(?:(?:ein|1) (?:bisschen|wenig) |etwas )?langsamer (?:reden|sprechen)|du (?:redest|sprichst) zu schnell"),
+    voiceFaster: whole("(?:rede|red|sprich) (?:bitte )?(?:(?:ein|1) (?:bisschen|wenig) |etwas )?(?:schneller|nicht so langsam)|(?:kannst du )?(?:bitte )?(?:(?:ein|1) (?:bisschen|wenig) |etwas )?schneller (?:reden|sprechen)|du (?:redest|sprichst) zu langsam"),
     radioMore: whole("(?:rede|red|sprich|sag) (?:(?:ein|1) bisschen |etwas )?(?:mehr|ofter)(?: mit mir)?|(?:gib mir |ich will )?mehr (?:infos|informationen|ansagen|meldungen)"),
     radioRecap: whole(
       "wie arbeiten wir zusammen|(?:was sind |wie sind |sag mir )?(?:meine|unsere|die) funkeinstellungen|was weisst du (?:noch )?uber mich|was hast du dir gemerkt" +
@@ -69,6 +78,8 @@ const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
     radioForget: whole("(?:vergiss|losche|losch|setz) (?:alle )?(?:meine|unsere|die) funkeinstellungen(?: zuruck)?|vergiss (?:alles )?was ich dir gesagt habe"),
   },
   it: {
+    voiceSlower: whole("(?:puoi )?parla(?:re|mi)? (?:(?:un|1) po )?(?:piu (?:lentamente|piano|lento)|meno (?:veloce|velocemente|in fretta))|parli troppo (?:veloce|velocemente|in fretta)"),
+    voiceFaster: whole("(?:puoi )?parla(?:re|mi)? (?:(?:un|1) po )?(?:piu (?:veloce|velocemente|in fretta)|meno lentamente)|parli troppo (?:lentamente|piano|lento)"),
     radioMore: whole("parla(?:mi)? (?:(?:un|1) po )?di piu|parla piu spesso|dammi (?:(?:un|1) po )?(?:di )?piu (?:info|informazioni|annunci)|(?:voglio )?piu (?:info|informazioni)"),
     radioRecap: whole(
       "come lavoriamo insieme|(?:quali sono |ricordami |dimmi )?(?:le mie|le nostre|le) impostazioni (?:della )?radio|(?:che )?cosa (?:ricordi|sai) di me" +
@@ -77,6 +88,8 @@ const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
     radioForget: whole("(?:dimentica|cancella|azzera) (?:tutte )?(?:le mie|le nostre|le) impostazioni (?:della )?radio|dimentica (?:tutto )?quello che ti ho chiesto"),
   },
   pt: {
+    voiceSlower: whole("(?:podes |pode |voce pode )?fal[ae]r? (?:comigo )?(?:(?:um|1) pouco )?(?:mais (?:devagar|lento|lentamente)|menos (?:rapido|depressa))|(?:voce |tu )?falas? (?:muito|demasiado) (?:rapido|depressa)|(?:voce |tu )?falas? rapido demais"),
+    voiceFaster: whole("(?:podes |pode |voce pode )?fal[ae]r? (?:comigo )?(?:(?:um|1) pouco )?(?:mais (?:rapido|depressa)|menos devagar)|(?:voce |tu )?falas? (?:muito|demasiado) devagar|(?:voce |tu )?falas? devagar demais"),
     radioMore: whole(
       "fal[ae] (?:(?:um|1) pouco )?mais(?: comigo)?|(?:me (?:da|de|passa)|da me|passa me) (?:(?:um|1) pouco )?mais (?:info|informacao|informacoes|avisos)|(?:quero )?mais (?:info|informacao|informacoes)",
     ),
@@ -89,6 +102,8 @@ const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
     ),
   },
   ru: {
+    voiceSlower: wholeRu("(?:говори|разговаривай) (?:(?:немного|чуть|чуть чуть) )?(?:медленнее|помедленнее|не так быстро)|(?:помедленнее|не так быстро)|(?:ты )?(?:слишком быстро говоришь|говоришь слишком быстро)"),
+    voiceFaster: wholeRu("(?:говори|разговаривай) (?:(?:немного|чуть|чуть чуть) )?(?:быстрее|побыстрее|не так медленно)|(?:ты )?(?:слишком медленно говоришь|говоришь слишком медленно)"),
     radioMore: wholeRu("говори (?:со мной )?(?:больше|побольше|чаще)|(?:давай |дай |дай мне |хочу )?(?:больше|побольше) (?:информации|инфы|сообщений)"),
     radioRecap: wholeRu(
       "как мы работаем вместе|(?:какие |какие у нас |напомни |скажи )?(?:мои |наши )?настройки (?:радио|связи)|что ты (?:обо мне (?:помнишь|знаешь)|(?:помнишь|знаешь) обо мне|запомнил)" +
@@ -97,6 +112,8 @@ const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
     radioForget: wholeRu("(?:забудь|сбрось|сотри) (?:все )?(?:мои |наши )?настройки (?:радио|связи)|забудь (?:все )?что я (?:тебя )?просил"),
   },
   pl: {
+    voiceSlower: whole("(?:mozesz )?mow(?:ic)? (?:(?:troche|nieco) )?(?:wolniej|mniej szybko|nie tak szybko)|(?:za|zbyt) szybko mowisz|mowisz (?:za|zbyt) szybko"),
+    voiceFaster: whole("(?:mozesz )?mow(?:ic)? (?:(?:troche|nieco) )?(?:szybciej|nie tak wolno)|(?:za|zbyt) wolno mowisz|mowisz (?:za|zbyt) wolno"),
     radioMore: whole("mow (?:do mnie )?(?:(?:troche )?wiecej|czesciej)|(?:daj mi |podawaj |chce )?wiecej (?:informacji|info|komunikatow)"),
     radioRecap: whole(
       "jak (?:razem pracujemy|pracujemy razem)|(?:jakie sa |przypomnij |podaj )?(?:moje |nasze )?ustawienia radia|co (?:o mnie )?(?:pamietasz|wiesz|zapamietales)(?: o mnie)?" +
@@ -105,6 +122,8 @@ const ASKS: Record<string, Record<RadioHabitIntent, RegExp>> = {
     radioForget: whole("(?:zapomnij|zresetuj|skasuj|wyczysc) (?:moje |nasze )?ustawienia radia|zapomnij (?:wszystko )?o co (?:cie )?prosilem"),
   },
   nl: {
+    voiceSlower: whole("(?:kun je |kan je )?(?:praat|praten|spreek|spreken) (?:(?:een|1) beetje |wat |iets )?(?:langzamer|trager|minder snel|niet zo snel)|(?:kun je |kan je )?(?:(?:een|1) beetje |wat |iets )?(?:langzamer|trager) (?:praten|spreken)|je praat te snel"),
+    voiceFaster: whole("(?:kun je |kan je )?(?:praat|praten|spreek|spreken) (?:(?:een|1) beetje |wat |iets )?(?:sneller|vlugger|niet zo (?:langzaam|traag))|(?:kun je |kan je )?(?:(?:een|1) beetje |wat |iets )?(?:sneller|vlugger) (?:praten|spreken)|je praat te (?:langzaam|traag)"),
     radioMore: whole("praat (?:wat |(?:een|1) beetje )?(?:meer|vaker)(?: met me| tegen me)?|(?:geef me |ik wil )?(?:wat )?meer (?:info|informatie|meldingen|updates|berichten)"),
     radioRecap: whole(
       "hoe werken we samen|(?:wat zijn |zeg me )?(?:mijn|onze|de) radio ?instellingen|wat (?:weet|onthoud) je (?:nog )?(?:van|over) mij" +

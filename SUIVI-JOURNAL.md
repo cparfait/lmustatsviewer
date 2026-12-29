@@ -3,6 +3,22 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-29 (cinq corrections) — Radio coupée en entier, vitesse de voix, place finale, mise à jour, essai de réglage
+
+- 📋 Demande de Cris : « Corrige les cinq ».
+- ✅ **Couper un sujet** : « ne me parle plus des voitures arrêtées / drapeaux / accidents » taisait toute la radio. Deux sujets de plus, coupables hors course seulement (D-119) ; tout sujet peut l'être « en essais » ou « en course ». « Ne m'annonce plus la météo » est enfin une coupure.
+- ✅ **Vitesse** : « parle moins vite » réduisait les annonces ; il ralentit maintenant la voix (réglage de la Config, par pas de 0,1). « Parle moins » n'a pas changé.
+- ✅ **Place finale** : arrêts restants × perte au stand retirés à chaque voiture ; arrêts inconnus comblés par la médiane de la classe. Si aucun n'est connu, la réponse dit « sans compter les arrêts à venir ».
+- ✅ **Mise à jour** : ni recherche automatique ni installation quand le jeu tourne, revérifié après le téléchargement ; recherche toutes les 6 h. Une version écartée par la croix ne revient qu'au lancement suivant.
+- ✅ **Essai de réglage** : l'écart doit aussi dépasser deux erreurs types des tours comparés ; sinon « trop serré pour trancher », dit une fois à 6 tours propres. Seuils 0,05 / 0,2 s gardés comme planchers.
+- ✅ 10 langues, nouvelle suite `fixes2912`. Tests, typage et lint OK. Aiguillage comparé au dernier commit : aucune réponse changée.
+- ℹ️ Ancien test modifié exprès : plafond de préparation des voix de 28 500 à 28 800 caractères (phrase « pas tranché »). La comparaison le signale.
+- ℹ️ Changelog 1.2.2 toujours à 22 lignes : les deux lignes de réglages sont fusionnées, la ligne « fenêtre » accueille les mises à jour.
+- ⚠️ Moyenne des 3 meilleurs tours : le côté qui a roulé le plus reste un peu avantagé.
+- ⏳ Rien d'essayé en jeu ni dans la fenêtre de l'app (`VALIDATION-EN-JEU.md`).
+
+**Prochaine étape** : Cris essaie les phrases en essais puis en course, et le bandeau de mise à jour jeu ouvert.
+
 ### 2026-12-28 (fenêtre blanche de l'app de dev) — Cache d'affichage abîmé
 
 - ❌ App de dev ouverte sur une page blanche, deux fois de suite. Page saine dans un navigateur ; dans l'app, `ERR_CACHE_READ_FAILURE` sur une partie des fichiers.

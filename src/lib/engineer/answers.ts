@@ -12,7 +12,9 @@
 import type { LiveData, LiveStanding, SvmFile } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { buildAnswer, lapVoice } from "@/lib/spotter";
-import { TOPIC_WORDS, quietUntilLap, topicOf, untilEnd, untilFurtherNotice } from "./radioTopics";
+import { TOPIC_WORDS, quietUntilLap, untilEnd, untilFurtherNotice } from "./radioTopics";
+import { muteScope, resumedTopics } from "./radioMutes";
+import { muteReply, resumeReply } from "./radioMuteReplies";
 import { asksEveryTime, clampGap, onlyThisSession } from "./radioHabits";
 import { phonetic } from "@/lib/ai/knowledge/corner-names";
 import { damageReport } from "./crashReply";
@@ -26,7 +28,7 @@ import { brakePads, gameForecast, pitScreen, plannedStopSeconds, rivalEnergyLaps
 import { stopBriefing, stopWorkText } from "./stopBriefing";
 import { energyLaps, energyPerLap } from "./liveRange";
 import { withExpected, type ExpectedSource } from "./expected";
-import { normalize, type AnswerIntent, type Entities, type WatchSpec } from "./router";
+import { normalize, quietTopics, type AnswerIntent, type Entities, type WatchSpec } from "./router";
 import { chargePct, type WatchCond } from "./watches";
 import { coachCornerLosses, coachTrafficMutes, type CornerLoss } from "@/lib/coach/service";
 import { apexFromUid, cornerNamer } from "@/lib/engineer/cornerVoice";
@@ -1054,8 +1056,18 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const sc = d.session!;
       const remainingS = sc.end_et > 0 ? Math.max(0, sc.end_et - sc.session_time) : null;
       const lapsLeft = raceLapsLeft(sc, p.total_laps, lapsBehindLeader(d));
-      const f = expectedFinish(d.standings, sc.track_length, { remainingS, lapsLeft });
-      return f ? t("live.spFinish", { p: f.pos, of: f.of }) : t("live.spFinishUnknown");
+      // Arrêts à venir : les nôtres sont mesurés, ceux des autres lus dans leurs relais.
+      const { strat, info, lapFrac } = currentPitWindow(d);
+      const toCover = stopLapsToCover(strat);
+      const mine = info && toCover != null ? stopsNeeded(toCover, info.rangeLaps, nextStintLaps(d, info.limitedBy === "energy"), lapFrac) : null;
+      const f = expectedFinish(
+        d.standings,
+        sc.track_length,
+        { remainingS, lapsLeft },
+        { stopsLeft: (s) => (s.is_player ? mine : engineer.stints.estimate(d, s).stopsLeft), lossS: o.pitLossSec },
+      );
+      if (!f) return t("live.spFinishUnknown");
+      return tv(t, f.stops === "counted" ? "live.spFinishStops" : f.stops === "unknown" ? "live.spFinishNoStops" : "live.spFinish", { p: f.pos, of: f.of });
     }
 
     case "adviseTc":
@@ -1412,13 +1424,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       // « Jusqu'à la fin » : `Infinity`, levé au damier (régime) ou à la séance suivante (sujet).
       const end = lap == null && untilEnd(norm, o.lang ?? "fr");
       const until = end ? Infinity : (lap ?? undefined);
-      const topic = topicOf(norm);
-      if (topic) {
-        engineer.policy.muteTopic(topic, until ?? null);
-        const what = t(`live.radioTopic_${topic}`);
-        if (end) return tv(t, "live.aRadioTopicOffEnd", { what });
-        return until ? t("live.aRadioTopicOffUntil", { what, n: until }) : t("live.aRadioTopicOff", { what });
-      }
+      const topics = quietTopics(norm, o.lang ?? "fr");
+      if (topics.length) return muteReply(t, (k, v) => tv(t, k, v), engineer.policy, { topics, scope: muteScope(norm, o.lang ?? "fr"), isRace: (d.session?.session ?? 0) >= 10, until: until ?? null });
       if (intent === "radioEssential") {
         engineer.policy.setRegime("essential", p.total_laps, p.num_pitstops);
         return t("live.aRadioEssential");
@@ -1429,10 +1436,13 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       if (!until && untilFurtherNotice(norm, o.lang ?? "fr")) return tv(t, "live.aRadioQuietFurther");
       return until ? t("live.aRadioQuietUntil", { n: until }) : t("live.aRadioQuiet");
     }
-    case "radioNormal":
+    case "radioNormal": {
+      const back = resumedTopics(o.norm ?? "", o.lang ?? "fr");
+      if (back.length) return resumeReply(t, (k, v) => tv(t, k, v), engineer.policy, back);
       engineer.policy.setRegime("normal", p.total_laps, p.num_pitstops);
       engineer.policy.clearTopics();
       return t("live.aRadioNormal");
+    }
 
     // ── Coaching de pilotage (mesures du coach par virage) ───────────────────
     case "coachMe":
@@ -1463,6 +1473,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "radioMore":
     case "radioRecap":
     case "radioForget":
+    case "voiceSlower":
+    case "voiceFaster":
     case "alarm":
     case "voiceNote":
     case "cornerMute":

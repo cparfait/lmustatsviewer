@@ -478,5 +478,5 @@ export const NL: Omit<SlavicLex, "numbers"> = {
   alarm: /(^| )(maak (?:me|mij) wakker|wek (?:me|mij)|wekker|alarm|herinner (?:me|mij)|help (?:me|mij) herinneren)( |$)/,
   note: /(^notitie |(^| )(notitie (?:voor |bij |over )?(?:deze|de|die) bocht|(?:neem|maak) 1 notitie|noteer (?:voor|bij) (?:deze|de) bocht|spraaknotitie|spraakmemo)( |$))/,
   quiet:
-    /\b(praat niet|zeg (?:niks|niets)|niet(?: meer)? praten|praat minder|minder praten|niet(?: meer)? over|(?:wees|blijf|hou je|houd je|even) (?:even )?stil|^stil|stilte|radiostilte|zwijg|hou (?:je mond|op)|houd (?:je mond|op)|mond dicht|met rust|rust tot|genoeg over|stop met (?:praten|zeuren|de \w+|het \w+)|geen (?:\w+ )?(?:meldingen|berichten|updates|info|informatie)|minder (?:\w+ )?(?:meldingen|berichten|updates|info|informatie|radio|over))\b/,
+    /\b(praat niet|meld (?:me |mij )?(?:geen|niets?)|waarschuw (?:me |mij )?niet|zeg (?:niks|niets)|niet(?: meer)? praten|praat minder|minder praten|niet(?: meer)? over|(?:wees|blijf|hou je|houd je|even) (?:even )?stil|^stil|stilte|radiostilte|zwijg|hou (?:je mond|op)|houd (?:je mond|op)|mond dicht|met rust|rust tot|genoeg over|stop met (?:praten|zeuren|de \w+|het \w+)|geen (?:\w+ )?(?:meldingen|berichten|updates|info|informatie)|minder (?:\w+ )?(?:meldingen|berichten|updates|info|informatie|radio|over))\b/,
 };

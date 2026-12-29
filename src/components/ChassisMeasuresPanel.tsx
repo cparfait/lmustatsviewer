@@ -182,7 +182,7 @@ export function ChassisMeasuresPanel({ onUse }: { onUse?: (s: MeasuredSymptom) =
         <p className="flex items-center gap-1.5 text-xs border-t border-border/40 pt-2">
           <Timer className="h-3.5 w-3.5 text-primary shrink-0" />
           <span>
-            {t(`chassis.trial.${trial.outcome}`)}{" "}
+            {t(`chassis.trial.${trial.unsure ? "unsure" : trial.outcome}`)}{" "}
             <span className="text-muted-foreground">
               {t("chassis.trialDetail", {
                 d: `${trial.delta > 0 ? "+" : ""}${trial.delta.toFixed(3)}`,

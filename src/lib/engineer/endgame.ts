@@ -82,32 +82,57 @@ export class EndgameWatcher {
   }
 }
 
+/** Arrêts restants de chaque voiture, inconnus comblés par la classe ; null si aucun n'est connu. */
+function stopsLeftByCar(
+  cls: LiveStanding[],
+  pits: { stopsLeft: (s: LiveStanding) => number | null; lossS: number } | undefined,
+): Map<LiveStanding, number> | null {
+  if (!pits || !(pits.lossS > 0)) return null;
+  const known = new Map(cls.map((s) => [s, pits.stopsLeft(s)] as const));
+  const totals = [...known].flatMap(([s, n]) => (n == null ? [] : [s.num_pitstops + n])).sort((a, b) => a - b);
+  if (!totals.length) return null;
+  const typical = totals[Math.floor((totals.length - 1) / 2)];
+  return new Map([...known].map(([s, n]) => [s, n ?? Math.max(0, typical - s.num_pitstops)]));
+}
+
 /**
  * Position finale estimée dans la classe (1 = victoire de classe), ou `null` si
  * le temps / les tours restants ou les rythmes manquent.
  * `remainingS` : temps restant (courses au temps) ; sinon `lapsLeft` du leader.
+ *
+ * `pits` : arrêts qu'il reste à chacun (null = inconnu) et temps perdu par arrêt. Sans eux,
+ * celui qui vient de s'arrêter paraissait battu par ceux qui doivent encore le faire. Un
+ * inconnu fera autant d'arrêts en tout que la médiane de la classe : ne pénaliser que les
+ * voitures connues les ferait reculer. `stops` : arrêts comptés, « aucun » ou « inconnus ».
  */
 export function expectedFinish(
   standings: LiveStanding[],
   trackLength: number,
   remaining: { remainingS?: number | null; lapsLeft?: number | null },
-): { pos: number; of: number } | null {
+  pits?: { stopsLeft: (s: LiveStanding) => number | null; lossS: number },
+): { pos: number; of: number; stops?: "counted" | "none" | "unknown" } | null {
   const me = standings.find((s) => s.is_player);
   if (!me || !(trackLength > 0)) return null;
   const cls = standings.filter((s) => s.vehicle_class === me.vehicle_class && s.finish_status === 0);
-  const leaderPace = paceOf(cls.find((s) => s.class_position === 1) ?? me);
+  const leader = cls.find((s) => s.class_position === 1);
+  const leaderPace = paceOf(leader ?? me);
+  const pitTime = (s: LiveStanding) => (left?.get(s) ?? 0) * (pits?.lossS ?? 0);
   let horizon = remaining.remainingS ?? null;
-  if (horizon == null && remaining.lapsLeft != null && leaderPace) horizon = remaining.lapsLeft * leaderPace;
+  const left = stopsLeftByCar(cls, pits);
+  // Course aux tours : l'arrivée attend aussi les arrêts du leader.
+  if (horizon == null && remaining.lapsLeft != null && leaderPace) horizon = remaining.lapsLeft * leaderPace + (leader ? pitTime(leader) : 0);
   if (horizon == null || !(horizon > 0)) return null;
   const projected = cls
     .map((s) => {
       const pace = paceOf(s);
       if (!pace) return null;
       const done = s.total_laps * trackLength + s.lap_dist;
-      return { s, end: done + (horizon! / pace) * trackLength };
+      return { s, end: done + (Math.max(0, horizon! - pitTime(s)) / pace) * trackLength };
     })
     .filter((x): x is { s: LiveStanding; end: number } => x != null)
     .sort((a, b) => b.end - a.end);
   const idx = projected.findIndex((x) => x.s.is_player);
-  return idx < 0 ? null : { pos: idx + 1, of: projected.length };
+  const stops = !left ? "unknown" : [...left.values()].some((n) => n > 0) ? "counted" : "none";
+  if (idx < 0) return null;
+  return { pos: idx + 1, of: projected.length, ...(pits ? { stops } : {}) };
 }

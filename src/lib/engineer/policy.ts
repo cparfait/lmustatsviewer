@@ -23,11 +23,13 @@
  *     tour. Un candidat `exempt` (chrono demandé par le pilote, record) passe ce
  *     budget sans le consommer ; le régime « juste l'essentiel » garde le dernier mot.
  *
- * La **sécurité** (`critical`, drapeaux, mécanique, trafic) passe toujours.
+ * La **sécurité** (`critical`, drapeaux, mécanique, trafic) passe toujours en course ; hors
+ * course, le pilote peut couper voitures arrêtées et drapeaux (`radioMutes.ts`).
  * Horloge et tours = paramètres → déterministe et testable.
  */
 
 import type { Candidate } from "./arbiter";
+import { SAFETY_TOPIC_KEYS, isSafetyTopic, type MuteScope, type MuteTopic } from "./radioMutes";
 import { TOPIC_KEYS, type RadioTopic } from "./radioTopics";
 import { radioSettingsBus } from "./radioSettingsBus";
 
@@ -88,6 +90,9 @@ export interface PolicyCtx {
 
 /** Toujours dits même si leur sujet est coupé : tour annulé, dernière minute. */
 const TOPIC_KEEP = ["lap:cancelled", "lapinv:", "time:", "battery:critical"];
+
+/** Clés de sécurité que le pilote peut couper en essais et en qualif. */
+const SAFETY_CUT_OFF_RACE = Object.values(SAFETY_TOPIC_KEYS).flat();
 
 /** Sujets coupés sans fin, retenus d'une course à l'autre. */
 const TOPICS_KEY = "lmu.radioMutedTopics";
@@ -210,8 +215,11 @@ export const PER_RIVAL_PER_LAP = 2;
 
 export class RadioPolicy {
   regime: RegimeState = { kind: "normal", sinceLap: 0, stopsAtSet: 0 };
-  /** Sujets coupés à la voix (« ne me parle plus de la météo ») → tour de fin, ou null (sans fin). */
-  private mutedTopics = new Map<RadioTopic, number | null>();
+  /**
+   * Sujets coupés à la voix (« ne me parle plus de la météo ») : tour de fin ou null (sans
+   * fin), et type de séance visé ou null (toutes). Un sujet de sécurité l'est toujours hors course.
+   */
+  private mutedTopics = new Map<MuteTopic, { until: number | null; scope: MuteScope | null }>();
   /** Types décochés dans la Config (jamais de durée). */
   private menuTopics = new Set<RadioTopic>();
 
@@ -224,21 +232,27 @@ export class RadioPolicy {
   }
 
   private loadTopics(): void {
-    const read = (key: string): RadioTopic[] => {
+    const read = (key: string): string[] => {
       try {
         const list = JSON.parse(this.store?.getItem(key) || "[]") as unknown;
-        return Array.isArray(list) ? list.filter((t): t is RadioTopic => typeof t === "string" && t in TOPIC_KEYS) : [];
+        return Array.isArray(list) ? list.filter((t): t is string => typeof t === "string") : [];
       } catch {
         return []; // valeur illisible : rien de coupé
       }
     };
-    for (const t of read(TOPICS_KEY)) this.mutedTopics.set(t, null);
-    this.menuTopics = new Set(read(MENU_TOPICS_KEY));
+    const known = (t: string): t is RadioTopic => t in TOPIC_KEYS;
+    // « weather » : partout ; « weather@race » : en course seulement.
+    for (const entry of read(TOPICS_KEY)) {
+      const [t, s] = entry.split("@");
+      const scope = s === "race" || s === "offRace" ? s : null;
+      if (known(t) || (t in SAFETY_TOPIC_KEYS && scope === "offRace")) this.mutedTopics.set(t as MuteTopic, { until: null, scope });
+    }
+    this.menuTopics = new Set(read(MENU_TOPICS_KEY).filter(known));
   }
 
   private saveTopics(): void {
     try {
-      const keep = [...this.mutedTopics].filter(([, until]) => until == null).map(([t]) => t);
+      const keep = [...this.mutedTopics].filter(([, m]) => m.until == null).map(([t, m]) => (m.scope ? `${t}@${m.scope}` : t));
       this.store?.setItem(TOPICS_KEY, JSON.stringify(keep));
       this.store?.setItem(MENU_TOPICS_KEY, JSON.stringify([...this.menuTopics]));
     } catch {
@@ -323,9 +337,22 @@ export class RadioPolicy {
     this.saveTopics();
   }
 
-  /** Coupe un sujet (hors sécurité), jusqu'au tour `untilLap` ou jusqu'à « reprends les annonces ». */
-  muteTopic(topic: RadioTopic, untilLap: number | null = null): void {
-    this.mutedTopics.set(topic, untilLap);
+  /**
+   * Coupe un sujet, jusqu'au tour `untilLap` ou jusqu'à « reprends les annonces », partout ou
+   * dans un seul type de séance. Sujet de sécurité : hors course, quoi qu'on demande.
+   */
+  muteTopic(topic: MuteTopic, untilLap: number | null = null, scope: MuteScope | null = null): void {
+    const before = this.mutedTopics.get(topic);
+    // Coupé en essais, puis en course : coupé partout.
+    const both = scope != null && before != null && before.until == null && before.scope !== scope;
+    this.mutedTopics.set(topic, { until: untilLap, scope: isSafetyTopic(topic) ? "offRace" : both ? null : scope });
+    this.saveTopics();
+  }
+
+  /** « Remets les drapeaux » : rouvre ce sujet, coupé à la voix ou dans le menu. */
+  unmuteTopic(topic: MuteTopic): void {
+    this.mutedTopics.delete(topic);
+    if (!isSafetyTopic(topic)) this.menuTopics.delete(topic);
     this.saveTopics();
   }
 
@@ -338,19 +365,32 @@ export class RadioPolicy {
     this.saveTopics();
   }
 
-  /** Sujets coupés en ce moment (voix et menu). */
-  mutedTopicList(): RadioTopic[] {
-    return [...new Set([...this.mutedTopics.keys(), ...this.menuTopics])];
+  /**
+   * Sujets du menu coupés (voix et menu) : partout, ou, avec `isRace`, dans cette séance.
+   * Ceux qui ne le sont que dans un type de séance : `scopedMutes`.
+   */
+  mutedTopicList(isRace?: boolean): RadioTopic[] {
+    const voice = [...this.mutedTopics]
+      .filter(([, m]) => m.scope == null || (isRace != null && (m.scope === "race") === isRace))
+      .map(([t]) => t)
+      .filter((t): t is RadioTopic => !isSafetyTopic(t));
+    return [...new Set([...voice, ...this.menuTopics])];
   }
 
-  private topicMuted(key: string, lap: number): boolean {
-    for (const [topic, until] of this.mutedTopics) {
+  /** Sujets coupés dans un seul type de séance. */
+  scopedMutes(): { topic: MuteTopic; scope: MuteScope }[] {
+    return [...this.mutedTopics].flatMap(([topic, m]) => (m.scope ? [{ topic, scope: m.scope }] : []));
+  }
+
+  private topicMuted(key: string, lap: number, isRace: boolean): boolean {
+    for (const [topic, { until, scope }] of this.mutedTopics) {
       if (until != null && lap >= until) {
         this.mutedTopics.delete(topic);
         radioSettingsBus.bump();
         continue;
       }
-      if (starts(key, TOPIC_KEYS[topic]) && !starts(key, TOPIC_KEEP)) return true;
+      if (scope != null && (scope === "race") !== isRace) continue;
+      if (starts(key, isSafetyTopic(topic) ? SAFETY_TOPIC_KEYS[topic] : TOPIC_KEYS[topic]) && !starts(key, TOPIC_KEEP)) return true;
     }
     for (const topic of this.menuTopics) if (starts(key, TOPIC_KEYS[topic]) && !starts(key, TOPIC_KEEP)) return true;
     return false;
@@ -420,12 +460,14 @@ export class RadioPolicy {
     if (ctx.crippled && !starts(c.key, CRIPPLED_OK)) return false;
     // Un incident = un constat + un bilan : au-delà, ses annonces non critiques se taisent.
     if (this.incidentCapped(c, ctx)) return false;
-    // Le préavis de trafic est la seule famille « sécurité » que le pilote peut couper.
-    if (c.prio !== "critical" && starts(c.key, TOPIC_KEYS.traffic) && (ctx.sidesOnly || this.topicMuted(c.key, ctx.lap))) return false;
+    // Voitures arrêtées et drapeaux : coupables hors course seulement, même critiques (D-119).
+    if (!ctx.isRace && starts(c.key, SAFETY_CUT_OFF_RACE) && this.topicMuted(c.key, ctx.lap, false)) return false;
+    // En course, le préavis de trafic est la seule famille « sécurité » que le pilote peut couper.
+    if (c.prio !== "critical" && starts(c.key, TOPIC_KEYS.traffic) && (ctx.sidesOnly || this.topicMuted(c.key, ctx.lap, ctx.isRace))) return false;
     if (cls === "safety") return true;
 
     // 1. Régime choisi par le pilote, puis sujets coupés à la voix.
-    if (this.topicMuted(c.key, ctx.lap)) return false;
+    if (this.topicMuted(c.key, ctx.lap, ctx.isRace)) return false;
     if (regime === "quiet" || regime === "battle") return false;
     if (regime === "home" && cls !== "decision") return false;
 

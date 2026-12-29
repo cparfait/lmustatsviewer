@@ -927,8 +927,8 @@ function cloudSegmentsSuite() {
     // répartition, blocages, dépassement, undercut, boîte), puis le résumé de reprise du
     // volant et les virages muets, puis le verdict du virage travaillé et les prévisions vérifiées (D-87),
     // puis la fenêtre d'arrêt au tour annoncé, « box box » énergie et le dixième au singulier (audit des messages),
-    // puis le verdict des essais de réglage.
-    ok(chars < 28_500, `${lang} : préparation bon marché (${chars} caractères)`);
+    // puis le verdict des essais de réglage, et l'essai pas tranché (29/12, +200 caractères).
+    ok(chars < 28_800, `${lang} : préparation bon marché (${chars} caractères)`);
     ok([...inv].every((x) => x && !/\d/.test(x) && !x.includes("{{") && !x.includes("|")), `${lang} : morceaux sans chiffre ni variable`);
     const when = b.live.inLaps.replace(/\{\{\s*n\s*\}\}/, "2");
     let covered = 0;

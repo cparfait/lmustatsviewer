@@ -18,6 +18,13 @@ export const useLmuRunningStore = create<LmuRunningState>((set) => ({
   setRunning: (v) => set({ running: v }),
 }));
 
+/** État du jeu à l'instant (sans attendre le sondage). Illisible : on le tient pour fermé. */
+export async function isLmuRunning(): Promise<boolean> {
+  const v = await invoke<boolean>("lmu_is_running").catch(() => false);
+  useLmuRunningStore.getState().setRunning(v);
+  return v;
+}
+
 let subscribers = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 

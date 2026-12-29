@@ -12,6 +12,15 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 29 décembre : cinq corrections
+
+- [ ] En essais, « ne me parle plus des voitures arrêtées » : plus d'annonce, le reste de la radio continue. En course, elles reviennent.
+- [ ] « Remets les voitures arrêtées » : elles reviennent aussi en essais.
+- [ ] « Parle moins vite » deux fois, puis « parle plus vite » : la voix change, pas le nombre d'annonces.
+- [ ] En course, juste après mon arrêt, « je finis combien ? » : la place compte les arrêts des autres.
+- [ ] Mise à jour proposée, jeu ouvert : bouton grisé et message ; jeu fermé : il se rallume.
+- [ ] Deux réglages proches, tours irréguliers, « le nouveau réglage marche ? » : « trop serré pour trancher ».
+
 ## 28 décembre : fenêtre sans barre Windows
 
 - [ ] Réduire, agrandir, restaurer, fermer ; double-clic sur l'en-tête : agrandit.

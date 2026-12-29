@@ -87,6 +87,7 @@ import { run as runAudit2212 } from "./suites/audit2212.suite";
 import { run as runPhrases2612 } from "./suites/phrases2612.suite";
 import { run as runAudit2712 } from "./suites/audit2712.suite";
 import { run as runAudit2812 } from "./suites/audit2812.suite";
+import { run as runFixes2912 } from "./suites/fixes2912.suite";
 import { run as runUi } from "./suites/ui.suite";
 
 runPure();
@@ -161,6 +162,7 @@ void (async () => {
   // Avant `runVoice` : son faux contexte audio reste en place après lui.
   await runAudit2712();
   await runAudit2812();
+  runFixes2912();
   await runPostRace();
   await runVoice();
   await runUnits();

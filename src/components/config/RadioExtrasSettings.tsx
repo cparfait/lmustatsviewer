@@ -51,6 +51,7 @@ import { engineer } from "@/lib/engineer/state";
 import { parseLapPrefs, type LapPref } from "@/lib/engineer/prefs";
 import { radioSettingsBus } from "@/lib/engineer/radioSettingsBus";
 import { CALL_TYPES, CALL_TYPE_EXTRAS, CALL_TYPE_SAMPLE, isTopicType, lapChoice, type CallType } from "@/lib/engineer/callTypes";
+import { isSafetyTopic } from "@/lib/engineer/radioMutes";
 import { COACH_TIP_FAMILIES } from "@/lib/coach/tipFamilies";
 
 /**
@@ -255,6 +256,13 @@ function CallTypesMenu() {
   }, []);
 
   const muted = engineer.policy.mutedTopicList();
+  // Coupés à la voix dans un seul type de séance : l'interrupteur reste allumé, la ligne le dit.
+  const scoped = engineer.policy.scopedMutes();
+  const mutedIn = (type: CallType) => {
+    const list = scoped.filter((m) => (type === "safety" ? isSafetyTopic(m.topic) : m.topic === type));
+    if (!list.length) return null;
+    return t("config.callTypeMutedIn", { what: list.map((m) => t(`live.radioTopic_${m.topic}`)).join(", "), when: t(`live.radioWhen_${list[0].scope}`) });
+  };
   const lap = lapChoice(engineer.lapPrefs.prefs, muted.includes("laptimes"));
   const pickLap = (p: LapPref) => {
     for (const k of ["practice", "quali", "race"] as const) engineer.setLapPref(k, p);
@@ -278,7 +286,7 @@ function CallTypesMenu() {
             <Row
               icon={type === "safety" ? <Lock className="h-4 w-4" /> : <Radio className="h-4 w-4" />}
               label={t(`config.callType_${type}`)}
-              desc={type === "laptimes" && lap === null ? t("config.callTypeLapMixed") : t(`config.callType_${type}Desc`)}
+              desc={mutedIn(type) ?? (type === "laptimes" && lap === null ? t("config.callTypeLapMixed") : t(`config.callType_${type}Desc`))}
             >
               <div className="flex shrink-0 items-center gap-2">
                 {example && (

@@ -3,6 +3,14 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (utilisation de l'IA) — Remise à zéro au choix (D-132)
+
+- ✅ Utilisation de l'IA : remise à zéro d'un modèle sur la période affichée ou d'un jour, en plus de tout l'historique.
+- ✅ Réponses de l'ingénieur : un réglage ajouté dans le Coach IA. Notes gardées hors du dépôt (`docs/prive/`).
+- ⏳ Voix et course réelle pas essayées.
+
+**Prochaine étape** : Cris essaie en jeu.
+
 ### 2026-12-30 (lanceur d'outils, suite) — FFB-HUB reconnu, outils à fonction unique seulement
 
 - 📋 Cris : « FFB Hub aussi alors », puis, pour les outils proches du nôtre, « seulement ceux qui ne font qu'une chose, sinon ça ne sert à rien ».

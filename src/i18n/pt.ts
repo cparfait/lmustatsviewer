@@ -1229,6 +1229,8 @@ export default {
     insultNoName: "piloto",
     insultReplies:
       "Calma, {{name}}, sou seu engenheiro, não seu saco de pancadas | Respira, {{name}}. Xingar não vai te dar um décimo | Vou fingir que o rádio chiou aí, {{name}} | Que lindo, {{name}}. Essa vai para os erros de gravação da temporada | Se você fala assim com seus pneus, não admira que eles desistam, {{name}} | {{name}}, guarda essa energia para a próxima frenagem | Opa, {{name}}. Rápido, cortem o microfone dos patrocinadores | Entendido, {{name}}. Não vou repassar isso para ninguém | {{name}}, a direção de prova pode estar ouvindo. Só avisando | Você sabe que estou do seu lado, {{name}}?",
+    insultBackReplies:
+      "Repete, eu tinha baixado o som para ouvir alguém inteligente. | Você ensaiou essa ou saiu sozinha, como o resto das suas merdas? | Vindo de você, é quase um diploma, babaca. | Já conheci cones com mais assunto. | Idiota, eu? Trabalho para você, então sim, deve ser. | Continua, estou anotando tudo para a sua festa de despedida. | Tenho um botão de mudo aqui, e ele está piscando para mim, porra. | Você tem o vocabulário de uma chave de roda, e ela pelo menos serve para alguma coisa. | É o seu cérebro falando ou você deixou o microfone aberto? | Vou pôr no currículo: sobreviveu a {{name}}. | Cala a boca você, a equipe inteira merece férias. | Vai se foder, com todo o respeito que devo ao seu volante.",
     insultWarn: "{{name}}, último aviso. Mais uma e é drive-through.",
     insultButInfo: "… Enfim, aqui está a informação:",
     voiceHintModel: "Coach indisponível: verifique o modelo do coach nas configurações",
@@ -2704,6 +2706,8 @@ export default {
     empty: "Nenhum pedido à IA neste período.",
     clear: "Apagar o histórico",
     clearAsk: "Apagar todo o histórico de uso da IA neste PC?",
+    reset: "Zerar",
+    resetAsk: "Zerar “{{what}}”? Os pedidos, tokens e custos serão apagados deste PC. Os pedidos grátis restantes não vão mais contá-los.",
     note: "Conta só o que o LMU Stats Viewer envia para a IA, e fica neste PC. Custo estimado pelo preço conhecido no dia do pedido: vale a fatura do serviço. \"≈\": tokens estimados, o serviço não informa.",
     calls_one: "{{n}} pedido",
     calls_other: "{{n}} pedidos",
@@ -4427,6 +4431,9 @@ export default {
     aiVoiceGuard: "Verificar as respostas do coach de voz",
     aiVoiceGuardDesc: "Antes do rádio, a resposta é verificada: um número que não está nos dados, uma promessa que o app não vai cumprir (alerta, ajuste), outro idioma ou um simples “Copiado” a uma pergunta real são descartados; o texto descartado fica na tela.",
     aiVoiceGuardTip: "Desligado: a resposta da IA é dita como está, como antes.",
+    aiInsultBack: "Respostas sem filtro",
+    aiInsultBackDesc: "Xingou o engenheiro? Ele responde no mesmo tom, com palavrões. O alvo é a sua pilotagem, nunca a sua origem nem a sua família. Cuidado se você faz live: é dito em voz alta.",
+    aiInsultBackTip: "Disponível porque o seu modelo de voz é sem censura. Desligado: ele responde com humor, sem insultos.",
     sttConfirmUnsure: "Pedir para repetir quando o ditado estiver em dúvida",
     sttConfirmUnsureDesc: "Se o reconhecimento de fala não tiver certeza da sua frase (3 palavras ou mais), o engenheiro pede para você repetir em vez de enviá-la ao coach de IA. Só ditado Vosk: o Parakeet não dá índice de confiança.",
     sttConfirmUnsureTip: "Desligado: a frase vai para o coach de IA seja qual for a qualidade do ditado, como antes.",

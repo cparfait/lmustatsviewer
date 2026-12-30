@@ -58,6 +58,17 @@ export function AiUsagePanel() {
   const v = voice.usage;
   const voiceUsd = estimateCostUsd(voice.settings.provider, voice.settings.model, v.chars);
 
+  /** Remet à zéro ce que le joueur désigne, après confirmation. */
+  const reset = async (what: string, only: { day?: string; provider?: string; model?: string }) => {
+    if (!(await confirmDialog({ title: t("aiUsage.reset"), message: t("aiUsage.resetAsk", { what }), confirmLabel: t("aiUsage.reset"), destructive: true }))) return;
+    await aiUsage.clear(only).then(() => aiUsage.list()).then(setRows).catch(() => {});
+  };
+  const resetButton = (what: string, only: { day?: string; provider?: string; model?: string }) => (
+    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" title={t("aiUsage.reset")} aria-label={`${t("aiUsage.reset")} : ${what}`} onClick={() => void reset(what, only)}>
+      <Trash2 className="h-3.5 w-3.5" />
+    </Button>
+  );
+
   return (
     <div className="space-y-3 rounded-md border border-border p-3 text-[13px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -107,6 +118,7 @@ export function AiUsagePanel() {
                   <th scope="col" className="py-1 pr-2 text-right font-normal">{t("aiUsage.requests")}</th>
                   <th scope="col" className="py-1 pr-2 text-right font-normal">{t("aiUsage.tokens")}</th>
                   <th scope="col" className="py-1 text-right font-normal">{t("aiUsage.cost")}</th>
+                  <th scope="col" className="w-8"><span className="sr-only">{t("aiUsage.reset")}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -126,6 +138,9 @@ export function AiUsagePanel() {
                       <td className="py-1.5 pr-2 text-right">{nf.format(total.calls)}</td>
                       <td className="whitespace-nowrap py-1.5 pr-2 text-right">{tokens(total)}</td>
                       <td className="whitespace-nowrap py-1.5 text-right font-medium">{cost(total)}</td>
+                      <td className="pl-1 text-right">
+                        {resetButton(`${first.model} (${t(`aiUsage.${period}`)})`, { day: from || undefined, provider: first.provider, model: first.model })}
+                      </td>
                     </tr>
                   );
                 })}
@@ -150,16 +165,18 @@ export function AiUsagePanel() {
           <div className="mt-2 max-h-56 overflow-y-auto">
             <table className="w-full text-xs tabular-nums">
               <tbody>
-                {days.map(({ key, total }) => (
+                {days.map(({ key, total }) => {
+                  const date = new Date(`${key}T12:00:00`).toLocaleDateString(i18n.language, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+                  return (
                   <tr key={key} className="border-b border-border/50">
-                    <th scope="row" className="py-1 pr-2 text-left font-normal">
-                      {new Date(`${key}T12:00:00`).toLocaleDateString(i18n.language, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-                    </th>
+                    <th scope="row" className="py-1 pr-2 text-left font-normal">{date}</th>
                     <td className="py-1 pr-2 text-right">{t("aiUsage.calls", { count: total.calls, n: nf.format(total.calls) })}</td>
                     <td className="py-1 pr-2 text-right">{t("aiUsage.tokensN", { n: tokens(total) })}</td>
                     <td className="whitespace-nowrap py-1 text-right">{cost(total)}</td>
+                    <td className="w-8 pl-1 text-right">{resetButton(date, { day: key })}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

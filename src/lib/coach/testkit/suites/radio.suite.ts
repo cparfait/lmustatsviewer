@@ -24,8 +24,10 @@ import { commandFromPhrases, isAction } from "@/lib/engineer/commandPick";
 import { buildGrammar, matchIntent } from "@/lib/spotterCommands";
 import { PIT_CMDS } from "@/lib/engineer/pitVoice";
 import { engineer } from "@/lib/engineer/state";
+import { banterFacts, banterMessages, cleanComeback, echoes, goodComeback, isUncensoredModel, keepDecent, pickFact } from "@/lib/engineer/banter";
+import { insultsBack } from "@/lib/engineer/ask";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
-import type { LiveTelemetry } from "@/lib/api";
+import type { LiveStanding, LiveTelemetry } from "@/lib/api";
 import {
   CLOUD_PREP_ALERT_KEYS,
   CLOUD_PREP_ANSWER_KEYS,
@@ -420,6 +422,36 @@ function proximitySuite() {
   eq(INSULT_WARN_AT, 5, "avertissement à la 5e insulte d'affilée");
   eq(countInsult(400_000), 1, "série remise à zéro après 2 min");
   resetInsults();
+
+  section("radio — répartie sans filtre (D-133)");
+  for (const m of ["huihui_ai/qwen3-abliterated:8b", "Llama-3.1-8B-Lexi-Uncensored", "dolphin3:8b", "gemma-3-12b-it-heretic"]) ok(isUncensoredModel(m), `non censuré : ${m}`);
+  for (const m of ["", "qwen3:8b", "gemini-3-flash", "gpt-5-mini", "claude-haiku-5-5", "mistral-small", "llama-3.3-70b-versatile"]) ok(!isUncensoredModel(m), `classique : ${m}`);
+  const voice = { aiProvider: "ollama", aiModel: "dolphin3:8b", aiVoiceProvider: "", aiVoiceModel: "", aiProviderKeys: {}, aiInsultBack: true };
+  ok(insultsBack(voice), "réglage + modèle non censuré : il rend les insultes");
+  ok(!insultsBack({ ...voice, aiInsultBack: false }), "réglage coupé : non");
+  ok(!insultsBack({ ...voice, aiVoiceModel: "qwen3:8b" }), "c'est le modèle vocal qui compte");
+  const car = (o: Partial<LiveStanding>) => ({ vehicle_class: "GT3", class_position: 1, best_lap_time: 100, last_lap_time: 100, num_penalties: 0, is_player: false, ...o }) as LiveStanding;
+  const grid = [car({}), car({ class_position: 2 }), car({ class_position: 3, best_lap_time: 102.4, last_lap_time: 104.4, num_penalties: 1, is_player: true }), car({ vehicle_class: "Hyper", best_lap_time: 80 })];
+  eq(banterFacts(grid), ["he is P3 out of 3 in his class", "his best lap is 2.4 seconds slower than the best of his class", "his last lap was 2.0 seconds slower than his own best", "penalties he still has to serve: 1"], "munitions : les vrais chiffres, dans sa classe");
+  eq(banterFacts([]), [], "hors séance : aucune munition");
+  eq(banterFacts([car({ is_player: true, best_lap_time: 0, last_lap_time: 0 })]), [], "seul et sans tour : aucune munition");
+  const msgs = (n: number, fact: string) => banterMessages({ name: "Alex", language: "French", said: "ta gueule", fact, examples: ["a", "b"], past: [{ said: "nul", reply: "déjà dit" }], rand: () => n });
+  eq([pickFact(["P14"], [], () => 0.1), pickFact(["P14"], [], () => 0.9), pickFact(["P14"], [{ said: "", reply: "P14, bravo." }], () => 0.1)], ["P14", "", ""], "une munition une fois sur deux, jamais deux fois le même chiffre");
+  ok(msgs(0, "FAIT")[0].content.includes("FAIT"), "consigne : la munition choisie");
+  const say = (reply: string, fact = "") => goodComeback(reply, { said: "ta gueule", fact, past: [{ said: "nul", reply: "Ton cerveau rame, mais le mien parle encore." }], lang: "fr" });
+  eq([say("Tu es 14e sur 17, champion.", "he is P14 out of 17"), say("T'as 200 mètres de pénalité."), say("Ton cerveau rame encore, le mien aussi."), say("Garde ta salive, abruti.")], [true, false, false, true], "chiffre inventé et redite refusés");
+  ok(/Answer only the insult/.test(msgs(0, "")[0].content) && /Never about origin/.test(msgs(0, "")[0].content), "consigne : l'injure seule, et les limites");
+  eq(msgs(0, "").slice(1).map((m) => `${m.role}:${m.content}`), ["user:nul", "assistant:déjà dit", "user:ta gueule"], "la dispute continue : échanges d'avant, puis l'injure telle quelle");
+  ok(echoes("Tu es trop conne, mais au moins tu parles.", "t'es conne", "fr") && echoes("Connard toi-même.", "sale connard", "fr"), "injure répétée : refusée");
+  ok(!echoes("Venant de toi, c'est presque un diplôme.", "t'es conne", "fr") && !echoes("Tu me fatigues, abruti.", "tu me dis de la merde", "fr"), "vraie réponse : gardée");
+  eq(cleanComeback("Ingénieur : « Ferme-la, connard. »\n(explication)", "fr"), "Ferme-la, connard.", "étiquette, guillemets et explication retirés");
+  eq(cleanComeback("Ta mère conduit mieux.", "fr"), "", "rien de dicible : phrase toute prête");
+  const salty = "Alex, tu freines comme une merde. T'as 1.5 s de retard, connard.";
+  eq(keepDecent(salty, "fr"), salty, "gros mots gardés tels quels, décimale comprise");
+  eq(keepDecent("Tu roules comme un pied. Ta mère conduit mieux ! Allez, pousse.", "fr"), "Tu roules comme un pied. Allez, pousse.", "phrase sur la famille retirée");
+  const never: [string, string][] = [["Sale PD.", "fr"], ["Hijo de puta.", "es"], ["Du Hurensohn!", "de"], ["Frocio.", "it"], ["Seu viado!", "pt"], ["Ты пидор.", "ru"], ["Ty pedale!", "pl"], ["Vuile flikker.", "nl"], ["Kill yourself.", "fr"]];
+  for (const [text, l] of never) eq(keepDecent(text, l), "", `jamais dit (${l})`);
+  for (const [text, l] of [["Tu pilotes en violet, enfin presque.", "fr"], ["Behind you, idiot.", "en"], ["Du fährst wie ein Idiot.", "de"], ["Tes pneus sont râpés, tu es en retard.", "fr"], ["Wciśnij pedał, idioto.", "pl"], ["O macaco está pronto, idiota.", "pt"]]) eq(keepDecent(text, l), text, `mot voisin gardé (${l})`);
 
   section("radio — spotter de proximité");
   const none = { left: false, right: false };

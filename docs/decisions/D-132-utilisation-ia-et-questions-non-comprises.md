@@ -9,7 +9,8 @@
 2. Tokens : ceux que le service annonce (`usageOf`), sinon une estimation d'après la longueur (2,9 caractères par token, mesuré chez Groq), marquée « ≈ ».
 3. Coût fixé **au moment de l'appel** : coût réel d'OpenRouter, sinon prix du modèle, heures pleines comprises. Prix ou facturation inconnus (Google : gratuit ou payant selon la clé) : « prix inconnu », jamais deviné. Les remises de cache ne sont pas déduites.
 4. Reste gratuit affiché là où le service publie un nombre de demandes : Groq, Cohere, modèles gratuits d'OpenRouter. Approché : le service remet son compteur à zéro à son heure.
-5. Les voix en ligne avaient déjà un compteur, jamais montré : il est dans le même bloc.
+5. Remise à zéro au choix : un modèle sur la période affichée, un jour, ou tout. Le reste gratuit est calculé d'après l'historique : il repart plus haut que la réalité, la confirmation le dit.
+6. Les voix en ligne avaient déjà un compteur, jamais montré : il est dans le même bloc.
 
 ## Questions non comprises
 

@@ -12,6 +12,8 @@
 
 import { PROMPT_VAR_NAMES } from "@/lib/ai/prompts/briefs";
 import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
+import { resolveVoiceTarget } from "@/lib/engineer/ask";
+import { isUncensoredModel } from "@/lib/engineer/banter";
 import { AiAnswer } from "@/components/AiAnswer";
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { ninaSpeaks, setVoicePersona, useVoicePersona } from "@/lib/voicePersona";
@@ -78,6 +80,7 @@ import {
   HelpCircle,
   Target,
   Fuel,
+  Flame,
   ShieldAlert,
   Disc,
   Upload,
@@ -505,6 +508,8 @@ export function ConfigV2() {
   const aiVoiceRadioPrompt = useAppStore((s) => s.aiVoiceRadioPrompt);
   const aiVoiceGuard = useAppStore((s) => s.aiVoiceGuard);
   const sttConfirmUnsure = useAppStore((s) => s.sttConfirmUnsure);
+  const aiInsultBack = useAppStore((s) => s.aiInsultBack);
+  const uncensoredVoice = useAppStore((s) => isUncensoredModel(resolveVoiceTarget(s).model));
   const didYouMean = useAppStore((s) => s.didYouMean);
   const aiRemarks = useAppStore((s) => s.aiRemarks);
   const debriefRadio = useAppStore((s) => s.debriefRadio);
@@ -2068,6 +2073,17 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         checked={aiVoiceGuard}
                         onChange={(v) => void useAppStore.getState().setAiVoiceGuard(v)}
                       />
+                      {/* Modèle vocal non censuré seulement (D-133). */}
+                      {uncensoredVoice && (
+                        <ToggleRow
+                          icon={<Flame className="h-4 w-4" />}
+                          label={t("config.aiInsultBack")}
+                          desc={t("config.aiInsultBackDesc")}
+                          tip={t("config.aiInsultBackTip")}
+                          checked={aiInsultBack}
+                          onChange={(v) => void useAppStore.getState().setAiInsultBack(v)}
+                        />
+                      )}
                       </>
                       )}
                       <ToggleRow

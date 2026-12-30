@@ -89,10 +89,23 @@ pub fn ai_usage_list(db: State<'_, DbState>) -> Result<Vec<AiUsageRow>, AppError
     list(&conn)
 }
 
+/// Efface les lignes choisies : `day` est un début de date (« 2026-12 » : le mois), un filtre
+/// absent ne trie pas. Sans aucun filtre, tout l'historique.
+fn clear(conn: &Connection, day: Option<&str>, provider: Option<&str>, model: Option<&str>) -> Result<usize, AppError> {
+    conn.execute(
+        "DELETE FROM ai_usage
+         WHERE (?1 IS NULL OR substr(day, 1, length(?1)) = ?1)
+           AND (?2 IS NULL OR provider = ?2)
+           AND (?3 IS NULL OR model = ?3)",
+        params![day, provider, model],
+    )
+    .map_err(db_err)
+}
+
 #[tauri::command]
-pub fn ai_usage_clear(db: State<'_, DbState>) -> Result<(), AppError> {
+pub fn ai_usage_clear(day: Option<String>, provider: Option<String>, model: Option<String>, db: State<'_, DbState>) -> Result<(), AppError> {
     let conn = db::get_conn(&db)?;
-    conn.execute("DELETE FROM ai_usage", []).map_err(db_err)?;
+    clear(&conn, day.as_deref(), provider.as_deref(), model.as_deref())?;
     Ok(())
 }
 
@@ -105,6 +118,20 @@ mod tests {
             day: day.into(), provider: "groq".into(), model: model.into(), kind: "radio".into(),
             calls: 1, failed: 0, tokens_in: 1000, tokens_out: 50, estimated: 0, usd: 0.25, unpriced: 0,
         }
+    }
+
+    #[test]
+    fn clears_only_what_was_chosen() {
+        let conn = db::open_test_db();
+        for (day, model) in [("2026-11-30", "a"), ("2026-12-01", "a"), ("2026-12-30", "a"), ("2026-12-30", "b")] {
+            add(&conn, &row(day, model)).unwrap();
+        }
+        assert_eq!(clear(&conn, Some("2026-12"), Some("cohere"), Some("a")).unwrap(), 0, "autre service : rien");
+        assert_eq!(clear(&conn, Some("2026-12"), Some("groq"), Some("a")).unwrap(), 2, "un modèle, ce mois-ci");
+        let left: Vec<_> = list(&conn).unwrap().into_iter().map(|r| (r.day, r.model)).collect();
+        assert_eq!(left, [("2026-12-30".to_string(), "b".to_string()), ("2026-11-30".to_string(), "a".to_string())]);
+        assert_eq!(clear(&conn, Some("2026-12-30"), None, None).unwrap(), 1, "un jour, tous modèles");
+        assert_eq!(clear(&conn, None, None, None).unwrap(), 1, "tout");
     }
 
     #[test]

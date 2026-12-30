@@ -245,6 +245,8 @@ interface AppState {
   aiVoiceGuard: boolean;
   /** Dictée libre incertaine (confiance Vosk basse) : faire répéter au lieu d'interroger l'IA. */
   sttConfirmUnsure: boolean;
+  /** Rendre les insultes, avec un modèle vocal non censuré seulement (D-133). */
+  aiInsultBack: boolean;
   /** Sans coach IA, question mal comprise : « tu veux dire… ? », et tournure retenue. */
   didYouMean: boolean;
   /** Le coach IA parle de lui-même sur un fait mesuré (`engineer/aiRemarks.ts`). Coupé par défaut : appels payants. */
@@ -508,6 +510,7 @@ interface AppState {
   setAiFreeFallback: (v: boolean) => Promise<void>;
   /** Range (ou non) la carte d'un fournisseur à double liste dans la section gratuite. */
   setSttConfirmUnsure: (v: boolean) => Promise<void>;
+  setAiInsultBack: (v: boolean) => Promise<void>;
   setDidYouMean: (v: boolean) => Promise<void>;
   setAiRemarks: (v: boolean) => Promise<void>;
   setSttEngine: (v: "parakeet" | "vosk") => Promise<void>;
@@ -689,6 +692,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   aiVoiceRadioPrompt: true,
   aiVoiceGuard: true,
   sttConfirmUnsure: true,
+  aiInsultBack: true,
   didYouMean: true,
   aiRemarks: false,
   sttEngine: "parakeet",
@@ -1006,6 +1010,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       aiVoiceRadioPrompt: cfg.ai_voice_radio_prompt !== "false",
       aiVoiceGuard: cfg.ai_voice_guard !== "false",
       sttConfirmUnsure: cfg.stt_confirm_unsure !== "false",
+      aiInsultBack: cfg.ai_insult_back !== "false",
       didYouMean: cfg.did_you_mean !== "false",
       aiRemarks: cfg.ai_remarks === "true",
       sttEngine: cfg.stt_free_engine === "vosk" ? "vosk" : "parakeet",
@@ -1505,6 +1510,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setAiFreeFallback: async (v) => {
     await config.set("ai_free_fallback", v ? "true" : "false");
     set({ aiFreeFallback: v });
+  },
+
+  setAiInsultBack: async (v) => {
+    await config.set("ai_insult_back", v ? "true" : "false");
+    set({ aiInsultBack: v });
   },
 
   setSttConfirmUnsure: async (v) => {

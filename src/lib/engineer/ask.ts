@@ -22,10 +22,12 @@ import { appLog, live, type LiveData } from "@/lib/api";
 import { isJunkTranscript } from "@/lib/voicePolicy";
 import { effectivePitLoss } from "@/lib/lmuRest";
 import { announceAnswer, announceLocal, cancelSpeech, dropPendingDecisions, repeatLast } from "@/lib/voice";
+import { dictLang } from "@/i18n/dicts";
+import { banterFacts, banterMessages, cleanComeback, goodComeback, isUncensoredModel, pickFact, type BanterTurn } from "@/lib/engineer/banter";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
 import { getProvider } from "@/lib/ai/providers";
 import { aiUnitText } from "@/lib/ai/aiUnits";
-import { askCoachVoice, classifyIntent, errorMessage, extractPitOrder, friendlyError } from "@/lib/ai/coach";
+import { askCoachVoice, chat, classifyIntent, errorMessage, extractPitOrder, friendlyError } from "@/lib/ai/coach";
 import { sampleLiveData } from "@/components/overlay/sampleData";
 import { ANSWER_MAX_S, answerStale, type SessionKey } from "./answerFreshness";
 
@@ -53,7 +55,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 import { classifyCrashReply, damageReport } from "./crashReply";
 import { safetyIntentOf } from "./safetyTopic";
 import { aiErrorKind, type AiErrorKind } from "@/lib/ai/errorKind";
-import { VariantPicker } from "@/lib/engineer/variants";
+import { VariantPicker, splitVariants } from "@/lib/engineer/variants";
 import { noAnswerKey, radioErrorKey } from "@/lib/engineer/radioErrors";
 import { buildStatus } from "@/lib/spotter";
 import { route, asksLess, quietTopics, INTENT_HELP, aiTopicChoices, mayPickTopic, extractEntities, normalize, type AnswerIntent } from "@/lib/engineer/router";
@@ -165,6 +167,10 @@ function confirmText(t: TFunction, what: string, notes?: string): string {
 const radioPicker = new VariantPicker();
 const hintedErrors = new Set<AiErrorKind>();
 
+const LANG_NAME: Record<string, string> = {
+  fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese", "pt-PT": "European Portuguese", ru: "Russian", pl: "Polish", nl: "Dutch",
+};
+
 /** Consigne du coach IA pour l'easter egg (le pilote vient de jurer à la radio). */
 function insultAiBrief(name: string): string {
   return [
@@ -212,6 +218,47 @@ export function resolveVoiceTarget(st: {
     model: separate ? st.aiVoiceModel : st.aiVoiceModel || st.aiModel,
     apiKey: st.aiProviderKeys[providerId] ?? "",
   };
+}
+
+/** L'ingénieur rend les insultes : réglage activé ET modèle vocal non censuré (D-133). */
+export function insultsBack(st: Parameters<typeof resolveVoiceTarget>[0] & { aiInsultBack: boolean }): boolean {
+  return st.aiInsultBack && isUncensoredModel(resolveVoiceTarget(st).model);
+}
+
+/** Dispute en cours : reprise dans l'appel suivant, oubliée après trois minutes de calme. */
+let quarrel: (BanterTurn & { at: number })[] = [];
+/** Essais avant la réplique toute prête, et temps total : on n'attend pas une blague. */
+const COMEBACK_TRIES = 3;
+const COMEBACK_MS = 6000;
+
+/**
+ * Réplique à une injure (D-133) : appel à part, sans prompt radio ni données de course à commenter.
+ * Jamais de relais vers un autre service : l'injure ne part qu'au modèle choisi par le pilote.
+ */
+async function askComeback(said: string, name: string, lang: string, t: TFunction): Promise<{ text: string; viaAi: boolean }> {
+  const target = resolveVoiceTarget(useAppStore.getState());
+  const ready = t("coach.insultBackReplies", { name });
+  const cars = (await live.getData().catch(() => null))?.standings ?? [];
+  const facts = banterFacts(cars);
+  const start = Date.now();
+  quarrel = quarrel.filter((x) => start - x.at < 3 * 60_000).slice(-6);
+  let text = "";
+  for (let i = 0; i < COMEBACK_TRIES && !text && target.provider; i++) {
+    // Modèle pas encore en mémoire : le premier essai a le délai normal d'une réponse.
+    const left = i ? COMEBACK_MS - (Date.now() - start) : AI_ANSWER_MS;
+    if (left <= 0) break;
+    const fact = pickFact(facts, quarrel);
+    // Deux échanges suffisent au fil : au-delà, un petit modèle se recopie.
+    const ask = banterMessages({ name, language: LANG_NAME[dictLang(lang)] ?? "English", said, fact, examples: splitVariants(ready), past: quarrel.slice(-2) });
+    const raw = await withTimeout(chat(target.provider, target.model, target.apiKey, ask, 90, true, { use: "radio" }), left).catch(() => null);
+    if (raw === null) break;
+    const line = cleanComeback(stripMd(raw).trim(), lang);
+    if (goodComeback(line, { said, fact, past: quarrel, lang })) text = line;
+  }
+  const viaAi = !!text;
+  if (!text) text = radioPicker.pick("coach.insultBackReplies", ready);
+  quarrel.push({ said, reply: text, at: Date.now() });
+  return { text, viaAi };
 }
 
 /** « Retiens que… », « relis mes notes du circuit », « oublie la dernière note » : fait et réponse dite. */
@@ -493,8 +540,8 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
     const kept = order || gone() || o.dryRun || !answer ? null : heldOrder();
     const readBack = order ?? kept;
     const whole = (a: string) => [orderDropped, a, kept?.text ?? ""].filter(Boolean).join(". ");
-    // Réponse de l'IA : elle a déjà fait sa remarque (consigne `insultJabBrief`).
-    const text = answer ? `${insultPrefix && via !== "ai" ? `${insultPrefix} ` : ""}${whole(answer)}` : answer;
+    // Réponse de l'IA : elle a déjà fait sa remarque (consigne `insultJabBrief`), sauf injure déjà rendue.
+    const text = answer ? `${insultPrefix && (via !== "ai" || !insultName) ? `${insultPrefix} ` : ""}${whole(answer)}` : answer;
     // Nouvelle réponse : celle qui attendait le freinage n'a plus lieu d'être.
     if (!gone()) cancelHeldAnswer();
     // Journal : chaque réponse de l'ingénieur (celles du paquet de voix n'étaient pas
@@ -631,7 +678,13 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
       const r2 = route(rest, lang);
       if (r2.intent) r = r2;
     }
-    const request = !!r.intent || hasRequest(rest);
+    const target = resolveVoiceTarget(st0);
+    const aiOk =
+      !firstRunTest && mode !== "local" && st0.aiCoachEnabled && !!target.provider && !!target.model &&
+      (!target.provider.needsKey || !!target.apiKey);
+    // Il rend les injures : seule une demande reconnue (« putain, combien d'essence ? ») reste une question.
+    const back = aiOk && insultsBack(st0);
+    const request = !!r.intent || (!back && hasRequest(rest));
     const rank = countInsult();
     const pronunciation = spokenDriverName(st0.radioDriverName, st0.radioDriverPhonetic, st0.playerName);
     const name = writtenDriverName(st0.radioDriverName, st0.playerName) || pronunciation || t("coach.insultNoName");
@@ -643,17 +696,15 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
     }
     const fixed =
       rank === INSULT_WARN_AT ? t("coach.insultWarn", { name }) : radioPicker.pick("coach.insultReplies", t("coach.insultReplies", { name }));
+    const reply = back ? await askComeback(heard, name, lang, t) : null;
     if (request) {
-      insultPrefix = `${fixed} ${t("coach.insultButInfo")}`;
-      insultName = name;
+      insultPrefix = `${reply?.text ?? fixed} ${t("coach.insultButInfo")}`;
+      // Déjà rendue : l'IA qui répondrait à la question n'a plus de remarque à faire.
+      if (!reply) insultName = name;
     } else {
-      const target = resolveVoiceTarget(st0);
-      const aiOk =
-        !firstRunTest && rank !== INSULT_WARN_AT && mode !== "local" && st0.aiCoachEnabled && !!target.provider && !!target.model &&
-        (!target.provider.needsKey || !!target.apiKey);
-      let text = fixed;
-      let viaAi = false;
-      if (aiOk && target.provider) {
+      let text = reply?.text ?? fixed;
+      let viaAi = reply?.viaAi ?? false;
+      if (!reply && aiOk && rank !== INSULT_WARN_AT && target.provider) {
         const funny = await askCoachVoice({
           provider: target.provider,
           model: target.model,

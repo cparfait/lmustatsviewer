@@ -1780,7 +1780,8 @@ export const aiUsage = {
   add: (row: AiUsageRow) => invoke<void>("ai_usage_add", { row }),
   /** Du plus récent au plus ancien. */
   list: () => invoke<AiUsageRow[]>("ai_usage_list"),
-  clear: () => invoke<void>("ai_usage_clear"),
+  /** `day` : jour ou début de date (« 2026-12 »). Sans filtre, tout l'historique. */
+  clear: (only: { day?: string; provider?: string; model?: string } = {}) => invoke<void>("ai_usage_clear", only),
 };
 
 // ─── Coach par virage : références denses v2 (COACH-LIVE-SPEC.md §3) ────────

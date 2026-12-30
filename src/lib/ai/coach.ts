@@ -34,7 +34,7 @@ export function friendlyError(e: unknown, t: Tr, provider?: AIProvider, model?: 
   const msg = errorMessage(e);
   const { kind, code } = aiErrorKind(msg);
   const ft = provider?.freeTier;
-  if (provider && ft?.dropped && (kind === "rate" || kind === "quota" || isPromptTooLong(msg))) {
+  if (provider && ft?.dropped && !ft.partial && (kind === "rate" || kind === "quota" || isPromptTooLong(msg))) {
     return t("coach.errFreeDropped", { name: provider.name });
   }
   if ((kind === "rate" || kind === "quota") && provider && ft) {

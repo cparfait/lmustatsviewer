@@ -75,6 +75,14 @@ interface OpenAICompatConfig {
    */
   quickNoReasoning?: boolean;
   /**
+   * Champs qui coupent la réflexion, chez un fournisseur sans l'option `reasoning` (NVIDIA) :
+   * envoyés sur les appels courts et à la relance d'une réponse vide. Les analyses ont en
+   * plus la marge large. Champs refusés en 400 → `fallbackBody` les enlève.
+   */
+  thinkingOff?: Record<string, unknown>;
+  /** Sortie maximale acceptée par le modèle : un plafond plus haut serait refusé (Cohere). */
+  maxOutput?: (model: string) => number;
+  /**
    * Clé facultative : le fournisseur répond sans clé (offre gratuite anonyme) ;
    * `Authorization` n'est envoyé que si l'utilisateur en a saisi une.
    */
@@ -119,12 +127,22 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
       model,
       messages, // rôles system/user/assistant acceptés tels quels
       [cfg.maxTokensField ?? "max_tokens"]:
-        maxTokens + (REASONS.test(model) || (cfg.quickNoReasoning && stream) ? REASONING_HEADROOM : THINKING_HEADROOM),
+        Math.min(
+          maxTokens +
+            (REASONS.test(model) || ((cfg.quickNoReasoning || cfg.thinkingOff) && stream) ? REASONING_HEADROOM : THINKING_HEADROOM),
+          cfg.maxOutput?.(model) ?? Infinity,
+        ),
       stream,
       ...(cfg.quickNoReasoning ? { reasoning: { effort: stream ? "low" : "none" } } : {}),
+      ...(stream ? {} : cfg.thinkingOff),
     }),
 
     fallbackBody: (body) => {
+      if (cfg.thinkingOff && body && typeof body === "object") {
+        const off = Object.keys(cfg.thinkingOff);
+        if (!off.some((k) => k in body)) return null;
+        return Object.fromEntries(Object.entries(body).filter(([k]) => !off.includes(k)));
+      }
       if (!cfg.quickNoReasoning || !body || typeof body !== "object" || !("reasoning" in body)) {
         return null;
       }
@@ -143,6 +161,9 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
     // Tout le budget est parti en réflexion : la même requête, sans réflexion.
     noReasoningBody: (body) => {
       const b = body as Record<string, unknown> | null;
+      if (cfg.thinkingOff && b && typeof b === "object") {
+        return Object.keys(cfg.thinkingOff).some((k) => k in b) ? null : { ...b, ...cfg.thinkingOff };
+      }
       if (!cfg.quickNoReasoning || !b || typeof b !== "object") return null;
       if ((b.reasoning as { effort?: string } | undefined)?.effort === "none") return null;
       return { ...b, reasoning: { effort: "none" } };

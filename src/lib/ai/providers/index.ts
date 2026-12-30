@@ -27,7 +27,7 @@ export const PROVIDERS: AIProvider[] = [
   openrouterProvider,
   deepseekProvider,
   mistralProvider,
-  // Offre mixte (seuls trois modèles GLM sont gratuits) : avec les classiques.
+  // Proposé pour ses modèles payants (D-128).
   zaiProvider,
   ...FREE_PROVIDERS,
   // Plus d'offre gratuite (retirés de `FREE_PROVIDERS`), ids conservés : en fin de

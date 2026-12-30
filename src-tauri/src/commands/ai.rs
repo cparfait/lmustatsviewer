@@ -340,7 +340,10 @@ fn same_host_redirects() -> reqwest::redirect::Policy {
 /// un message affiché à l'écran — donc dans la moindre capture d'écran envoyée
 /// pour signaler un bug.
 fn net_err(context: &str, e: reqwest::Error) -> AppError {
-    AppError::Internal(format!("{context}: {}", e.without_url()))
+    // reqwest ne dit pas « délai dépassé » dans son texte : l'écran en a besoin pour
+    // passer au modèle de secours (`withBusyRelay`).
+    let late = if e.is_timeout() { " (timeout)" } else { "" };
+    AppError::Internal(format!("{context}: {}{late}", e.without_url()))
 }
 
 /// Tronque un corps d'erreur : certains fournisseurs renvoient une page HTML

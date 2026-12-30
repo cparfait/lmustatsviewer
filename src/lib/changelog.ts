@@ -293,12 +293,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: figures, corners and causes not in your data are removed before you read or hear them. An empty analysis is asked again. “Stop” really stops. OVHcloud and LLM7 removed.",
-              fr: "Coach IA : chiffres, virages et causes absents de tes données sont retirés avant affichage et lecture. Une analyse vide est redemandée. « Stop » arrête vraiment. OVHcloud et LLM7 retirés.",
-              es: "Coach IA: cifras, curvas y causas que no están en tus datos se quitan antes de mostrarlas o leerlas. Un análisis vacío se vuelve a pedir. «Stop» detiene de verdad. Sin OVHcloud ni LLM7.",
-              de: "KI-Coach: Zahlen, Kurven und Ursachen, die nicht in deinen Daten stehen, werden vor Anzeige und Vorlesen entfernt. Leere Analyse: neue Anfrage. „Stopp“ stoppt. OVHcloud, LLM7 entfernt.",
-              it: "Coach IA: cifre, curve e cause assenti dai tuoi dati sono tolte prima di mostrarle o leggerle. Un'analisi vuota viene richiesta di nuovo. «Stop» ferma davvero. OVHcloud e LLM7 rimossi.",
-              pt: "Coach IA: números, curvas e causas fora dos seus dados são removidos antes de mostrar ou ler. Uma análise vazia é pedida de novo. “Stop” para mesmo. OVHcloud e LLM7 removidos.",
+              en: "AI Coach: figures, corners and causes not in your data are removed before you read or hear them. An empty analysis is asked again. “Stop” really stops. Free: Groq recommended.",
+              fr: "Coach IA : chiffres, virages et causes absents de tes données sont retirés avant affichage et lecture. Une analyse vide est redemandée. « Stop » arrête vraiment. Gratuit : Groq conseillé.",
+              es: "Coach IA: cifras, curvas y causas que no están en tus datos se quitan antes de mostrarlas o leerlas. Un análisis vacío se vuelve a pedir. «Stop» detiene de verdad. Gratis: Groq recomendado.",
+              de: "KI-Coach: Zahlen, Kurven und Ursachen, die nicht in deinen Daten stehen, werden vor Anzeige und Vorlesen entfernt. Leere Analyse: neue Anfrage. „Stopp“ stoppt. Gratis-Tipp: Groq.",
+              it: "Coach IA: cifre, curve e cause assenti dai tuoi dati sono tolte prima di mostrarle o leggerle. Un'analisi vuota viene richiesta di nuovo. «Stop» ferma davvero. Gratis: Groq consigliato.",
+              pt: "Coach IA: números, curvas e causas fora dos seus dados são removidos antes de mostrar ou ler. Uma análise vazia é pedida de novo. “Stop” para mesmo. Grátis: Groq recomendado.",
             },
           },
           {

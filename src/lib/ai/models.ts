@@ -44,13 +44,13 @@ function sortByRecency(models: ModelInfo[]): ModelInfo[] {
 /**
  * Modèle choisi d'office quand le pilote n'en a pas encore : le premier de la liste
  * (le plus récent) qui n'est pas retiré. Offre mixte à modèles gratuits connus
- * (OpenRouter, Z.ai) : un modèle gratuit, car le plus récent y est souvent payant.
+ * (OpenRouter) : un modèle gratuit, car le plus récent y est souvent payant.
  * Offre gratuite : le plus récent parmi ceux que nous connaissons (`fallbackModels`), car
  * ces catalogues mêlent des modèles de code, de traduction ou d'appel d'outils.
  */
 export function defaultModel(provider: AIProvider, models: ModelInfo[]): string {
   const ft = provider.freeTier;
-  if (ft?.partial && ft.isFreeModel && ft.fallbackModel) return ft.fallbackModel;
+  if (ft?.partial && !ft.dropped && ft.isFreeModel && ft.fallbackModel) return ft.fallbackModel;
   if (ft && !ft.partial) {
     const known = sortByRecency(models).find((m) => provider.fallbackModels.some((k) => k.id === m.id));
     if (known) return known.id;

@@ -3,6 +3,18 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (IA gratuite, tri) — Groq conseillé, Z.ai retiré, Cohere, NVIDIA et Google corrigés
+
+- 📋 Demande de Cris : « Fais les six » (tri proposé après l'essai avec ses clés, D-128).
+- ✅ Groq en tête, étiqueté « Conseillé ». Kilo en dernier, sans Lightning. Z.ai : liste classique seulement, plus jamais en relais.
+- ✅ Cohere : longueur demandée limitée au maximum du modèle. NVIDIA : plus de place pour réfléchir, relance sans réflexion si la réponse est vide.
+- ✅ Google : un modèle Flash saturé passe à Flash-Lite avec la même clé, et reste de côté 5 minutes.
+- ℹ️ Anciens tests changés exprès (`freeai`) : Z.ai n'est plus dans le menu gratuit et son modèle gratuit n'est plus posé d'office. `test:regressions` ne peut plus lancer l'ancienne suite `freeai` (fonction `cardInFreeSection` supprimée) ; les autres passent.
+- ✅ Second essai avec les clés de Cris : Cohere (Command A) et NVIDIA réussissent tout, analyse complète en 11 s et 23 s. NVIDIA est gardé. Seul Cohere R7B, modèle secondaire, rend une analyse rapide coupée.
+- ⏳ Passage de Google à Flash-Lite : testé hors ligne seulement. Justesse des analyses non relue.
+
+**Prochaine étape** : regarder une analyse Groq dans l'app installée, puis relire sa justesse.
+
 ### 2026-12-30 (Coach IA fiable) — Rien d'inventé à l'écrit, analyse vide corrigée, étude des modèles
 
 - 📋 Demandes de Cris : étude des modèles locaux et en ligne avec coût par durée de séance, puis « corrige je veux du 100% fiable, ne jamais rien inventer ».
@@ -22,9 +34,16 @@
 - 📋 Demande de Cris : tester Groq, NVIDIA, Z.ai et Cohere avec une clé gratuite.
 - ✅ `npm run ai:bench -- free` : question radio, analyse rapide et analyse complète (19 000 caractères, course inventée) chez chaque service, avec les prompts et les corps de l'app. Clés en saisie masquée, jamais enregistrées. Google et Kilo compris.
 - ✅ Essai à blanc avec des clés fausses : refus lus correctement ; Kilo répond à la question radio en 2 s.
-- ⏳ Vrais essais : attendent les clés de Cris.
+- ✅ **Vrais essais, clés de Cris** (un passage, une demande par minute et par service) :
+  - **Groq** : 5 sur 5. Radio 0,3 s, analyses rapides 1 s, analyse complète 3 s (Qwen 3.8 27B).
+  - **Cohere** : radio et analyse rapide bonnes (1 à 3 s, Command A). Analyse complète refusée : l'app demande 9 024 tokens de sortie, maximum 8 192. Command A+ : réponse vide.
+  - **NVIDIA** : radio 3 s, analyse complète 24 s ; analyse rapide vide sur les deux modèles (budget passé à réfléchir).
+  - **Google**, deux clés dont une d'un compte plus évolué : Gemini 3.8 Flash saturé (503 ou plus de 2 min) ; 3.5 Flash-Lite répond en 7 s ; 3.6 Flash en 39 s ou pas du tout.
+  - **Z.ai** : 429 « overloaded » à chaque demande ; GLM-4.7-Flash absent de la liste des modèles.
+  - **Kilo** : rapide correct (9 à 41 s), complète en 111 s puis hors délai ; Nemotron 3.5 Lightning jamais répondu.
+- ⚠️ Justesse des analyses non relue : seules la radio (contrôle automatique), la longueur et la coupure sont vérifiées.
 
-**Prochaine étape** : lire les résultats, puis garder ou retirer chaque service.
+**Prochaine étape** : Cris décide du tri proposé (Groq en tête, corriger Cohere et NVIDIA, retirer Z.ai de la section gratuite).
 
 ### 2026-12-30 (IA gratuite, suite) — OVHcloud et LLM7 retirés
 

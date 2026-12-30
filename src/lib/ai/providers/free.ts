@@ -14,7 +14,7 @@
  *
  * Un seul répond **sans compte ni clé** : Kilo Gateway (irrégulier, essais du
  * 2026-12-30). OVHcloud et LLM7 ont été retirés le même jour (D-126) : cf.
- * `DROPPED_FREE_PROVIDERS`. Les listes de repli ne servent que
+ * `DROPPED_FREE_PROVIDERS` ; Z.ai n'est plus proposé comme gratuit (D-128). Les listes de repli ne servent que
  * hors-ligne : la vraie liste vient de `/models`.
  */
 
@@ -26,14 +26,17 @@ export function freeLimitsText(ft: FreeTierInfo, t: (key: string) => string): st
   return ft.limits || t("config.aiFreeLimitsUnpublished");
 }
 
-/** Inférence très rapide (puces LPU) : idéale pour le coach vocal. */
+/**
+ * Choix gratuit conseillé (D-128) : seul à réussir tout l'essai avec clé du 2026-12-30
+ * (radio 0,3 s, analyse complète 3 s). Toujours en tête, y compris de la bascule.
+ */
 export const groqProvider = makeOpenAICompatProvider({
   id: "groq",
   name: "Groq",
   chatEndpoint: "https://api.groq.com/openai/v1/chat/completions",
   modelsEndpoint: "https://api.groq.com/openai/v1/models",
   // Abaissé à la mi-décembre 2026 (30 req/min et 1 000 req/jour avant).
-  freeTier: { limits: "10 req/min · 100 req/jour · 8 000 tokens/min" },
+  freeTier: { limits: "10 req/min · 100 req/jour · 8 000 tokens/min", recommended: true },
   keyUrl: "https://console.groq.com/keys",
   fallbackModels: [
     { id: "openai/gpt-oss-120b", label: "gpt-oss-120b" },
@@ -50,6 +53,9 @@ export const nvidiaProvider = makeOpenAICompatProvider({
   chatEndpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
   modelsEndpoint: "https://integrate.api.nvidia.com/v1/models",
   freeTier: { limits: "", mayLog: true },
+  // Nemotron réfléchit par défaut : 400 tokens d'analyse rapide + la marge courte y
+  // passaient en entier, réponse vide (essai avec clé du 2026-12-30).
+  thinkingOff: { chat_template_kwargs: { enable_thinking: false } },
   keyUrl: "https://build.nvidia.com/settings/api-keys",
   fallbackModels: [
     { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra 550B" },
@@ -78,9 +84,9 @@ export const huggingfaceProvider = makeOpenAICompatProvider({
 const ZAI_FREE_MODELS = new Set(["glm-4.7-flash", "glm-4.5-flash", "glm-4.6v-flash"]);
 
 /**
- * Trois modèles GLM gratuits (plateforme internationale z.ai), les autres
- * payants : offre mixte, proposée dans les DEUX listes (classique et gratuite,
- * cf. `DUAL_SECTION_IDS`). Enregistrée avec les classiques (`index.ts`).
+ * Plus proposé comme gratuit (D-128) : ses modèles gratuits étaient saturés à chaque
+ * essai du 2026-12-30 (429 « overloaded »). Reste dans la liste classique, pour ses
+ * modèles payants. Un pilote déjà sur un modèle gratuit garde la bascule vers les autres.
  */
 export const zaiProvider = makeOpenAICompatProvider({
   id: "zai",
@@ -90,7 +96,7 @@ export const zaiProvider = makeOpenAICompatProvider({
   freeTier: {
     limits: "1 requête à la fois (GLM-4.7-Flash, GLM-4.6V-Flash)",
     partial: true,
-    fallbackModel: "glm-4.7-flash",
+    dropped: true,
     isFreeModel: (id) => ZAI_FREE_MODELS.has(id.trim().toLowerCase()),
   },
   keyUrl: "https://z.ai/manage-apikey/apikey-list",
@@ -101,6 +107,13 @@ export const zaiProvider = makeOpenAICompatProvider({
   docsUrl: "https://docs.z.ai/guides/overview/pricing",
 });
 
+/** Sortie maximale par modèle (docs.cohere.com/docs/models, 2026-12-30) : au-delà, refus 400. */
+function cohereMaxOutput(model: string): number {
+  if (/^command-a-plus/i.test(model)) return 64_000;
+  if (/^command-a-reasoning/i.test(model)) return 32_000;
+  return /^command-a/i.test(model) ? 8192 : 4096;
+}
+
 /** Clé d'essai gratuite, usage non commercial (point d'accès compatible OpenAI). */
 export const cohereProvider = makeOpenAICompatProvider({
   id: "cohere",
@@ -108,10 +121,11 @@ export const cohereProvider = makeOpenAICompatProvider({
   chatEndpoint: "https://api.cohere.ai/compatibility/v1/chat/completions",
   modelsEndpoint: "https://api.cohere.ai/compatibility/v1/models",
   freeTier: { limits: "20 req/min · 1 000 appels/mois", nonCommercial: true },
+  maxOutput: cohereMaxOutput,
   keyUrl: "https://dashboard.cohere.com/api-keys",
   fallbackModels: [
     { id: "command-a-03-2025", label: "Command A" },
-    { id: "command-a-plus-05-2026", label: "Command A+" },
+    // Command A+ retiré : réponse vide à l'analyse rapide (essai du 2026-12-30).
     { id: "command-r7b-12-2024", label: "Command R7B" },
   ],
   docsUrl: "https://docs.cohere.com/docs/models",
@@ -191,7 +205,7 @@ export const kiloProvider = makeOpenAICompatProvider({
     { id: "kilo-auto/free", label: "kilo-auto/free (routeur gratuit)" },
     // Nemotron 3 Ultra retiré : refusé par Kilo (404) le 2026-12-30.
     { id: "nvidia/nemotron-3.5-super-vl:free", label: "Nemotron 3.5 Super VL" },
-    { id: "nvidia/nemotron-3.5-lightning:free", label: "Nemotron 3.5 Lightning" },
+    // Nemotron 3.5 Lightning retiré : aucune réponse en 2 min, deux essais sur deux (D-128).
   ],
   docsUrl: "https://kilo.ai/docs/gateway/models-and-providers",
 });
@@ -228,14 +242,14 @@ export const llm7Provider = makeOpenAICompatProvider({
 export const FREE_LIST_URL = "https://github.com/mnfst/awesome-free-llm-apis";
 
 /**
- * Fournisseurs de la section gratuite, dans l'ordre d'affichage. Z.ai (offre
- * mixte) n'y figure pas : il est dans la liste classique.
+ * Fournisseurs de la section gratuite, dans l'ordre d'affichage et de bascule :
+ * le conseillé d'abord, Kilo (sans clé, irrégulier) en dernier.
  */
 export const FREE_PROVIDERS = [
-  kiloProvider,
   groqProvider,
-  nvidiaProvider,
   cohereProvider,
+  nvidiaProvider,
+  kiloProvider,
 ];
 
 /** Retirés de l'ajout et de la bascule, gardés pour les pilotes qui les avaient déjà (D-126). */
@@ -244,26 +258,4 @@ export const DROPPED_FREE_PROVIDERS = [ovhcloudProvider, llm7Provider];
 /** Vrai pour un fournisseur de la liste gratuite, retirés compris (section dédiée de la page Config). */
 export function isFreeListProvider(id: string): boolean {
   return [...FREE_PROVIDERS, ...DROPPED_FREE_PROVIDERS].some((p) => p.id === id);
-}
-
-/**
- * Offres mixtes proposées dans les deux listes d'ajout (classique et gratuite).
- * Un fournisseur ne s'ajoute qu'une fois : sa carte s'affiche dans la section
- * d'où il a été ajouté (`ai_free_section_ids`, cf. `cardInFreeSection`).
- */
-export const DUAL_SECTION_IDS = ["zai"];
-
-/** Menu d'ajout de la section gratuite : la liste gratuite + Z.ai (après NVIDIA NIM). */
-export const FREE_SECTION_PROVIDERS = [
-  kiloProvider,
-  groqProvider,
-  nvidiaProvider,
-  zaiProvider,
-  cohereProvider,
-];
-
-/** Vrai si la carte de `id` va dans la section gratuite (`addedFromFree` : ids ajoutés depuis elle). */
-export function cardInFreeSection(id: string, addedFromFree: string[]): boolean {
-  if (isFreeListProvider(id)) return true;
-  return DUAL_SECTION_IDS.includes(id) && addedFromFree.includes(id);
 }

@@ -31,8 +31,7 @@ import { OLLAMA_DEFAULT_PORT, ollamaProvider, parseOllamaPort } from "@/lib/ai/p
 import type { AIProvider } from "@/lib/ai/types";
 import {
   FREE_LIST_URL,
-  FREE_SECTION_PROVIDERS,
-  cardInFreeSection,
+  FREE_PROVIDERS,
   freeLimitsText,
   isFreeListProvider,
 } from "@/lib/ai/providers/free";
@@ -84,6 +83,8 @@ function FreeTierNote({ provider }: { provider: AIProvider }) {
   const { t } = useTranslation();
   const ft = provider.freeTier;
   if (!ft) return null;
+  // Z.ai : proposé pour ses modèles payants, comme un fournisseur classique.
+  if (ft.dropped && ft.partial) return null;
   if (ft.dropped) {
     return (
       <p className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
@@ -105,6 +106,11 @@ function FreeTierNote({ provider }: { provider: AIProvider }) {
     <div className="space-y-0.5 rounded-md bg-emerald-500/5 px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground">
       <div className="flex items-center gap-1.5">
         <FreeBadge provider={provider} />
+        {ft.recommended && (
+          <span className="shrink-0 rounded-full bg-emerald-600 px-1.5 py-px text-[10px] font-semibold text-white">
+            {t("config.aiFreeRecommended")}
+          </span>
+        )}
         <span>{lines[0]}</span>
       </div>
       {lines.slice(1).map((l) => (
@@ -193,7 +199,7 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
           {id === ollamaProvider.id && ollamaPort !== OLLAMA_DEFAULT_PORT && (
             <div className="truncate text-[11px] text-muted-foreground">localhost:{ollamaPort}</div>
           )}
-          {ft?.dropped && !apiKey && (
+          {ft?.dropped && !ft.partial && !apiKey && (
             <div className="text-[11px] leading-snug text-amber-700 dark:text-amber-400">{t("config.aiFreeDropped")}</div>
           )}
           {showFree && provider.freeTier && (
@@ -317,14 +323,12 @@ function ProviderForm({
         await st.setProviderKey(editId, key);
       } else {
         await st.addProvider(builtinId, key);
-        // Fournisseur à double liste (Z.ai) : sa carte suit la section d'ajout.
-        if (inFreeSection) await st.setProviderInFreeSection(builtinId, true);
         // Fournisseur payant et coach actif : prévenir avant de s'en servir (ajouté quand même).
         if (!st.aiCoachEnabled || (await confirmCoachCost(builtinId))) await st.setAIProvider(builtinId);
       }
     }
     onClose();
-  }, [isCustom, isOllama, ollamaPort, thinkDraft, editId, builtinId, name, baseUrl, key, inFreeSection, onClose]);
+  }, [isCustom, isOllama, ollamaPort, thinkDraft, editId, builtinId, name, baseUrl, key, onClose]);
 
   return (
     <div className="space-y-2 rounded-md border border-input p-3">
@@ -350,9 +354,11 @@ function ProviderForm({
                     id: p.id,
                     name: p.name,
                     title:
-                      p.freeTier && (!inFreeSection || p.freeTier.partial)
-                        ? `${p.name} · ${t(freeLabelKey(p))}`
-                        : undefined,
+                      p.freeTier?.recommended
+                        ? `${p.name} · ${t("config.aiFreeRecommended")}`
+                        : p.freeTier && !p.freeTier.dropped && (!inFreeSection || p.freeTier.partial)
+                          ? `${p.name} · ${t(freeLabelKey(p))}`
+                          : undefined,
                   })),
                   ...(offerCustom
                     ? [
@@ -479,10 +485,10 @@ function ProviderForm({
   );
 }
 
-/** Catalogue de la section classique : tout sauf la liste gratuite (Z.ai y figure aussi). */
+/** Catalogue de la section classique : tout sauf la liste gratuite. */
 const MAIN_CATALOG = PROVIDERS.filter((p) => !isFreeListProvider(p.id));
-/** Catalogue de la section gratuite : la liste gratuite + Z.ai. */
-const FREE_CATALOG = FREE_SECTION_PROVIDERS;
+/** Catalogue de la section gratuite, le conseillé en tête. */
+const FREE_CATALOG = FREE_PROVIDERS;
 
 type FormState = { mode: "builtin" | "custom"; editId: string | null; section: "main" | "free" };
 
@@ -548,8 +554,7 @@ function FreeProvidersSection({
   const [howOpen, setHowOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
-  const freeAdded = useAppStore((s) => s.aiFreeSectionIds);
-  const freeIds = list.filter((id) => cardInFreeSection(id, freeAdded));
+  const freeIds = list.filter(isFreeListProvider);
   const adding = form?.section === "free" && form.editId === null;
   // Réglage de bascule affiché seulement s'il peut agir (cf. `freeRelayPossible`) ;
   // sinon, une ligne explique quoi ajouter dès qu'un fournisseur gratuit est là.
@@ -646,10 +651,8 @@ export function AiProvidersPanel() {
   // Bloc vert ouvert à la demande (avant tout fournisseur gratuit configuré).
   const [freeOpen, setFreeOpen] = useState(false);
 
-  // Carte d'un fournisseur à double liste (Z.ai) : dans la section d'où il a été ajouté.
-  const freeAdded = useAppStore((s) => s.aiFreeSectionIds);
-  const mainIds = list.filter((id) => !cardInFreeSection(id, freeAdded));
-  const freeIds = list.filter((id) => cardInFreeSection(id, freeAdded));
+  const mainIds = list.filter((id) => !isFreeListProvider(id));
+  const freeIds = list.filter(isFreeListProvider);
   const hasAvailableFree = FREE_CATALOG.some((p) => !list.includes(p.id));
   const addingMain = form?.section === "main" && form.editId === null;
   const showFree = freeIds.length > 0 || freeOpen;

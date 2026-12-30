@@ -69,10 +69,13 @@ export interface FreeTierInfo {
   /** Les requêtes gratuites peuvent être journalisées par le fournisseur ou l'hébergeur. */
   mayLog?: boolean;
   /**
-   * L'accès sans clé ne suffit plus à une analyse (D-126) : retiré du menu d'ajout et de la
-   * bascule. Le fournisseur reste connu pour les pilotes qui l'avaient déjà ajouté.
+   * Offre gratuite qui ne suffit plus à une analyse (D-126, D-128) : plus proposée comme
+   * gratuite, plus jamais prise en relais. Le fournisseur reste connu pour les pilotes qui
+   * l'avaient déjà ajouté ; offre mixte (Z.ai) : il reste proposé pour ses modèles payants.
    */
   dropped?: boolean;
+  /** Choix gratuit conseillé (étiquette « Conseillé »), d'après nos essais avec clé. */
+  recommended?: boolean;
   /** Hébergé dans l'Union européenne. */
   eu?: boolean;
   /** Offre gratuite réservée à un usage non commercial. */
@@ -132,6 +135,12 @@ export interface AIProvider {
    * au fournisseur (`aiCustomKeys[id]`) au lieu du créneau global `aiApiKey`.
    */
   custom?: boolean;
+
+  /**
+   * Modèle de secours chez le MÊME fournisseur quand `model` est saturé (503, délai
+   * dépassé), ou `null` (cf. `withBusyRelay`). Jamais un modèle plus cher.
+   */
+  busyModel?(model: string): string | null;
 
   /** URL complète de l'appel chat (Google y intègre le modèle + la clé). */
   chatUrl(model: string, apiKey: string): string;

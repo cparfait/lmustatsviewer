@@ -14,7 +14,7 @@ import { defaultModel } from "../models";
 import { POST_RACE_MAX_TOKENS, postRacePrompt, type PostRaceMode } from "../prompts/postrace";
 import { languageLock, radioSystemPrompt, voiceUserMessage } from "../prompts/radio";
 import { systemPrompt } from "../prompts/system";
-import { FREE_SECTION_PROVIDERS } from "../providers/free";
+import { FREE_PROVIDERS, zaiProvider } from "../providers/free";
 import { googleProvider } from "../providers/google";
 import { stripThinking } from "../thinking";
 import type { AIMessage, AIProvider } from "../types";
@@ -25,8 +25,8 @@ const TIMEOUT_MS = 120_000;
 const PAUSE_MS = 62_000;
 /** Google compte des centaines de milliers de jetons par minute : seul le rythme des appels y joue. */
 const pauseOf = (p: AIProvider) => (p.id === googleProvider.id ? 10_000 : PAUSE_MS);
-/** Google d'abord (offre mixte, liste classique), puis la section gratuite. */
-const TARGETS: AIProvider[] = [googleProvider, ...FREE_SECTION_PROVIDERS];
+/** Google d'abord (offre mixte), la section gratuite, puis Z.ai : retiré, à revoir (D-128). */
+const TARGETS: AIProvider[] = [googleProvider, ...FREE_PROVIDERS, zaiProvider];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -208,7 +208,7 @@ async function tryProvider(p: AIProvider, key: string): Promise<string[]> {
     return out;
   }
   const missing = p.fallbackModels.filter((m) => !listed.some((l) => l.id === m.id)).map((m) => m.id);
-  const model = defaultModel(p, listed);
+  const model = p.id === zaiProvider.id ? p.fallbackModels[0].id : defaultModel(p, listed); // Z.ai : le modèle gratuit
   note(`${listed.length} modèles, choisi d'office : ${model}${missing.length ? ` ; connus de l'app mais absents : ${missing.join(", ")}` : ""}`);
 
   const fuel = BENCH_CASES[0];

@@ -10,13 +10,13 @@ import { PROVIDERS, getProvider } from "@/lib/ai/providers";
 import {
   DROPPED_FREE_PROVIDERS,
   FREE_LIST_URL,
-  FREE_SECTION_PROVIDERS,
-  cardInFreeSection,
+  cohereProvider,
   freeLimitsText,
   FREE_PROVIDERS,
   isFreeListProvider,
   kiloProvider,
   llm7Provider,
+  nvidiaProvider,
   ovhcloudProvider,
 } from "@/lib/ai/providers/free";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
@@ -39,8 +39,10 @@ import {
   freeFallbackModel,
   freeFallbackTargets,
   freeRelayPossible,
+  isBusyError,
   isFreeLimitError,
   setFreeFallbackSource,
+  withBusyRelay,
   withFreeFallback,
 } from "@/lib/ai/freeFallback";
 
@@ -60,15 +62,20 @@ export async function run(): Promise<void> {
   // Revue du 2026-12-30 (D-125) : plus d'accès API gratuit, mais toujours proposés.
   for (const id of ["mistral", "huggingface", "ollama-cloud"]) {
     ok(!!getProvider(id) && !getProvider(id)?.freeTier, `${id} : proposé, plus marqué gratuit`);
-    ok(!isFreeListProvider(id) && !cardInFreeSection(id, []), `${id} : liste classique`);
+    ok(!isFreeListProvider(id), `${id} : liste classique`);
   }
   // OVHcloud et LLM7 (D-126) : plus proposés, encore connus des pilotes qui les ont.
   eq(DROPPED_FREE_PROVIDERS.map((p) => p.id), ["ovhcloud", "llm7"], "fournisseurs retirés");
   for (const p of DROPPED_FREE_PROVIDERS) {
     ok(p.freeTier?.dropped === true && getProvider(p.id) === p, `${p.id} : retiré, carte existante gardée`);
-    ok(!FREE_SECTION_PROVIDERS.includes(p) && isFreeListProvider(p.id), `${p.id} : absent des deux menus d'ajout`);
+    ok(!FREE_PROVIDERS.includes(p) && isFreeListProvider(p.id), `${p.id} : absent des deux menus d'ajout`);
     eq(freeFallbackModel(p), null, `${p.id} : plus jamais pris en relais`);
   }
+  // Essai avec clés du 2026-12-30 (D-128).
+  eq(FREE_PROVIDERS.map((p) => p.id), ["groq", "cohere", "nvidia", "kilo"], "ordre : Groq en tête, Kilo en dernier");
+  eq(PROVIDERS.filter((p) => p.freeTier?.recommended).map((p) => p.id), ["groq"], "un seul conseillé : Groq");
+  ok(!kiloProvider.fallbackModels.some((m) => m.id.includes("lightning")), "Kilo : Lightning retiré");
+  ok(!cohereProvider.fallbackModels.some((m) => m.id.includes("plus")), "Cohere : Command A+ retiré");
   eq(freeLimitsText({ limits: "" }, t), "config.aiFreeLimitsUnpublished", "limites non publiées : dit en clair");
   // Bascule : le modèle de relais fait partie des modèles connus du fournisseur.
   for (const p of PROVIDERS) {
@@ -130,6 +137,24 @@ export async function run(): Promise<void> {
   }
   ok(getProvider("groq")?.needsKey === true, "Groq : clé exigée");
   ok(openaiProvider.buildHeaders("").some(([k]) => k === "Authorization"), "OpenAI : en-tête inchangé");
+
+  section("ai.free.corps");
+  type Body = { max_tokens: number; chat_template_kwargs?: { enable_thinking?: boolean } };
+  const cap = (m: string, n: number) => (cohereProvider.buildBody(msgs, m, n, true) as Body).max_tokens;
+  eq(cap("command-a-03-2025", 8000), 8192, "Cohere Command A : analyse complète plafonnée à 8 192 (refus réel à 9 024)");
+  eq(cap("command-a-03-2025", 400), 1424, "Cohere : analyse rapide inchangée");
+  eq(cap("command-r7b-12-2024", 8000), 4096, "Cohere R7B : 4 096 au plus");
+  const long = nvidiaProvider.buildBody(msgs, "m", 400, true) as Body;
+  ok(long.max_tokens === 400 + 4096 && !("chat_template_kwargs" in long), "NVIDIA, analyse : place pour réfléchir");
+  const again = nvidiaProvider.noReasoningBody?.(long) as Body;
+  eq(again.chat_template_kwargs?.enable_thinking, false, "NVIDIA, réponse vide : relance sans réflexion");
+  eq(nvidiaProvider.noReasoningBody?.(again), null, "NVIDIA : une seule relance");
+  const short = nvidiaProvider.buildBody(msgs, "m", 160) as Body;
+  eq(short.chat_template_kwargs?.enable_thinking, false, "NVIDIA, radio : sans réflexion");
+  const plain = nvidiaProvider.fallbackBody?.(short) as Body;
+  ok(!("chat_template_kwargs" in plain) && plain.max_tokens === short.max_tokens, "NVIDIA, champ refusé : renvoyé sans lui");
+  eq(nvidiaProvider.fallbackBody?.(plain), null, "NVIDIA : plus rien à enlever");
+  ok(!("chat_template_kwargs" in (openaiProvider.buildBody(msgs, "m", 160) as object)), "autres fournisseurs : corps inchangé");
 
   section("ai.free.modeles");
   const ovh = ovhcloudProvider
@@ -236,7 +261,7 @@ export async function run(): Promise<void> {
   }
   // Premier modèle posé d'office : jamais un modèle payant chez une offre mixte.
   const listed = (...ids: string[]) => ids.map((id) => ({ id, label: id }));
-  eq(defaultModel(zai, listed("glm-5.4", "glm-5.3-flash")), "glm-4.7-flash", "Z.ai : modèle gratuit par défaut");
+  eq(defaultModel(zai, listed("glm-5.4", "glm-5.3-flash")), "glm-5.4", "Z.ai : plus de modèle gratuit saturé posé d'office");
   eq(defaultModel(openrouterProvider, listed("anthropic/claude-x", "x/y:free")), "openrouter/free", "OpenRouter : routeur gratuit par défaut");
   eq(defaultModel(ovhcloudProvider, listed("Qwen3.8-27B", "gpt-oss-120b")), "Qwen3.8-27B", "OVHcloud : le plus récent, inchangé");
   // Catalogues réels du 2026-12-30 : le premier de la liste est un modèle de code ou de traduction.
@@ -292,6 +317,7 @@ export async function run(): Promise<void> {
   ok(!relay(["huggingface", "ovhcloud"], { huggingface: "h" }), "Hugging Face (payant) → pas de départ de bascule");
   eq(freeFallbackTargets("kilo", { enabled: true, configured: ["llm7", "ovhcloud"], keys: { llm7: "paid" } }), [], "fournisseurs retirés : jamais appelés par la bascule");
   ok(relay(["zai", "kilo"], { zai: "z" }), "Z.ai (modèle gratuit) → Kilo : relais possible");
+  eq(freeFallbackTargets("kilo", { enabled: true, configured: ["zai"], keys: { zai: "z" } }), [], "Z.ai : plus jamais pris en relais");
   ok(!relay(["zai", "kilo"]), "Z.ai sans clé : inutilisable, pas de relais");
   ok(!relay(["kilo", "groq"]), "Groq sans clé : pas de relais");
   ok(relay(["kilo", "groq"], { groq: "q" }), "Kilo ↔ Groq : relais possible");
@@ -305,12 +331,8 @@ export async function run(): Promise<void> {
     "OpenRouter, Google, Z.ai : section classique",
   );
   ok(PROVIDERS.some((p) => p.id === "zai"), "Z.ai reste disponible (liste classique)");
-  // Z.ai, offre mixte, est proposé dans les deux menus ; sa carte suit la section d'ajout.
-  ok(FREE_SECTION_PROVIDERS.some((p) => p.id === "zai"), "Z.ai aussi dans le menu gratuit");
-  ok(!cardInFreeSection("zai", []), "Z.ai ajouté depuis la liste classique : carte classique");
-  ok(cardInFreeSection("zai", ["zai"]), "Z.ai ajouté depuis la section gratuite : carte gratuite");
-  ok(cardInFreeSection("ovhcloud", []), "OVHcloud : toujours dans la section gratuite");
-  ok(!cardInFreeSection("openai", ["openai"]), "OpenAI : jamais dans la section gratuite");
+  ok(!FREE_PROVIDERS.some((p) => p.id === "zai"), "Z.ai : plus dans le menu gratuit (D-128)");
+  ok(!isFreeListProvider("openai"), "OpenAI : jamais dans la section gratuite");
   ok(FREE_LIST_URL.startsWith("https://github.com/"), "lien vers le projet GitHub");
 
   setFreeFallbackSource(() => ({ enabled: true, configured: ["ovhcloud", "kilo"], keys: {} }));
@@ -332,6 +354,29 @@ export async function run(): Promise<void> {
   }
   eq(thrown, "HTTP 401: bad key", "autre erreur : relancée telle quelle");
   setFreeFallbackSource(() => ({ enabled: false, configured: [], keys: {} }));
+
+  section("ai.google.sature");
+  const google3 = getProvider("google")!;
+  const lite = "gemini-3.5-flash-lite";
+  for (const m of ["gemini-3.8-flash", "gemini-3.6-flash", "models/gemini-3.8-flash", "gemini-flash-latest"]) eq(google3.busyModel?.(m), lite, `Google ${m} : secours Flash-Lite`);
+  for (const m of [lite, "gemini-3.7-pro", "gemini-3.7-flash-image"]) eq(google3.busyModel?.(m), null, `Google ${m} : pas de secours`);
+  ok(isBusyError("HTTP 503: high demand") && isBusyError("requête stream IA: error sending request (timeout)"), "503 et délai dépassé : saturé");
+  ok(!isBusyError("HTTP 429: x") && !isBusyError("HTTP 500: x") && !isBusyError("error sending request"), "limite, 500, hors ligne : pas saturé");
+  const tried: string[] = [];
+  const saturated = async (tg: { model: string; apiKey: string }) => {
+    tried.push(`${tg.model}|${tg.apiKey}`);
+    if (tg.model !== lite) throw new Error("HTTP 503: high demand");
+    return "ok";
+  };
+  const flash = { provider: google3, model: "gemini-3.8-flash", apiKey: "g" };
+  eq(await withFreeFallback(flash, saturated), "ok", "Flash saturé : réponse de Flash-Lite");
+  eq(await withFreeFallback(flash, saturated), "ok", "question suivante : réponse aussi");
+  eq(tried, ["gemini-3.8-flash|g", `${lite}|g`, `${lite}|g`], "même clé ; Flash saturé mis de côté pour la suivante");
+  const busyErr = async (m: string, err: string) => withBusyRelay({ ...flash, model: m }, async () => { throw new Error(err); }).catch((e: Error) => e.message);
+  eq(await busyErr("gemini-3.6-flash", "HTTP 503: x"), "HTTP 503: x", "secours en échec aussi : première erreur rendue");
+  tried.length = 0;
+  await withBusyRelay({ ...flash, model: "gemini-3.1-flash" }, async (tg) => { tried.push(tg.model); throw new Error("HTTP 401: x"); }).catch(() => {});
+  eq(tried, ["gemini-3.1-flash"], "clé refusée : pas de secours");
 
   // Voix en ligne : clé ElevenLabs à droits restreints (message réel du 2026-10-21).
   section("voix-en-ligne.permission");

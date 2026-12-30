@@ -68,6 +68,9 @@ function modelVersion(id: string): number {
   return m ? Number(m[1]) : 0;
 }
 
+/** Modèle léger : repli hors-ligne et secours quand un Flash est saturé. */
+const FLASH_LITE = "gemini-3.5-flash-lite";
+
 export const googleProvider: AIProvider = {
   id: "google",
   name: "Google (Gemini)",
@@ -178,8 +181,11 @@ export const googleProvider: AIProvider = {
   fallbackModels: [
     { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
     { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
-    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite" },
+    { id: FLASH_LITE, label: "Gemini 3.5 Flash Lite" },
   ],
+  // Gemini 3.8 Flash saturé (503 ou plus de 2 min) sur deux clés le 2026-12-30, alors que
+  // Flash-Lite répondait en 7 s. Moins cher que Flash : aucune surprise sur une clé payante.
+  busyModel: (model) => (/^(models\/)?gemini-(?:[\d.]+-)?flash(?:-latest)?$/i.test(model.trim()) ? FLASH_LITE : null),
   docsUrl: "https://ai.google.dev/gemini-api/docs/models",
 
   // Générations 1.x et 2.x : arrêtées ou en cours de retrait (les 2.5 renvoient

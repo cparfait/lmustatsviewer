@@ -125,3 +125,4 @@
 | D-125 | Fournisseurs IA gratuits : revue du 30/12 et modèle par défaut (2026-12-30) | [D-125-revue-des-fournisseurs-gratuits.md](D-125-revue-des-fournisseurs-gratuits.md) |
 | D-126 | OVHcloud et LLM7 retirés des fournisseurs gratuits (2026-12-30) | [D-126-retrait-ovhcloud-llm7.md](D-126-retrait-ovhcloud-llm7.md) |
 | D-127 | Textes de l'IA vérifiés avant affichage, réflexion courte pour les analyses (2026-12-30) | [D-127-textes-ia-verifies.md](D-127-textes-ia-verifies.md) |
+| D-128 | Fournisseurs gratuits triés après essai avec clés : Groq conseillé, Z.ai retiré (2026-12-30) | [D-128-tri-des-fournisseurs-gratuits.md](D-128-tri-des-fournisseurs-gratuits.md) |

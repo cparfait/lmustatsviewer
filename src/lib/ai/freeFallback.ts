@@ -114,6 +114,46 @@ export function notifyFreeFallback(from: AIProvider, to: AiTarget): void {
   toast(i18next.t("coach.freeFallbackUsed", { from: from.name, to: to.provider.name, model: to.model }));
 }
 
+/** Durée pendant laquelle un modèle vu saturé n'est plus essayé en premier. */
+const BUSY_MS = 5 * 60_000;
+/** Modèles saturés (`fournisseur|modèle` → fin de mise à l'écart). */
+const busyUntil = new Map<string, number>();
+
+/** Modèle saturé chez le fournisseur : 503, 504, 529, ou aucune réponse dans le délai. */
+export function isBusyError(message: string): boolean {
+  return /HTTP (?:503|504|529)\b|timed out|timeout/i.test(message);
+}
+
+/**
+ * Modèle saturé : même demande, même clé, avec le modèle de secours du fournisseur
+ * (`busyModel`, Google : Flash → Flash-Lite). Le modèle saturé est ensuite mis de côté
+ * 5 minutes, pour ne pas refaire attendre chaque question en course ; le pilote n'est
+ * prévenu qu'une fois. Si le secours échoue aussi, la première erreur est rendue.
+ */
+export async function withBusyRelay<T>(origin: AiTarget, run: (target: AiTarget) => Promise<T>): Promise<T> {
+  const spare = origin.provider.busyModel?.(origin.model);
+  if (!spare || spare === origin.model) return run(origin);
+  const id = `${origin.provider.id}|${origin.model}`;
+  const relay = { ...origin, model: spare };
+  const known = (busyUntil.get(id) ?? 0) > Date.now();
+  const [first, second] = known ? [relay, origin] : [origin, relay];
+  try {
+    return await run(first);
+  } catch (e) {
+    if (!isBusyError(e instanceof Error ? e.message : String(e))) throw e;
+    if (!known) busyUntil.set(id, Date.now() + BUSY_MS);
+    try {
+      const res = await run(second);
+      if (known) busyUntil.delete(id);
+      else toast(i18next.t("coach.busyModelUsed", { name: origin.provider.name, from: origin.model, model: spare }));
+      return res;
+    } catch (e2) {
+      console.warn(`[ai] ${second.model} a échoué après ${first.model} saturé :`, e2);
+      throw e;
+    }
+  }
+}
+
 /**
  * Exécute `run` sur la cible d'origine, puis, si la limite gratuite est
  * atteinte, sur chaque autre fournisseur gratuit configuré jusqu'au premier
@@ -121,8 +161,9 @@ export function notifyFreeFallback(from: AIProvider, to: AiTarget): void {
  */
 export async function withFreeFallback<T>(
   origin: AiTarget,
-  run: (target: AiTarget) => Promise<T>,
+  attempt: (target: AiTarget) => Promise<T>,
 ): Promise<T> {
+  const run = (target: AiTarget) => withBusyRelay(target, attempt);
   try {
     return await run(origin);
   } catch (e) {

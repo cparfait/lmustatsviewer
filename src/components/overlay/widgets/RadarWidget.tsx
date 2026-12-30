@@ -1,8 +1,7 @@
 /** Overlay Radar : radar de proximité (anti-collision) autour de la voiture. */
 
 import { useEffect, useRef } from "react";
-import { Radar } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { liveClassColor } from "@/components/overlay/format";
 import type { WidgetProps } from "./types";
 import { closingThreats } from "@/lib/overlayExtras";
@@ -15,7 +14,7 @@ const RANGE_M = 70; // portée du centre au bord (mètres)
 const DANGER_LAT = 2.4; // m : largeur latérale « côte à côte »
 const DANGER_LONG = 5.5; // m : recouvrement longitudinal d'une voiture
 
-export function RadarWidget({ data, content, accent, t }: WidgetProps) {
+export function RadarWidget({ data, content, accent }: WidgetProps) {
   const me = data.standings.find((s) => s.is_player);
   const meX = me?.pos_x ?? null;
   const meZ = me?.pos_z ?? null;
@@ -99,7 +98,6 @@ export function RadarWidget({ data, content, accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: SIZE + 8 }}>
-      <PanelHeader accent={accent} icon={Radar} title={t("overlays.items.radar.title")} />
       <div className="p-1">
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="aspect-square w-full">
           <circle cx={c} cy={c} r={SIZE / 2 - 2} fill="rgba(255,255,255,0.03)" stroke={`${accent}40`} strokeWidth={1} />

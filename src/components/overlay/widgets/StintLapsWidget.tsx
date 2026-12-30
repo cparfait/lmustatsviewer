@@ -5,8 +5,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { ListOrdered } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { fmtLap, fmtDelta } from "@/components/overlay/format";
 import { SEMANTIC } from "@/components/overlay/look";
 import { OVERLAY_BY_ID } from "@/lib/overlays";
@@ -28,72 +27,61 @@ export function StintLapsWidget({ data, content, accent, t, rows }: WidgetProps)
 
   return (
     <Panel accent={accent} style={{ width: 260 }}>
-      <PanelHeader
-        accent={accent}
-        icon={ListOrdered}
-        title={`${t("overlays.items.stintlaps.title")} · ${t("overlays.elements.stintN", { n: state.stint })}`}
-      />
-      <div className="px-3 py-1.5">
-        {shown.length === 0 && (
-          <div className="py-1 text-center text-[11px] text-white/40">{t("overlays.elements.stintLapsIdle")}</div>
-        )}
-        {shown.map((l) => {
-          const isBest = !l.pit && l.time > 0 && l.time === best;
-          const color = l.pit
-            ? "rgba(255,255,255,0.4)"
-            : isBest
-              ? SEMANTIC.sessionBest
-              : "rgba(255,255,255,0.9)";
-          return (
-            <div key={l.lap} className="flex items-center gap-2 py-0.5">
-              <span className="w-8 shrink-0 font-mono text-[10px] tabular-nums text-white/45">
-                {t("overlays.elements.lapShort", { n: l.lap })}
-              </span>
-              <span className="flex-1 font-mono text-[13px] tabular-nums" style={{ color }}>
-                {fmtLap(l.time)}
-              </span>
-              {l.pit ? (
-                <span className="w-16 text-right text-[9px] font-bold uppercase tracking-wide text-white/40">
-                  {t("overlays.elements.pitLap")}
-                </span>
-              ) : (
-                showDelta && (
-                  <span
-                    className="w-16 text-right font-mono text-[11px] tabular-nums"
-                    style={{ color: isBest ? color : SEMANTIC.loss }}
-                  >
-                    {l.time > 0 && best > 0 && !isBest ? fmtDelta(l.time - best) : ""}
-                  </span>
-                )
-              )}
-            </div>
-          );
-        })}
+      <div className="leading-none tabular-nums">
+        <div className="flex items-baseline justify-between px-3 pb-1.5 pt-2">
+          <span className="text-[15px] font-bold">{t("overlays.elements.stintN", { n: state.stint })}</span>
+          {state.laps.length > 0 && (
+            <span className="text-[13px] text-white/75">{t("overlays.elements.lapsCount", { count: state.laps.length })}</span>
+          )}
+        </div>
+        {/* Moyenne au-dessus de la liste : elle reste à la même place quand les tours défilent. */}
         {content.stintAvg !== false && clean > 0 && (
-          <>
-            <div className="my-1 h-px bg-white/10" />
-            <div className="flex items-center gap-2 py-0.5">
-              <span className="flex-1 text-[10px] font-bold uppercase tracking-wide text-white/50">
-                {t("overlays.elements.stintAvgLine", { count: clean })}
-              </span>
-              <span className="font-mono text-[13px] font-semibold tabular-nums" style={{ color: accent }}>
-                {fmtLap(avg)}
-              </span>
-            </div>
-          </>
+          <div className="flex items-baseline justify-between bg-white/10 px-3 py-2">
+            <span className="text-[13px] text-white/75">{t("overlays.elements.stintAvgLine", { count: clean })}</span>
+            <span className="text-[20px] font-bold">{fmtLap(avg)}</span>
+          </div>
+        )}
+        {shown.length === 0 && (
+          <div className="px-3 pb-2.5 pt-1 text-[13px] leading-tight text-white/75">{t("overlays.elements.stintLapsIdle")}</div>
+        )}
+        {shown.length > 0 && (
+          <div className="px-3 py-1">
+            {shown.map((l) => {
+              const isBest = !l.pit && l.time > 0 && l.time === best;
+              return (
+                <div key={l.lap} className="flex items-baseline gap-2 py-[3px]">
+                  <span className="w-9 shrink-0 text-[13px] text-white/75">{t("overlays.elements.lapShort", { n: l.lap })}</span>
+                  <span
+                    className="flex-1 text-[17px] font-semibold"
+                    style={{ color: l.pit ? "rgba(255,255,255,0.6)" : isBest ? SEMANTIC.gain : undefined }}
+                  >
+                    {fmtLap(l.time)}
+                  </span>
+                  {l.pit ? (
+                    <span className="text-right text-[13px] text-white/75">{t("overlays.elements.pitLap")}</span>
+                  ) : (
+                    showDelta && (
+                      <span className="text-right text-[14px] font-semibold" style={{ color: SEMANTIC.loss }}>
+                        {l.time > 0 && best > 0 && !isBest ? fmtDelta(l.time - best) : ""}
+                      </span>
+                    )
+                  )}
+                </div>
+              );
+            })}
+          </div>
         )}
         {previous.length > 0 && (
-          <>
-            <div className="my-1 h-px bg-white/10" />
+          <div className="border-t border-white/10 px-3 py-1.5 text-[13px] text-white/75">
             {previous.map((s) => (
-              <div key={s.stint} className="flex items-center gap-2 py-0.5 text-[10px] text-white/50">
-                <span className="flex-1 font-bold uppercase tracking-wide">
+              <div key={s.stint} className="flex items-baseline justify-between gap-2 py-0.5">
+                <span className="truncate leading-[15px]">
                   {t("overlays.elements.stintN", { n: s.stint })} · {t("overlays.elements.lapsCount", { count: s.laps })}
                 </span>
-                <span className="font-mono text-[11px] tabular-nums text-white/70">{fmtLap(s.avg)}</span>
+                <span className="font-semibold">{fmtLap(s.avg)}</span>
               </div>
             ))}
-          </>
+          </div>
         )}
       </div>
     </Panel>

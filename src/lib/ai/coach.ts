@@ -19,6 +19,7 @@ import { aiErrorKind, EMPTY, isPromptTooLong, isRefusalReason, isRequestTooLarge
 import { withFreeFallback, type AiTarget } from "./freeFallback";
 import { ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
 import { freeLimitsText } from "./providers/free";
+import { noteAiFailure, noteAiUse, UsageMeter, usageOf } from "./usage";
 import { aiUnitMessages } from "./aiUnits";
 import { PIT_ORDER_AI_PROMPT } from "@/lib/engineer/pitRequest";
 
@@ -163,11 +164,19 @@ async function chatOnce(
       break;
     } catch (e) {
       const next = attempt < 2 && /HTTP 400/.test(errorMessage(e)) ? provider.fallbackBody?.(body) : null;
-      if (!next) throw e;
+      if (!next) {
+        noteAiFailure({ provider, model, use: opts?.use });
+        throw e;
+      }
       body = next;
     }
   }
-  return finishAnswer(stripThinking(provider.parseResponse(raw)).trim(), provider.parseStop?.(raw) ?? null, !!opts?.json);
+  const text = provider.parseResponse(raw);
+  const stop = provider.parseStop?.(raw) ?? null;
+  // Erreur dans un corps 200 : rien n'a été généré. Un refus ou une réponse vide, si.
+  if (stop?.kind === "error") noteAiFailure({ provider, model, use: opts?.use });
+  else noteAiUse({ provider, model, use: opts?.use, hasKey: !!apiKey }, usageOf(raw), messages, text);
+  return finishAnswer(stripThinking(text).trim(), stop, !!opts?.json);
 }
 
 /**
@@ -208,6 +217,7 @@ export async function testConnection(
       [{ role: "user", content: "Reply with the single word: OK" }],
       16,
       true,
+      { use: "test" },
     );
     return { ok: true };
   } catch (e) {
@@ -253,7 +263,7 @@ export async function askCoachVoice(args: {
     { role: "system", content: system },
     { role: "user", content: voiceUserMessage({ question, contextText, lang, radio, brief: args.brief, detail: args.detail }) },
   ];
-  return chat(provider, model, apiKey, messages, args.detail ? 450 : 160);
+  return chat(provider, model, apiKey, messages, args.detail ? 450 : 160, false, { use: "radio" });
 }
 
 /** Remarque spontanée (`engineer/aiRemarks.ts`) : une phrase, ou SILENCE. */
@@ -267,6 +277,8 @@ export async function askCoachRemark(args: { provider: AIProvider; model: string
       { role: "user", content: [args.contextText, args.task, languageLock(args.lang)].join("\n\n") },
     ],
     160,
+    false,
+    { use: "remark" },
   );
 }
 
@@ -307,7 +319,7 @@ export async function classifyIntent(args: {
     },
     { role: "user", content: `Intents:\n${list}\n\nQuestion: ${question.trim()}` },
   ];
-  const raw = await chat(provider, model, apiKey, messages, 16, false, { units: "off" });
+  const raw = await chat(provider, model, apiKey, messages, 16, false, { units: "off", use: "routing" });
   const word = raw.trim().split(/\s+/)[0]?.replace(/[^A-Za-z]/g, "").toLowerCase() ?? "";
   return ids.find((id) => id.toLowerCase() === word) ?? null;
 }
@@ -321,7 +333,7 @@ export async function extractPitOrder(args: { provider: AIProvider; model: strin
     { role: "system", content: PIT_ORDER_AI_PROMPT },
     { role: "user", content: args.question.trim().slice(0, 400) },
   ];
-  return chat(args.provider, args.model, args.apiKey, messages, 200, false, { units: "off" });
+  return chat(args.provider, args.model, args.apiKey, messages, 200, false, { units: "off", use: "routing" });
 }
 
 /**
@@ -444,7 +456,13 @@ async function streamOnce(
   if (signal?.aborted) return "";
   const url = provider.streamChatUrl(model, apiKey);
   const headers = provider.buildHeaders(apiKey);
-  const send = (body: unknown) => streamBody(provider, url, headers, body, onToken, signal);
+  const send = async (body: unknown): Promise<StreamResult> => {
+    const meter = new UsageMeter();
+    const r = await streamBody(provider, url, headers, body, onToken, signal, meter);
+    // Arrêté par le pilote : ce qui a déjà été envoyé et écrit est compté (estimé).
+    if (r.sent) noteAiUse({ provider, model, use: "analysis", hasKey: !!apiKey }, meter.usage, messages, r.text);
+    return r;
+  };
   let body = provider.buildBody(messages, model, maxTokens, true);
   let r: StreamResult;
   // Option de raisonnement refusée (400) : variante suivante, comme `chatOnce`.
@@ -454,7 +472,10 @@ async function streamOnce(
       break;
     } catch (e) {
       const next = !signal?.aborted && attempt < 2 && /HTTP 400/.test(errorMessage(e)) ? provider.fallbackBody?.(body) : null;
-      if (!next) throw e;
+      if (!next) {
+        noteAiFailure({ provider, model, use: "analysis" });
+        throw e;
+      }
       body = next;
     }
   }
@@ -475,6 +496,8 @@ async function streamOnce(
 interface StreamResult {
   text: string;
   truncated: string | null;
+  /** La demande est partie (faux : arrêtée avant l'envoi). */
+  sent: boolean;
 }
 
 /** Un envoi en streaming : relaie le texte visible, rend le texte complet. */
@@ -485,6 +508,7 @@ async function streamBody(
   body: unknown,
   onToken: (chunk: string) => void,
   signal?: AbortSignal,
+  meter?: UsageMeter,
 ): Promise<StreamResult> {
   const streamId =
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -497,6 +521,7 @@ async function streamBody(
   // Raisonnement écrit dans le texte (`<think>…</think>`) : jamais montré.
   const thinking = new ThinkingStreamFilter();
   const unlisten = await listen<string>(`ai-stream-${streamId}`, (e) => {
+    meter?.feed(e.payload);
     const chunk = provider.parseStreamChunk(e.payload);
     if (!chunk) return;
     if (chunk.kind === "text") {
@@ -513,12 +538,12 @@ async function streamBody(
   // La commande Rust coupe la connexion : le fournisseur cesse de générer (et de facturer).
   const cancel = () => void invoke("ai_chat_stream_cancel", { streamId }).catch(() => {});
   try {
-    if (signal?.aborted) return { text: "", truncated: null };
+    if (signal?.aborted) return { text: "", truncated: null, sent: false };
     signal?.addEventListener("abort", cancel, { once: true });
     await invoke("ai_chat_stream", { streamId, url, headers, body });
   } catch (e) {
     // Arrêté par le pilote : ni erreur, ni nouvel essai chez un autre fournisseur.
-    if (signal?.aborted) return { text: stripThinking(full), truncated: null };
+    if (signal?.aborted) return { text: stripThinking(full), truncated: null, sent: true };
     // Coupure réseau ou délai d'inactivité en cours de flux. Si du texte est
     // déjà arrivé, on le CONSERVE : le jeter effaçait sous les yeux de
     // l'utilisateur une analyse lue à 80 %, et déjà facturée.
@@ -528,10 +553,10 @@ async function streamBody(
     signal?.removeEventListener("abort", cancel);
     unlisten();
   }
-  if (signal?.aborted) return { text: stripThinking(full), truncated: null };
+  if (signal?.aborted) return { text: stripThinking(full), truncated: null, sent: true };
   // Erreur annoncée dans le flux (surcharge, quota) : sans texte, c'est un échec
   // franc ; avec du texte, la réponse est simplement incomplète.
   if (streamError && !stripThinking(full)) throw new Error(streamError);
   if (streamError) truncated = truncated ?? streamError;
-  return { text: stripThinking(full), truncated };
+  return { text: stripThinking(full), truncated, sent: true };
 }

@@ -405,11 +405,23 @@
         card("Circuits", null, hbars(top(D.top.tracks))), card("Voitures", null, hbars(top(D.top.cars))), card("Pays", null, hbars(countries)),
         card("Catégories", null, hbars(top(D.top.classes))), card("Version du jeu", null, hbars(top(D.top.game_versions))),
         card("Type de partie", null, hbars(top(D.top.settings, { Multiplayer: "Multijoueur", Offline: "Hors ligne", "Race Weekend": "Week-end de course" })))),
+      h("h2", { class: "adm-h2" }, "Questions non comprises"),
+      phrasesCard(D.phrases || []),
       h("h2", { class: "adm-h2" }, "Partage"),
       h("div", { class: "adm-row" }, alone, card("Partage et options", null, facts)),
       players.el,
       h("p", { class: "adm-muted" }, `Chiffres du ${dfmt({ dateStyle: "long", timeStyle: "short" }).format(new Date(D.generated_at))}. Les joueurs masqués par la modération ne sont pas comptés.`));
     drawTime("week");
+  }
+
+  /** Questions que l'ingénieur n'a pas comprises, envoyées par les joueurs qui l'ont voulu (D-132). */
+  function phrasesCard(rows) {
+    const note = "Envoyées par les joueurs qui l'ont voulu, sans lien avec leur compte. « À côté » : le joueur a aussitôt corrigé ou redemandé.";
+    if (!rows.length) return card("Ce que les joueurs ont demandé", note, h("p", { class: "adm-muted" }, "Aucune question reçue pour le moment."));
+    return card("Ce que les joueurs ont demandé", note, h("div", { class: "adm-mini", tabindex: 0, style: "max-height:420px;overflow:auto" }, h("table", {},
+      h("thead", {}, h("tr", {}, ["Question", "Langue", "Réponse", "Il demandait", "Version", "Dernière fois"].map((x) => h("th", {}, x)), h("th", { class: "n" }, "Fois"))),
+      h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, r.phrase), h("td", {}, r.lang.toUpperCase()), h("td", {}, r.why === "wrong" ? "À côté" : "Aucune"),
+        h("td", {}, r.topic || "–"), h("td", {}, r.app_version), h("td", {}, dTable.format(date(r.last_day))), h("td", { class: "n" }, fmt(r.n))))))));
   }
 
   /** Versions publiées sur GitHub, de la plus récente à la plus ancienne : nom, date, installeurs téléchargés. */

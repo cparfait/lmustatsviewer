@@ -56,6 +56,7 @@ import {
 import { brakeFigures } from "./brakes.js";
 import { raceFigures, saveMeasures } from "./racedata.js";
 import { briefing, carIndex, patchEffect, rivalStatus, tierReferences, TIER_TOP_N } from "./insights.js";
+import { phrasesBatch, savePhrases } from "./phrases.js";
 import { fetchReleases, releaseCache, type ReleaseFetcher } from "./releases.js";
 import { applyLang, applyMeta, comboMeta, injectHead, isIndexedPage, pageLang, pageMeta, readMetaTexts, robotsTxt, seoHeadLinks, sitemapXml, type MetaTexts } from "./seo.js";
 import {
@@ -87,6 +88,7 @@ export interface Limits {
   uploadPerInstall: Limit;
   uploadPerIp: Limit;
   read: Limit;
+  phrasesPerIp: Limit;
 }
 
 export const DEFAULT_LIMITS: Limits = {
@@ -98,11 +100,13 @@ export const DEFAULT_LIMITS: Limits = {
   uploadPerInstall: { max: 600, windowMs: 3_600_000 },
   uploadPerIp: { max: 2_400, windowMs: 3_600_000 },
   read: { max: 300, windowMs: 60_000 },
+  phrasesPerIp: { max: 20, windowMs: 3_600_000 },
 };
 
 export interface AppOptions {
   ingest?: IngestOptions;
-  limits?: Limits;
+  /** Limites remplacées ; les autres gardent leur valeur par défaut. */
+  limits?: Partial<Limits>;
   limiter?: RateLimiter;
   /** Dossier du site public (`community/site`). Absent = API seule. */
   siteDir?: string;
@@ -209,7 +213,7 @@ export function digestMatches(header: string | undefined, body: Uint8Array): boo
 }
 
 export function createApp(db: Db, opts: AppOptions = {}) {
-  const limits = opts.limits ?? DEFAULT_LIMITS;
+  const limits = { ...DEFAULT_LIMITS, ...opts.limits };
   const limiter = opts.limiter ?? new RateLimiter();
   const ingestOpts = opts.ingest ?? DEFAULT_INGEST;
   const log = opts.log ?? ((line) => console.log(JSON.stringify(line)));
@@ -338,6 +342,28 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     c.header("Cache-Control", "no-store");
     return c.json(created, 201);
   });
+
+  // Questions que l'ingénieur n'a pas comprises, envoyées à la demande du pilote (D-132). Sans
+  // compte : rien ne relie une phrase à un joueur, l'IP ne sert qu'au limiteur (en mémoire).
+  v1.post(
+    "/phrases",
+    bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: "payload_too_large" }, 413) }),
+    limit("phrasesPerIp", clientIp),
+    async (c) => {
+      const body = new Uint8Array(await c.req.arrayBuffer());
+      if (!digestMatches(c.req.header("content-digest"), body)) return c.json({ error: "bad_digest" }, 400);
+      let raw: unknown;
+      try {
+        raw = JSON.parse(new TextDecoder().decode(body));
+      } catch {
+        return c.json({ error: "invalid_json" }, 400);
+      }
+      const p = phrasesBatch.safeParse(raw);
+      if (!p.success) return c.json({ error: "invalid" }, 400);
+      await savePhrases(db, p.data);
+      return c.body(null, 204);
+    },
+  );
 
   v1.post(
     "/sessions",

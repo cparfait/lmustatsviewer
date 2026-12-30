@@ -10,7 +10,7 @@
  * Les widgets lisent l'apparence par `useOverlayLook()` (contexte fourni par la
  * fenêtre overlay et par la page de widget servie).
  */
-import { createContext, useContext } from "react";
+import { createContext, useContext, type ComponentType } from "react";
 import "./look.css";
 
 export type OverlayDensity = "compact" | "normal" | "cosy";
@@ -38,6 +38,9 @@ export function lookClasses(look: OverlayLook): string {
   return `ov-root ov-density-${look.density}`;
 }
 
+/** Fond du panneau (`.ov-panel`), pour le texte « découpé » dans une bande de couleur. */
+export const PANEL_BG = "rgb(13, 16, 21)";
+
 /** Une couleur = une information, la même dans tous les widgets. */
 export const SEMANTIC = {
   /** Record perso battu / temps gagné. */
@@ -58,3 +61,11 @@ export const OverlayLookContext = createContext<OverlayLook>(DEFAULT_LOOK);
 export function useOverlayLook(): OverlayLook {
   return useContext(OverlayLookContext);
 }
+
+/** Titre du widget en cours, fourni par `WIDGETS` quand la case « Titre » est cochée. */
+export interface PanelTitle {
+  accent: string;
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+}
+export const PanelTitleContext = createContext<PanelTitle | null>(null);

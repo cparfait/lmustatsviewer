@@ -11,8 +11,7 @@
  */
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { Radio } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { appSetting, onAppEvent } from "@/lib/widgetLink";
 import type { RadioSubtitle } from "@/lib/useRadioAudio";
 import type { WidgetProps } from "./types";
@@ -83,7 +82,6 @@ export function RadioWidget({ data, content, accent, t, sample }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 420 }}>
-      <PanelHeader accent={accent} icon={Radio} title={t("overlays.items.radio.title")} />
       <div className="space-y-1 p-3 text-[13px] leading-snug">
         {ex && (
           <div className={radio.length ? "border-b border-white/10 pb-1.5" : undefined}>

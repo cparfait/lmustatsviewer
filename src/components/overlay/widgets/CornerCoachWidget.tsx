@@ -11,8 +11,7 @@
 import { converts, fmtUnit } from "@/lib/units";
 import { useEffect, useState } from "react";
 import { onAppEvent } from "@/lib/widgetLink";
-import { Waypoints } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import type { CoachCornerEvent } from "@/lib/coach";
 import type { WidgetProps } from "./types";
 import { listenerBag } from "@/lib/listenerBag";
@@ -70,11 +69,6 @@ export function CornerCoachWidget({ accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 340 }}>
-      <PanelHeader
-        accent={accent}
-        icon={Waypoints}
-        title={t("overlays.items.cornercoach.title")}
-      />
       <div className="p-3 text-[13px] leading-snug">
         {ev ? (
           <div className="flex items-start gap-2.5">

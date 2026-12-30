@@ -1,7 +1,6 @@
 /** Overlay Lift & Coast : barre LED accél/coast/frein + indicateurs TC/ABS. */
 
-import { Activity } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import type { WidgetProps } from "./types";
 import { SEMANTIC } from "@/components/overlay/look";
 
@@ -34,7 +33,6 @@ export function LiftCoastWidget({ data, content, accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 340 }}>
-      <PanelHeader accent={accent} icon={Activity} title={t("overlays.items.liftcoast.title")} />
       <div className="p-3">
         {content.ledBar !== false && (
           <div className="flex items-center gap-[3px]">
@@ -47,7 +45,7 @@ export function LiftCoastWidget({ data, content, accent, t }: WidgetProps) {
             ))}
           </div>
         )}
-        <div className="mt-2 flex items-center justify-between text-[11px]">
+        <div className="mt-2 flex items-center justify-between text-[13px]">
           {content.tc !== false && (
             <span
               className="rounded px-2 py-0.5 font-semibold"

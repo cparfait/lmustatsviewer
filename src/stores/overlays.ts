@@ -152,8 +152,8 @@ function mergeOverlays(
 
 /**
  * Réglages d'avant le style unique (D-130), reconnus à leur apparence (absente ou avec un
- * `style`) : la gomme du classement et du relatif, alors coupée par défaut et enregistrée
- * telle quelle, reprend le nouveau défaut. Une seule fois : l'apparence enregistrée ensuite
+ * `style`) : la gomme du classement et du relatif, et les secteurs des drapeaux (jamais
+ * jaunes, faute de donnée fiable), reprennent le nouveau défaut. Une seule fois : l'apparence enregistrée ensuite
  * n'a plus de `style`, un nouveau choix du pilote est donc respecté.
  */
 export function upgradeStored(stored: Partial<OverlaysConfig>): Partial<OverlaysConfig> {
@@ -161,10 +161,10 @@ export function upgradeStored(stored: Partial<OverlaysConfig>): Partial<Overlays
   const fix = (raw: Record<string, OverlaySettings> | undefined) => {
     if (!raw) return raw;
     const out = { ...raw };
-    for (const id of ["standings", "relative"]) {
+    for (const [id, key] of [["standings", "compound"], ["relative", "compound"], ["flags", "sectors"]]) {
       const s = out[id];
       if (!s?.content) continue;
-      const { compound: _old, ...content } = s.content;
+      const { [key]: _old, ...content } = s.content;
       out[id] = { ...s, content };
     }
     return out;

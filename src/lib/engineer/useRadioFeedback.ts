@@ -6,8 +6,9 @@
  */
 
 import { useEffect } from "react";
-import { config, isTauri } from "@/lib/api";
+import { community, config, isTauri } from "@/lib/api";
 import { learnedPhrases } from "./didYouMean";
+import { missedPhrases } from "./missedPhrases";
 import { radioLog, type Stats } from "./radioFeedback";
 import { keepWrongExcerpt } from "./wrongExcerpt";
 
@@ -28,6 +29,15 @@ export function useRadioFeedback(): void {
       .then((raw) => learnedPhrases.load(raw))
       .catch(() => {});
     learnedPhrases.onChanged = (items) => void config.set("learned_phrases", JSON.stringify(items)).catch(() => {});
+    // Questions non comprises : envoyées ici, au démarrage, si le pilote l'a choisi (D-132).
+    void config
+      .get("missed_phrases")
+      .then((raw) => {
+        missedPhrases.load(raw);
+        if (missedPhrases.auto && missedPhrases.pending().length) return missedPhrases.send(community.sendPhrases);
+      })
+      .catch(() => {});
+    missedPhrases.onChanged = (raw) => void config.set("missed_phrases", raw).catch(() => {});
     radioLog.onStatsChanged = (s) => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => void config.set("radio_feedback", JSON.stringify(s)).catch(() => {}), 1000);
@@ -41,6 +51,7 @@ export function useRadioFeedback(): void {
       radioLog.onStatsChanged = null;
       radioLog.onWrong = null;
       learnedPhrases.onChanged = null;
+      missedPhrases.onChanged = null;
       if (timer) clearTimeout(timer);
     };
   }, []);

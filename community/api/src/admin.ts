@@ -7,12 +7,15 @@ import { bumpCacheEpoch } from "./cache.js";
 import { pgDb } from "./db.js";
 import { purgeDemo, seedDemo } from "./demo.js";
 import { deleteInstall } from "./ingest.js";
+import { topPhrases } from "./phrases.js";
 import { steamHashOf } from "./steam.js";
 import { appVersions, globalStats } from "./stats.js";
 
 const HELP = `Commandes :
   stats                     chiffres globaux
   versions                  version de l'app de chaque joueur du classement
+  phrases                   questions non comprises envoyées par les joueurs, les plus fréquentes d'abord
+  delete-phrase <id>        efface une de ces questions (nom ou propos déplacé)
   homonyms                  installations signalées comme homonymes
   hide-install <id>         masque une installation (bannissement silencieux)
   unhide-install <id>       annule le masquage
@@ -46,6 +49,10 @@ async function run(): Promise<unknown> {
       return globalStats(db);
     case "versions":
       return appVersions(db);
+    case "phrases":
+      return topPhrases(db, 1000);
+    case "delete-phrase":
+      return db.query("delete from missed_phrases where id = $1 returning id::int as id", [need()]);
     case "homonyms":
       return db.query(
         "select id, tag, display_name, created_at from installs where homonym order by created_at",

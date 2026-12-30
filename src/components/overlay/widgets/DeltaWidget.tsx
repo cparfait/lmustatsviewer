@@ -5,8 +5,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { Triangle } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { fmtDelta } from "@/components/overlay/format";
 import type { WidgetProps } from "./types";
 import { SEMANTIC } from "@/components/overlay/look";
@@ -91,22 +90,16 @@ export function DeltaWidget({ data, content, accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 360 }}>
-      <PanelHeader accent={accent} icon={Triangle} title={t("overlays.items.delta.title")} />
-      <div className="p-3">
+      <div className="px-3 pb-2.5 pt-2 leading-none tabular-nums">
         {content.bar !== false && (
           <>
-            <div className="mb-1 text-center font-mono text-2xl font-black tabular-nums"
+            <div
+              className="text-center text-[46px] font-bold"
               style={{ color: mainAhead ? SEMANTIC.gain : (mainDelta ?? 0) > 0 ? SEMANTIC.loss : "white" }}
             >
               {mainDelta == null ? "—" : fmtDelta(mainDelta)}
-              {main && (
-                <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/45">
-                  {t(`overlays.extras.ref_${main.ref}`)}
-                </span>
-              )}
             </div>
-            <div className="relative h-2.5 overflow-hidden rounded bg-white/10">
-              <div className="absolute bottom-0 left-1/2 top-0 w-px bg-white/40" />
+            <div className="relative my-2 h-2 bg-white/15">
               <div
                 className="absolute bottom-0 top-0"
                 style={{
@@ -115,19 +108,23 @@ export function DeltaWidget({ data, content, accent, t }: WidgetProps) {
                   background: mainAhead ? SEMANTIC.gain : SEMANTIC.loss,
                 }}
               />
+              <div className="absolute inset-y-[-2px] left-1/2 w-0.5 -translate-x-1/2 bg-white" />
+            </div>
+            <div className="text-center text-[12px] text-white/75">
+              {main ? t(`overlays.extras.ref_${main.ref}`) : t("overlays.extras.vsBestLap")}
             </div>
           </>
         )}
         {lines.length > 0 && (
-          <div className="mt-2 grid gap-x-3 gap-y-0.5" style={{ gridTemplateColumns: `repeat(${Math.min(2, lines.length)}, minmax(0, 1fr))` }}>
+          <div className="mt-2.5 grid gap-x-4 gap-y-2" style={{ gridTemplateColumns: `repeat(${Math.min(2, lines.length)}, minmax(0, 1fr))` }}>
             {lines.map(({ key, ref }) => {
               const d = lineDelta(ref);
               return (
-                <div key={key} className="flex items-baseline justify-between text-[11px]">
-                  <span className="text-[10px] uppercase tracking-wider text-white/45">{t(`overlays.extras.ref_${ref}`)}</span>
+                <div key={key} className="flex items-baseline justify-between gap-1 text-[15px]">
+                  <span className="truncate text-[13px] leading-[16px] text-white/75">{t(`overlays.extras.ref_${ref}`)}</span>
                   <span
-                    className="font-mono font-bold tabular-nums"
-                    style={{ color: d == null ? "rgba(255,255,255,0.35)" : d < 0 ? SEMANTIC.gain : d > 0 ? SEMANTIC.loss : "white" }}
+                    className="font-bold"
+                    style={{ color: d == null ? "rgba(255,255,255,0.6)" : d < 0 ? SEMANTIC.gain : d > 0 ? SEMANTIC.loss : "white" }}
                   >
                     {d == null ? "—" : fmtDelta(d)}
                   </span>
@@ -137,7 +134,7 @@ export function DeltaWidget({ data, content, accent, t }: WidgetProps) {
           </div>
         )}
         {content.trace !== false && (
-          <div className="mt-2">
+          <div className="mt-2.5">
             <TraceCanvas
               throttle={thr.current}
               brake={brk.current}

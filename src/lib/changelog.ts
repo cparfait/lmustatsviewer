@@ -113,12 +113,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "overlays",
             text: {
-              en: "Overlays: one new look. Standings by class and relative with number, brand, tyre, energy: tick what you want to see. Sectors: time gained or lost, live and large. Race control: distance to your box.",
-              fr: "Overlays : nouveau style. Classement par classe et relatif avec numéro, marque, gomme, énergie : coche ce que tu veux voir. Secteurs : temps gagné ou perdu en direct, en grand. Distance du stand.",
-              es: "Overlays: nuevo estilo. Clasificación por clase y relativo con número, marca, neumático, energía: marca lo que quieres ver. Sectores: tiempo ganado o perdido en directo, en grande. Distancia al box.",
-              de: "Overlays: neuer Stil. Rangliste nach Klasse und Relativ mit Nummer, Marke, Reifen, Energie: Wähle, was du siehst. Sektoren: Zeitgewinn oder -verlust live und groß. Abstand zur Box.",
-              it: "Overlay: nuovo stile. Classifica per classe e relativo con numero, marca, gomma, energia: spunta ciò che vuoi vedere. Settori: tempo guadagnato o perso in diretta, in grande. Distanza dal box.",
-              pt: "Overlays: novo estilo. Classificação por classe e relativo com número, marca, pneu, energia: marque o que quer ver. Setores: tempo ganho ou perdido ao vivo, em destaque. Distância do box.",
+              en: "Overlays: one new look. Standings by class and relative with number, brand, tyre, energy: tick what you want, title included. Sectors: time gained or lost, live. Race control: distance to your box.",
+              fr: "Overlays : nouveau style. Classement par classe et relatif avec numéro, marque, gomme, énergie : coche ce que tu veux voir, titre compris. Secteurs : temps gagné ou perdu en direct. Distance du stand.",
+              es: "Overlays: nuevo estilo. Clasificación por clase y relativo con número, marca, neumático, energía: marca lo que quieras, título incluido. Sectores: tiempo ganado o perdido en directo. Distancia al box.",
+              de: "Overlays: neuer Stil. Rangliste nach Klasse und Relativ mit Nummer, Marke, Reifen, Energie: Wähle, was du siehst, auch den Titel. Sektoren: Zeitgewinn oder -verlust live. Abstand zur Box.",
+              it: "Overlay: nuovo stile. Classifica per classe e relativo con numero, marca, gomma, energia: spunta ciò che vuoi vedere, titolo compreso. Settori: tempo guadagnato o perso in diretta. Distanza dal box.",
+              pt: "Overlays: novo estilo. Classificação por classe e relativo com número, marca, pneu, energia: marque o que quer ver, título incluído. Setores: tempo ganho ou perdido ao vivo. Distância do box.",
             },
           },
         ],
@@ -167,12 +167,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "“Two more laps then I box” is understood. “The front is sliding” and “is 47% enough?” are answered from the measurements; “only call cars alongside” sets the spotter.",
-              fr: "« Encore 2 tours et je box » est compris. « L'avant glisse » et « 47 %, ça suffit ? » ont une réponse mesurée ; « annonce seulement les voitures à côté » règle le spotter.",
-              es: "«2 vueltas más y entro» se entiende. «El tren delantero desliza» y «¿basta con el 47 %?» tienen respuesta medida; «avísame solo de los coches al lado» ajusta el spotter.",
-              de: "„Noch 2 Runden, dann Box“ wird verstanden. „Die Vorderachse rutscht“ und „reichen 47 %?“ werden aus Messungen beantwortet; „melde nur die Autos neben mir“ stellt den Spotter ein.",
-              it: "«Ancora 2 giri e rientro» è capito. «L'anteriore scivola» e «basta il 47%?» hanno una risposta misurata; «annuncia solo le macchine di fianco» regola lo spotter.",
-              pt: "“Mais 2 voltas e entro” é entendido. “A dianteira escorrega” e “47% chega?” têm resposta medida; “avisa só os carros do lado” ajusta o spotter.",
+              en: "“2 more laps and I box” is understood. “The front is sliding” and “47%, is that enough?” get a measured answer. Questions not understood: a list to correct, and to send if you wish.",
+              fr: "« Encore 2 tours et je box » est compris. « L'avant glisse » et « 47 %, ça suffit ? » ont une réponse mesurée. Questions non comprises : une liste à corriger, et à envoyer si tu veux.",
+              es: "«2 vueltas más y entro» se entiende. «El morro desliza» y «47 %, ¿es suficiente?» tienen respuesta medida. Preguntas no entendidas: una lista para corregir, y enviar si quieres.",
+              de: "„Noch 2 Runden, dann Box“ wird verstanden. „Vorne rutscht es“ und „47 %, reicht das?“ bekommen eine gemessene Antwort. Nicht verstandene Fragen: Liste zum Korrigieren, Senden freiwillig.",
+              it: "«Ancora 2 giri e rientro» viene capito. «L'anteriore scivola» e «47%, basta?» hanno una risposta misurata. Domande non capite: un elenco da correggere, e da inviare se vuoi.",
+              pt: "“Mais 2 voltas e eu paro” é entendido. “A frente escorrega” e “47%, dá?” têm resposta medida. Perguntas não entendidas: uma lista para corrigir, e enviar se quiser.",
             },
           },
           {
@@ -293,12 +293,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: turning it on now explains everything, with the cost per race length. Figures and corners not in your data are removed. Free: Groq recommended, its 3 models take turns. Paid models updated.",
-              fr: "Coach IA : l'activation explique tout, coût par durée de course compris. Chiffres et virages absents de tes données sont retirés. Gratuit : Groq conseillé, ses 3 modèles se relaient. Modèles à jour.",
-              es: "Coach IA: al activarlo se explica todo, con el coste por duración de carrera. Cifras y curvas que no están en tus datos se quitan. Gratis: Groq recomendado, sus 3 modelos se relevan. Modelos al día.",
-              de: "KI-Coach: Beim Aktivieren wird alles erklärt, mit Kosten je Renndauer. Zahlen und Kurven, die nicht in deinen Daten stehen, werden entfernt. Gratis-Tipp: Groq, 3 Modelle im Wechsel. Modelle aktuell.",
-              it: "Coach IA: all'attivazione spiega tutto, con il costo per durata di gara. Cifre e curve assenti dai tuoi dati sono tolte. Gratis: Groq consigliato, i suoi 3 modelli si alternano. Modelli aggiornati.",
-              pt: "Coach IA: ao ativar, tudo é explicado, com o custo por duração de corrida. Números e curvas fora dos seus dados são removidos. Grátis: Groq recomendado, seus 3 modelos se revezam. Modelos em dia.",
+              en: "AI Coach: setup explains everything, costs included. Usage tracked day by day: tokens, cost, free requests left. Made-up figures and corners are removed. Free: Groq recommended. Models up to date.",
+              fr: "Coach IA : l'activation explique tout, coût compris. Utilisation suivie jour par jour : tokens, coût, reste gratuit. Chiffres et virages inventés retirés. Gratuit : Groq conseillé. Modèles à jour.",
+              es: "Coach IA: la activación lo explica todo, coste incluido. Uso día a día: tokens, coste, solicitudes gratis restantes. Sin cifras ni curvas inventadas. Gratis: Groq recomendado. Modelos al día.",
+              de: "KI-Coach: Die Aktivierung erklärt alles, auch die Kosten. Nutzung Tag für Tag: Tokens, Kosten, freie Anfragen. Erfundene Zahlen und Kurven entfallen. Gratis: Groq empfohlen. Modelle aktuell.",
+              it: "Coach IA: l'attivazione spiega tutto, costo compreso. Utilizzo giorno per giorno: token, costo, richieste gratis rimaste. Via cifre e curve inventate. Gratis: Groq consigliato. Modelli aggiornati.",
+              pt: "Coach IA: a ativação explica tudo, custo incluído. Uso dia a dia: tokens, custo, pedidos grátis restantes. Sem números nem curvas inventados. Grátis: Groq recomendado. Modelos em dia.",
             },
           },
           {

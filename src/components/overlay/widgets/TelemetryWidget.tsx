@@ -5,8 +5,7 @@
 
 import { unitName, unitNum } from "@/lib/units";
 import { useEffect, useRef } from "react";
-import { Zap } from "lucide-react";
-import { Panel, PanelHeader, VBar } from "@/components/overlay/ui";
+import { Panel, VBar } from "@/components/overlay/ui";
 import type { WidgetProps } from "./types";
 import { SEMANTIC } from "@/components/overlay/look";
 import { TraceCanvas } from "@/components/overlay/TraceCanvas";
@@ -70,37 +69,37 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 420 }}>
-      <PanelHeader accent={accent} icon={Zap} title={t("overlays.items.telemetry.title")} />
       <div className="flex items-stretch gap-3 p-3">
         {/* Vitesse + rapport */}
-        <div className="flex flex-col items-center justify-center px-1">
-          {content.speed !== false && (
-            <div className="flex items-baseline gap-1">
-              <span className="font-mono text-3xl font-bold tabular-nums leading-none">
-                {tel ? unitNum("speed", tel.speed_kmh) : "—"}
+        {(content.speed !== false || content.gear !== false) && (
+          <div className="flex min-w-[92px] flex-col items-center justify-center leading-none">
+            {content.speed !== false && (
+              <div className="flex items-baseline gap-1">
+                <span className="text-[34px] font-bold tabular-nums">
+                  {tel ? unitNum("speed", tel.speed_kmh) : "—"}
+                </span>
+                <span className="text-[13px] text-white/75">{unitName("speed")}</span>
+              </div>
+            )}
+            {content.gear !== false && (
+              <span
+                className="mt-1 text-[48px] font-bold transition-transform"
+                style={{
+                  color: shifting ? accent : "white",
+                  transform: shifting ? "scale(1.18)" : "scale(1)",
+                }}
+              >
+                {tel ? gearLabel(tel.gear) : "—"}
               </span>
-              <span className="text-[10px] text-white/45">{unitName("speed")}</span>
-            </div>
-          )}
-          {content.gear !== false && (
-            <span
-              className="mt-1 font-mono text-4xl font-black leading-none transition-transform"
-              style={{
-                color: shifting ? accent : "white",
-                transform: shifting ? "scale(1.18)" : "scale(1)",
-                textShadow: shifting ? `0 0 16px ${accent}` : "none",
-              }}
-            >
-              {tel ? gearLabel(tel.gear) : "—"}
-            </span>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Pédales */}
         {content.pedals !== false && (
           <div className="flex items-end gap-1.5">
-            <VBar value={tel?.throttle ?? 0} color={SEMANTIC.throttle} className="h-[70px]" />
-            <VBar value={tel?.brake ?? 0} color={SEMANTIC.brake} className="h-[70px]" />
+            <VBar value={tel?.throttle ?? 0} color={SEMANTIC.throttle} className="h-[84px]" />
+            <VBar value={tel?.brake ?? 0} color={SEMANTIC.brake} className="h-[84px]" />
           </div>
         )}
 
@@ -112,7 +111,7 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
               brake={brk.current}
               lock={lock.current}
               length={TRACE_LEN}
-              height={54}
+              height={84}
               throttleColor={SEMANTIC.throttle}
               brakeColor={SEMANTIC.brake}
             />
@@ -122,34 +121,32 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
 
       {/* Vmax / Vmin du tour */}
       {content.minMax === true && (
-        <div className="flex items-center justify-center gap-5 px-3 pb-2 font-mono text-[12px] tabular-nums">
+        <div className="flex items-center justify-center gap-6 px-3 pb-2.5 text-[17px] font-bold leading-none tabular-nums">
           <span>
-            <span className="mr-1 text-[9px] uppercase tracking-wide text-white/45">{t("overlays.elements.topSpeed")}</span>
+            <span className="mr-1.5 text-[13px] font-normal text-white/75">{t("overlays.elements.topSpeed")}</span>
             <span style={{ color: SEMANTIC.throttle }}>
               {maxRef.current > 0 ? unitNum("speed", maxRef.current) : "—"}
             </span>
           </span>
           <span>
-            <span className="mr-1 text-[9px] uppercase tracking-wide text-white/45">{t("overlays.elements.minSpeed")}</span>
+            <span className="mr-1.5 text-[13px] font-normal text-white/75">{t("overlays.elements.minSpeed")}</span>
             <span style={{ color: SEMANTIC.brake }}>
               {Number.isFinite(minRef.current) ? unitNum("speed", minRef.current) : "—"}
             </span>
           </span>
-          <span className="text-[9px] text-white/45">{unitName("speed")}</span>
+          <span className="text-[13px] font-normal text-white/75">{unitName("speed")}</span>
         </div>
       )}
 
       {/* Barre RPM */}
       {content.rpm !== false && (
         <div className="px-3 pb-2.5">
-          <div className="relative h-2 overflow-hidden rounded bg-white/10">
+          <div className="relative h-2.5 overflow-hidden rounded bg-white/15">
             <div
               className="absolute bottom-0 left-0 top-0 rounded transition-[width] duration-75"
               style={{
                 width: `${Math.min(1, rpmPct) * 100}%`,
-                background: redline
-                  ? SEMANTIC.loss
-                  : `linear-gradient(90deg, ${accent}, #eab308)`,
+                background: redline ? SEMANTIC.loss : `linear-gradient(90deg, ${accent}, #eab308)`,
               }}
             />
           </div>

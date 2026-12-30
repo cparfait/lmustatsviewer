@@ -6,8 +6,7 @@
 
 import { fmtUnit } from "@/lib/units";
 import { useEffect, useState } from "react";
-import { StickyNote } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { appSetting } from "@/lib/widgetLink";
 import { TRACK_NOTES_KEY, parseTrackNotes, upcomingNote, type TrackNotesMap } from "@/lib/overlayExtras";
 import type { WidgetProps } from "./types";
@@ -40,7 +39,6 @@ export function TrackNotesWidget({ data, content, accent, t, sample }: WidgetPro
 
   return (
     <Panel accent={accent} style={{ width: 320 }}>
-      <PanelHeader accent={accent} icon={StickyNote} title={t("overlays.items.tracknotes.title")} />
       <div className="flex min-h-[44px] items-center gap-3 px-3 py-2">
         {next ? (
           <>
@@ -54,7 +52,7 @@ export function TrackNotesWidget({ data, content, accent, t, sample }: WidgetPro
             )}
           </>
         ) : (
-          <span className="text-[11px] text-white/35">
+          <span className="text-[13px] text-white/75">
             {notes[track]?.length ? t("overlays.extras.notesNone") : t("overlays.extras.notesEmpty")}
           </span>
         )}

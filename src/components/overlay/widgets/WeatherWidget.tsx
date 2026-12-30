@@ -1,8 +1,8 @@
 /** Overlay Weather : températures air/piste, vent, pluie, prévision du jeu (option). */
 
 import { fmtUnit, unitNum } from "@/lib/units";
-import { Cloud, CloudRain, Thermometer, Wind, Droplets } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { CloudRain, Thermometer, Wind, Droplets } from "lucide-react";
+import { Panel } from "@/components/overlay/ui";
 import type { LiveData } from "@/lib/api";
 import { gameForecast } from "@/lib/lmuRest";
 import { fromGameNodes, pickForecast } from "@/lib/engineer/forecast";
@@ -38,39 +38,38 @@ export function WeatherWidget({ data, content, accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 320 }}>
-      <PanelHeader accent={accent} icon={Cloud} title={t("overlays.items.weather.title")} />
-      <div className="flex flex-col gap-2 p-3 text-[12px]">
+      <div className="flex flex-col gap-2.5 px-3 py-2.5 text-[13px] leading-none tabular-nums">
         {content.temps !== false && (
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-white/60">
+            <span className="flex items-center gap-1.5 text-white/75">
               <Thermometer className="h-3.5 w-3.5" /> {t("overlays.elements.air")}
             </span>
-            <span className="font-mono font-semibold">{w ? `${unitNum("temp", w.air_temp, 1)}°` : "—"}</span>
+            <span className="text-[17px] font-bold">{w ? `${unitNum("temp", w.air_temp, 1)}°` : "—"}</span>
           </div>
         )}
         {content.temps !== false && (
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-white/60">
+            <span className="flex items-center gap-1.5 text-white/75">
               <Thermometer className="h-3.5 w-3.5" /> {t("overlays.elements.track")}
             </span>
-            <span className="font-mono font-semibold">{w ? `${unitNum("temp", w.track_temp, 1)}°` : "—"}</span>
+            <span className="text-[17px] font-bold">{w ? `${unitNum("temp", w.track_temp, 1)}°` : "—"}</span>
           </div>
         )}
         {content.wind !== false && (
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-white/60">
+            <span className="flex items-center gap-1.5 text-white/75">
               <Wind className="h-3.5 w-3.5" /> {t("overlays.elements.wind")}
             </span>
-            <span className="font-mono font-semibold">{w ? fmtUnit("speed", w.wind_speed, 1) : "—"}</span>
+            <span className="text-[17px] font-bold">{w ? fmtUnit("speed", w.wind_speed, 1) : "—"}</span>
           </div>
         )}
         {content.rain !== false && (
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-white/60">
+            <span className="flex items-center gap-1.5 text-white/75">
               <Droplets className="h-3.5 w-3.5" /> {t("overlays.elements.rain")}
             </span>
             <span
-              className="font-mono font-semibold"
+              className="text-[17px] font-bold"
               style={{ color: w && w.rain > 0.05 ? "#60a5fa" : undefined }}
             >
               {w ? `${Math.round(w.rain * 100)}%` : "—"}
@@ -86,21 +85,21 @@ export function WeatherWidget({ data, content, accent, t }: WidgetProps) {
 function ForecastRow({ data, t }: { data: LiveData; t: WidgetProps["t"] }) {
   const pts = upcomingForecast(data);
   return (
-    <div className="border-t border-white/10 pt-2">
-      <div className="mb-1 flex items-center gap-1.5 text-white/60">
+    <div className="border-t border-white/10 pt-2.5">
+      <div className="mb-2 flex items-center gap-1.5 text-white/75">
         <CloudRain className="h-3.5 w-3.5" /> {t("overlays.elements.forecast")}
       </div>
       {pts.length === 0 ? (
-        <div className="text-white/40">{t("overlays.elements.forecastNone")}</div>
+        <div className="leading-tight text-white/75">{t("overlays.elements.forecastNone")}</div>
       ) : (
         <div className="grid grid-cols-4 gap-1 text-center">
           {pts.map((p, i) => (
-            <div key={i} className="rounded bg-white/5 px-1 py-1">
-              <div className="text-[10px] text-white/50">+{p.inMin} min</div>
-              <div className="font-mono font-semibold" style={{ color: p.rain >= 40 ? "#60a5fa" : undefined }}>
+            <div key={i} className="bg-white/[0.08] px-1 py-1.5">
+              <div className="text-[12px] text-white/75">+{p.inMin} min</div>
+              <div className="my-1.5 text-[16px] font-bold" style={{ color: p.rain >= 40 ? "#60a5fa" : undefined }}>
                 {p.rain}%
               </div>
-              <div className="font-mono text-[10px] text-white/60">{unitNum("temp", p.temp)}°</div>
+              <div className="text-[13px] text-white/75">{unitNum("temp", p.temp)}°</div>
             </div>
           ))}
         </div>

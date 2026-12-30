@@ -286,6 +286,7 @@ docker compose exec api node dist/api/src/admin.js purge-demo --yes   # efface l
 | GET | `/api/v1/health` | santé |
 | POST | `/api/v1/register` | crée une installation → `install_id`, `token`, `tag` |
 | POST | `/api/v1/sessions` | lot de résumés (≤ 50), `Authorization: Bearer` + `Content-Digest` obligatoires → `received`, `accepted`, `duplicates`, `rejected` |
+| POST | `/api/v1/phrases` | questions non comprises par l'ingénieur (≤ 50), envoyées à la demande du pilote : **sans jeton**, `Content-Digest` obligatoire, 20 envois par heure et par IP → 204 (D-132) |
 | GET / PATCH / DELETE | `/api/v1/me` | export / anonymat (`{"anonymous": true}`, avec `"rotate_tag": true` pour changer aussi de repère : la réponse porte `tag`) / effacement |
 | GET | `/api/v1/stats` | chiffres globaux |
 | GET | `/api/v1/combos` | liste des combos (version la plus récente) |

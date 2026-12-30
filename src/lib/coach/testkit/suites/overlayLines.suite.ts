@@ -10,6 +10,7 @@ import { classStandingsView, isCloseDuel, relativeView, shareRows } from "@/lib/
 import { carReserve } from "@/lib/lmuRest";
 import { sectorCells } from "@/lib/overlayExtras";
 import { DEFAULT_LOOK, mergeLook } from "@/components/overlay/look";
+import { OVERLAY_DEFS, TITLE_KEY } from "@/lib/overlays";
 import { upgradeStored, type OverlaysConfig } from "@/stores/overlays";
 
 /** 3 Hypercar, 4 LMP2, 20 GT3 ; joueur = `mineAt`e GT3. */
@@ -109,18 +110,25 @@ export function run(): void {
   eq(sectorCells({ ...player, cur_sectors: undefined }, 2, true).map((c) => c.state).join(), "last,last,last", "secteurs en cours inconnus : rien d'inventé");
   eq(sectorCells(null, 1, true).every((c) => c.delta === null && c.time === 0), true, "pas de joueur");
 
+  section("overlays — case « Titre »");
+  for (const d of OVERLAY_DEFS) {
+    const n = d.elements.filter((e) => e.key === TITLE_KEY);
+    ok(n.length === 1 && n[0].default === false, `${d.id} : une case Titre, décochée par défaut`);
+  }
+
   section("overlays — réglages d'avant le style unique");
   const content = { compound: false, gaps: false };
   const stored = (look: unknown) =>
     ({
       look,
-      overlays: { standings: { content }, fuel: { content } },
+      overlays: { standings: { content }, fuel: { content }, flags: { content: { sectors: true, banner: false } } },
       profiles: { Nuit: { overlays: { relative: { content } } } },
     }) as unknown as Partial<OverlaysConfig>;
   const old = upgradeStored(stored({ style: "classic", density: "cosy" }));
   eq("compound" in old.overlays!.standings.content, false, "gomme : reprend le nouveau défaut");
   eq(old.overlays!.standings.content.gaps, false, "les autres choix sont gardés");
   eq(old.overlays!.fuel.content.compound, false, "les autres widgets ne changent pas");
+  eq(JSON.stringify(old.overlays!.flags.content), '{"banner":false}', "drapeaux : S1, S2, S3 reprennent le nouveau défaut (décochés)");
   eq("compound" in old.profiles!.Nuit.overlays.relative.content, false, "profils enregistrés aussi");
   eq(upgradeStored(stored(DEFAULT_LOOK)).overlays!.standings.content.compound, false, "choix fait depuis : respecté");
   const look = mergeLook({ style: "instrument", density: "cosy", recordFx: true } as never);

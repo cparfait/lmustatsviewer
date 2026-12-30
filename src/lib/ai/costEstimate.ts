@@ -9,6 +9,8 @@ import { getProvider } from "./providers";
 
 export interface MeasuredModel {
   label: string;
+  /** Dollars par million de tokens (entrée, sortie), relevé du même jour. */
+  price: readonly [number, number];
   /** Dollars par question à la radio. */
   question: number;
   /** Dollars par remarque spontanée (`aiRemarks`). */
@@ -29,17 +31,17 @@ export const COST_HOURS = [1, 6, 24] as const;
 
 /** Clé : id normalisé (`modelKey`). Seulement les modèles dont l'analyse complète est revenue entière. */
 const MEASURED: Record<string, MeasuredModel> = {
-  "gpt-6-luna": { label: "GPT-6 Luna", question: 0.0003664, remark: 0.0001747, analysis: 0.00174, followUp: 0.001412 },
-  "gemma-4-31b-it": { label: "Gemma 4 31B", question: 0.0003806, remark: 0.0001787, analysis: 0.001223, followUp: 0.001216 },
-  "gemma-4-26b-a4b-it": { label: "Gemma 4 26B", question: 0.0001442, remark: 0.0001075, analysis: 0.001249, followUp: 0.0008118 },
-  "mistral-5-flash": { label: "Mistral 5 Flash", question: 0.000375, remark: 0.0002012, analysis: 0.002, followUp: 0.001474 },
-  "mistral-5-nano": { label: "Mistral 5 Nano", question: 0.0002025, remark: 0.0001154, analysis: 0.001059, followUp: 0.0007639 },
-  "deepseek-v4-1-flash-1214": { label: "DeepSeek V4.1 Flash", question: 0.0004829, remark: 0.000228, analysis: 0.00324, followUp: 0.002245, peakUtc: [[1, 4], [6, 10]] },
-  "kimi-k3-2-flash": { label: "Kimi K3.2 Flash", question: 0.001097, remark: 0.0007143, analysis: 0.003919, followUp: 0.003359 },
-  "claude-haiku-5-5": { label: "Claude Haiku 5.5", question: 0.0004837, remark: 0.000225, analysis: 0.003571, followUp: 0.002298 },
-  "gemini-3-5-flash-lite": { label: "Gemini 3.5 Flash Lite", question: 0.0009527, remark: 0.000416, analysis: 0.004843, followUp: 0.003823 },
-  "gpt-6-1-terra": { label: "GPT-6.1 Terra", question: 0.003649, remark: 0.001767, analysis: 0.01895, followUp: 0.01481 },
-  "claude-sonnet-5-6": { label: "Claude Sonnet 5.6", question: 0.01171, remark: 0.004552, analysis: 0.05685, followUp: 0.03941 },
+  "gpt-6-luna": { label: "GPT-6 Luna", price: [0.1, 0.5], question: 0.0003664, remark: 0.0001747, analysis: 0.00174, followUp: 0.001412 },
+  "gemma-4-31b-it": { label: "Gemma 4 31B", price: [0.087, 0.146], question: 0.0003806, remark: 0.0001787, analysis: 0.001223, followUp: 0.001216 },
+  "gemma-4-26b-a4b-it": { label: "Gemma 4 26B", price: [0.0455, 0.221], question: 0.0001442, remark: 0.0001075, analysis: 0.001249, followUp: 0.0008118 },
+  "mistral-5-flash": { label: "Mistral 5 Flash", price: [0.084, 0.24], question: 0.000375, remark: 0.0002012, analysis: 0.002, followUp: 0.001474 },
+  "mistral-5-nano": { label: "Mistral 5 Nano", price: [0.042, 0.12], question: 0.0002025, remark: 0.0001154, analysis: 0.001059, followUp: 0.0007639 },
+  "deepseek-v4-1-flash-1214": { label: "DeepSeek V4.1 Flash", price: [0.15, 0.6], question: 0.0004829, remark: 0.000228, analysis: 0.00324, followUp: 0.002245, peakUtc: [[1, 4], [6, 10]] },
+  "kimi-k3-2-flash": { label: "Kimi K3.2 Flash", price: [0.3, 1.2], question: 0.001097, remark: 0.0007143, analysis: 0.003919, followUp: 0.003359 },
+  "claude-haiku-5-5": { label: "Claude Haiku 5.5", price: [0.1, 0.5], question: 0.0004837, remark: 0.000225, analysis: 0.003571, followUp: 0.002298 },
+  "gemini-3-5-flash-lite": { label: "Gemini 3.5 Flash Lite", price: [0.3, 2.5], question: 0.0009527, remark: 0.000416, analysis: 0.004843, followUp: 0.003823 },
+  "gpt-6-1-terra": { label: "GPT-6.1 Terra", price: [1, 5], question: 0.003649, remark: 0.001767, analysis: 0.01895, followUp: 0.01481 },
+  "claude-sonnet-5-6": { label: "Claude Sonnet 5.6", price: [2, 10], question: 0.01171, remark: 0.004552, analysis: 0.05685, followUp: 0.03941 },
 };
 
 export type CostTier = "low" | "mid" | "high";
@@ -78,7 +80,7 @@ export function measuredModel(id: string, providerId = "openrouter"): MeasuredMo
   if (!Object.hasOwn(MEASURED, key)) return undefined;
   const m = MEASURED[key];
   const k = DIRECT_FACTOR[providerId]?.[key];
-  return k ? { ...m, question: m.question * k, remark: m.remark * k, analysis: m.analysis * k, followUp: m.followUp * k } : m;
+  return k ? { ...m, price: [m.price[0] * k, m.price[1] * k], question: m.question * k, remark: m.remark * k, analysis: m.analysis * k, followUp: m.followUp * k } : m;
 }
 
 /** Heures pleines à l'heure du PC : « 02:00 – 05:00, 07:00 – 11:00 ». */
@@ -86,6 +88,19 @@ export function peakHoursText(m: MeasuredModel, lang: string, now = new Date()):
   const f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" });
   const at = (h: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), h));
   return (m.peakUtc ?? []).map(([a, b]) => `${f.format(at(a))} – ${f.format(at(b))}`).join(", ");
+}
+
+/**
+ * Dollars d'un appel d'après ses tokens, ou `null` si le prix du modèle n'est pas connu. Heures
+ * pleines comprises (prix doublé en semaine). Les remises du cache ne sont pas déduites.
+ */
+export function tokensCost(id: string, providerId: string, input: number, output: number, now = new Date()): number | null {
+  const m = measuredModel(id, providerId);
+  if (!m) return null;
+  const h = now.getUTCHours();
+  const week = now.getUTCDay() >= 1 && now.getUTCDay() <= 5;
+  const peak = week && (m.peakUtc ?? []).some(([a, b]) => h >= a && h < b);
+  return ((input * m.price[0] + output * m.price[1]) / 1e6) * (peak ? 2 : 1);
 }
 
 /** Dollars pour une séance : les appels en piste, puis une analyse complète et ses questions. */

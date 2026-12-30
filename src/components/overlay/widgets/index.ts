@@ -1,5 +1,6 @@
-import type { FC } from "react";
-import type { OverlayId } from "@/lib/overlays";
+import { createElement, type FC } from "react";
+import { OVERLAY_BY_ID, TITLE_KEY, type OverlayId } from "@/lib/overlays";
+import { PanelTitleContext } from "@/components/overlay/look";
 import type { WidgetProps } from "./types";
 import { TelemetryWidget } from "./TelemetryWidget";
 import { StandingsWidget } from "./StandingsWidget";
@@ -29,7 +30,7 @@ import { TrackNotesWidget } from "./TrackNotesWidget";
 import { BrakeMarkerWidget } from "./BrakeMarkerWidget";
 import { ClassLanesWidget } from "./ClassLanesWidget";
 
-export const WIDGETS: Record<OverlayId, FC<WidgetProps>> = {
+const RAW: Record<OverlayId, FC<WidgetProps>> = {
   telemetry: TelemetryWidget,
   standings: StandingsWidget,
   relative: RelativeWidget,
@@ -58,3 +59,18 @@ export const WIDGETS: Record<OverlayId, FC<WidgetProps>> = {
   brakemarker: BrakeMarkerWidget,
   classlanes: ClassLanesWidget,
 };
+
+/** Ajoute le titre du widget (icône + nom) en tête de son panneau, si la case est cochée. */
+function withTitle(id: OverlayId, Widget: FC<WidgetProps>): FC<WidgetProps> {
+  return function TitledWidget(props) {
+    const head =
+      props.content[TITLE_KEY] === true
+        ? { accent: props.accent, icon: OVERLAY_BY_ID[id].icon, title: props.t(`overlays.items.${id}.title`) }
+        : null;
+    return createElement(PanelTitleContext.Provider, { value: head }, createElement(Widget, props));
+  };
+}
+
+export const WIDGETS = Object.fromEntries(
+  Object.entries(RAW).map(([id, Widget]) => [id, withTitle(id as OverlayId, Widget)]),
+) as Record<OverlayId, FC<WidgetProps>>;

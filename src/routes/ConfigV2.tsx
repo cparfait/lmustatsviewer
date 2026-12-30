@@ -155,6 +155,8 @@ import { CoachGuide, EngineerGuide, showGuideOnEnable } from "@/components/Cloud
 import { EngineerRaceTest } from "@/components/EngineerRaceTest";
 import { PronunciationSettings } from "@/components/PronunciationSettings";
 import { LearnedPhrases } from "@/components/config/LearnedPhrases";
+import { MissedPhrases } from "@/components/config/MissedPhrases";
+import { AiUsagePanel } from "@/components/config/AiUsagePanel";
 import { CoachNotes } from "@/components/config/CoachNotes";
 import { VoiceTestButton } from "@/components/config/VoiceTestButton";
 import { VoiceChooser } from "@/components/VoiceChooser";
@@ -799,6 +801,7 @@ export function ConfigV2() {
         ],
         300,
         true,
+        { use: "test" },
       );
       // Même contrôle que les analyses : rien qui ne soit dans les faits envoyés.
       const checked = checkWritten(text, [{ role: "user", content: facts.join("\n") }], i18n.language).text;
@@ -2084,6 +2087,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         onChange={(v) => void useAppStore.getState().setDidYouMean(v)}
                       />
                       <LearnedPhrases />
+                      <MissedPhrases />
                       <CoachNotes />
                       {aiCoachEnabled && <RadioSplitSetting />}
                       <p className="text-xs text-muted-foreground/80">{t("config.radioSecCommandsDesc")}</p>
@@ -2587,6 +2591,10 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                           )}
                         </div>
                       </div>
+                    </CollapsibleSection>
+
+                    <CollapsibleSection id="aiSecUsage" title={t("aiUsage.title")} defaultOpen>
+                      <AiUsagePanel />
                     </CollapsibleSection>
 
                     {/* IA des questions en course : par défaut la même que l'analyse. */}

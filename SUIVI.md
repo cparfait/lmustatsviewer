@@ -181,6 +181,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-129 | Groq : demandes raccourcies à sa limite, relais entre ses trois modèles (2026-12-30) | [D-129-groq-taille-et-relais-entre-modeles.md](docs/decisions/D-129-groq-taille-et-relais-entre-modeles.md) |
 | D-130 | Overlays : un seul style, classement par classe et relatif refaits (2026-12-30) | [D-130-overlays-style-unique.md](docs/decisions/D-130-overlays-style-unique.md) |
 | D-131 | Modèles payants à jour, un modèle conseillé posé d'office et non le plus récent (2026-12-30) | [D-131-modeles-payants-conseilles.md](docs/decisions/D-131-modeles-payants-conseilles.md) |
+| D-132 | Utilisation de l'IA suivie sur le PC ; questions non comprises gardées, envoyées si le pilote le veut (2026-12-30) | [D-132-utilisation-ia-et-questions-non-comprises.md](docs/decisions/D-132-utilisation-ia-et-questions-non-comprises.md) |
 
 ---
 

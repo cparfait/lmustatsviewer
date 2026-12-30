@@ -7,8 +7,7 @@
 
 import { fmtUnit } from "@/lib/units";
 import { useEffect, useState } from "react";
-import { Octagon } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { onAppEvent } from "@/lib/widgetLink";
 import { listenerBag } from "@/lib/listenerBag";
 import { BRAKE_POINTS_EVENT, brakeMarkerView, type BrakePointsPayload } from "@/lib/brakeCue";
@@ -34,7 +33,6 @@ export function BrakeMarkerWidget({ data, content, accent, t, sample }: WidgetPr
 
   return (
     <Panel accent={accent} style={{ width: 300 }}>
-      <PanelHeader accent={accent} icon={Octagon} title={t("overlays.items.brakemarker.title")} />
       <div className="flex min-h-[40px] items-center gap-3 px-3 py-2">
         {view ? (
           <>
@@ -48,7 +46,7 @@ export function BrakeMarkerWidget({ data, content, accent, t, sample }: WidgetPr
             )}
           </>
         ) : (
-          <span className="text-[11px] text-white/35">
+          <span className="text-[13px] text-white/75">
             {points.length ? t("overlays.extras.brakeWaiting") : t("overlays.extras.brakeNoRef")}
           </span>
         )}

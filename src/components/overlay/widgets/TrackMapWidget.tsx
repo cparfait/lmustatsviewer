@@ -1,8 +1,7 @@
 /** Overlay Track Map : tracé du circuit (figé) + voie des stands + repères + voitures. */
 
 import { useEffect, useRef, useState } from "react";
-import { Map as MapIcon } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { liveClassColor } from "@/components/overlay/format";
 import { appSetting } from "@/lib/widgetLink";
 import { fitTransform, mapComplete, pathOfRuns, tickNormal, trackPaths, trackTicks, type Pt } from "@/lib/trackMapGeom";
@@ -102,6 +101,8 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
       })
     : null;
   const clamp = (v: number) => Math.max(3, Math.min(SIZE - 3, v));
+  // Un texte centré a besoin de plus de marge pour ne pas être coupé au bord.
+  const clampText = (v: number) => Math.max(13, Math.min(SIZE - 13, v));
   // Carte « navigation » : zoomée et centrée sur notre voiture (orientation inchangée).
   const meCar = data.standings.find((s) => s.is_player);
   const zoomed = content.navZoom === true && !!view && !!meCar;
@@ -120,7 +121,6 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
 
   return (
     <Panel accent={accent} style={{ width: 332 }}>
-      <PanelHeader accent={accent} icon={MapIcon} title={t("overlays.items.trackmap.title")} />
       <div className="p-2">
         {outline && view && project ? (
           <svg
@@ -154,6 +154,9 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
               if (zoomed && !inView(at, SIZE)) return null;
               const [x, y] = at;
               const [nx, ny] = normal;
+              // Dehors si le texte tient dans le cadre, sinon à l'intérieur du tracé.
+              const fits = (v: number) => clampText(v) === v;
+              const side = fits(x + nx * 15) && fits(y + ny * 15) ? 15 : -17;
               return (
                 <g key={tk.label}>
                   <line x1={x - nx * 7} y1={y - ny * 7} x2={x + nx * 7} y2={y + ny * 7} stroke="#0A0E1A" strokeWidth={3.5} strokeLinecap="round" />
@@ -168,10 +171,10 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
                     strokeDasharray={tk.start ? "2 2" : undefined}
                   />
                   <text
-                    x={clamp(x + nx * 15)}
-                    y={clamp(y + ny * 15) + 3}
+                    x={clampText(x + nx * side)}
+                    y={clampText(y + ny * side) + 4}
                     textAnchor="middle"
-                    fontSize={9}
+                    fontSize={12}
                     fontWeight="bold"
                     fill="#fff"
                     stroke="#0A0E1A"
@@ -195,10 +198,10 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
                   strokeDasharray="2.5 2"
                 />
                 <text
-                  x={clamp(exitPt[0])}
-                  y={clamp(exitPt[1] - 9)}
+                  x={clampText(exitPt[0])}
+                  y={clampText(exitPt[1] - 9)}
                   textAnchor="middle"
-                  fontSize={8}
+                  fontSize={12}
                   fontWeight="bold"
                   fill="#fbbf24"
                   stroke="#0A0E1A"
@@ -232,7 +235,7 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
             })}
           </svg>
         ) : (
-          <div className="grid h-[200px] place-items-center text-[11px] text-white/40">
+          <div className="grid h-[200px] place-items-center text-[13px] text-white/75">
             {t("overlays.trackmap.building")}
           </div>
         )}

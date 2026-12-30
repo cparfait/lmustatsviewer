@@ -74,7 +74,8 @@ import { commandFromPhrases, isAction, noOrWrong } from "@/lib/engineer/commandP
 import { pitOrderAnswer, refusesOrder } from "@/lib/engineer/answerPick";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { KIND_FACTS, MAX_FACTS, factsBlock } from "@/lib/ai/facts";
-import { driverRadio } from "./driverRadio";
+import { driverRadio, type DriverUtterance } from "./driverRadio";
+import { missedPhrases, wasWrong } from "./missedPhrases";
 import { asksDetail, promptVarsFrom, questionBrief, questionKind, stationary } from "@/lib/ai/prompts/briefs";
 import { radioCard } from "@/lib/ai/knowledge/engineering-cards";
 import {
@@ -434,16 +435,33 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
   const at = Date.now();
   const res = await askEngineerInner(question, o);
   // Revue d'après séance : ce que le pilote a dit, et si ça a accroché.
-  if (!o.dryRun)
-    driverRadio.record({
+  if (!o.dryRun) {
+    const prev = driverRadio.entries.at(-1);
+    const said: DriverUtterance = {
       at,
       text: (question.trim() || (o.strict ?? "").trim()),
       confidence: o.confidence ?? null,
       via: res.via ?? "",
       answered: !!res.text && res.via !== "fallback",
       cancelled: o.disposed?.() ?? false,
-    });
+    };
+    driverRadio.record(said);
+    void noteMissed(prev, said, o.lang).catch(() => {});
+  }
   return res;
+}
+
+/** Question restée sans réponse, ou réponse à côté aussitôt corrigée : gardée à relire (D-132). */
+async function noteMissed(prev: DriverUtterance | undefined, said: DriverUtterance, lang: string): Promise<void> {
+  const wrong = wasWrong(prev, said);
+  // Dictée douteuse : une phrase mal entendue n'apprend rien sur ce que l'ingénieur comprend.
+  const none = said.via === "fallback" && !said.cancelled && !sttUnsure(said.text, said.confidence);
+  if (!wrong && !none) return;
+  const st = useAppStore.getState();
+  const cars = (await live.getData().catch(() => null))?.standings ?? [];
+  const names = [st.playerName, st.radioDriverName, st.radioDriverPhonetic, ...cars.map((c) => c.driver)].filter(Boolean);
+  if (wrong && prev) missedPhrases.add(prev.text, route(prev.text, lang).norm, lang, "wrong", names, prev.at);
+  if (none) missedPhrases.add(said.text, route(said.text, lang).norm, lang, "none", names, said.at);
 }
 
 async function askEngineerInner(question: string, o: AskOptions): Promise<AskResult> {

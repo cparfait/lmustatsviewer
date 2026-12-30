@@ -82,6 +82,11 @@ interface OpenAICompatConfig {
   thinkingOff?: Record<string, unknown>;
   /** Sortie maximale acceptée par le modèle : un plafond plus haut serait refusé (Cohere). */
   maxOutput?: (model: string) => number;
+  /**
+   * Le décompte des tokens n'arrive en streaming que sur demande (OpenAI, DeepSeek). Les autres
+   * l'envoient d'eux-mêmes, ou l'estimation s'en charge (`usage.ts`).
+   */
+  streamUsage?: boolean;
   /** Taille maximale d'une demande, en caractères (cf. `AIProvider.maxInputChars`). */
   maxInputChars?: number;
   /**
@@ -141,6 +146,7 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
       stream,
       ...(cfg.quickNoReasoning ? { reasoning: { effort: stream ? "low" : "none" } } : {}),
       ...(stream ? {} : cfg.thinkingOff),
+      ...(stream && cfg.streamUsage ? { stream_options: { include_usage: true } } : {}),
     }),
 
     fallbackBody: (body) => {
@@ -248,6 +254,7 @@ export const openaiProvider = makeOpenAICompatProvider({
   isRetiredModel: (id) => /^gpt-5-mini(-2025-08-07)?$/i.test(id.trim()),
   docsUrl: "https://platform.openai.com/docs/models",
   maxTokensField: "max_completion_tokens",
+  streamUsage: true,
 });
 
 export const deepseekProvider = makeOpenAICompatProvider({
@@ -255,6 +262,7 @@ export const deepseekProvider = makeOpenAICompatProvider({
   name: "DeepSeek",
   chatEndpoint: "https://api.deepseek.com/chat/completions",
   modelsEndpoint: "https://api.deepseek.com/models",
+  streamUsage: true,
   fallbackModels: [
     { id: "deepseek-flash", label: "DeepSeek V4.1 Flash" },
     { id: "deepseek-v4-pro", label: "DeepSeek V4 Pro" },
@@ -301,6 +309,7 @@ export const openrouterProvider = makeOpenAICompatProvider({
   // Offre mixte : seuls les modèles « :free » sont gratuits.
   freeTier: {
     limits: "20 req/min · 50 req/jour (modèles :free)",
+    quota: { calls: 50, per: "day" },
     mayLog: true,
     partial: true,
     fallbackModel: "openrouter/free",

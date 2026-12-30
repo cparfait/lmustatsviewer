@@ -339,6 +339,7 @@ pub fn run() {
             commands::community::community_setup_delete,
             commands::community::community_set_rival,
             commands::community::community_my_combos,
+            commands::community::community_send_phrases,
             commands::coach::coach_ref_save,
             commands::coach::coach_ref_load,
             commands::coach::coach_ref_mark_stale,
@@ -350,6 +351,9 @@ pub fn run() {
             commands::ai::coach_note_add,
             commands::ai::coach_notes_for_combo,
             commands::ai::coach_note_delete,
+            commands::ai_usage::ai_usage_add,
+            commands::ai_usage::ai_usage_list,
+            commands::ai_usage::ai_usage_clear,
             // Live timing — shared memory rF2/LMU
             commands::live::get_live_data,
             commands::live::track_outline,

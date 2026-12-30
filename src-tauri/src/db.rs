@@ -429,6 +429,24 @@ CREATE TABLE IF NOT EXISTS community_outbox (
     updated_at   INTEGER NOT NULL DEFAULT 0
 );
 
+-- Utilisation du Coach IA (D-132) : un cumul par jour, service, modèle et usage. Reste sur ce
+-- PC. `estimated` : réponses dont le service n'a pas donné le décompte ; `unpriced` : réponses
+-- sans prix connu (absentes de `usd`).
+CREATE TABLE IF NOT EXISTS ai_usage (
+    day         TEXT    NOT NULL,
+    provider    TEXT    NOT NULL,
+    model       TEXT    NOT NULL,
+    kind        TEXT    NOT NULL,
+    calls       INTEGER NOT NULL DEFAULT 0,
+    failed      INTEGER NOT NULL DEFAULT 0,
+    tokens_in   INTEGER NOT NULL DEFAULT 0,
+    tokens_out  INTEGER NOT NULL DEFAULT 0,
+    estimated   INTEGER NOT NULL DEFAULT 0,
+    usd         REAL    NOT NULL DEFAULT 0,
+    unpriced    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, provider, model, kind)
+);
+
 CREATE INDEX IF NOT EXISTS idx_xi_filename    ON xml_index(filename);
 CREATE INDEX IF NOT EXISTS idx_xi_event       ON xml_index(event_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_xml   ON sessions(xml_id);

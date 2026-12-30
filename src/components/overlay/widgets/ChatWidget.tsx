@@ -5,8 +5,7 @@
  * après une minute et le widget se masque quand il n'y a plus rien à lire.
  */
 
-import { MessagesSquare } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { OVERLAY_BY_ID } from "@/lib/overlays";
 import type { RestChatLine } from "@/lib/api";
 import { splitChatLine, visibleChatLines } from "@/lib/gameChat";
@@ -32,9 +31,6 @@ export function ChatWidget({ data, content, accent, t, rows }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 360 }}>
-      {content.chatHeader !== false && (
-        <PanelHeader accent={accent} icon={MessagesSquare} title={t("overlays.items.chat.title")} />
-      )}
       <div className="space-y-1 px-3 py-2 text-[13px] leading-snug">
         {lines.length === 0 && <div className="text-center text-white/40">{t("overlays.elements.chatIdle")}</div>}
         {lines.map((l, i) => {

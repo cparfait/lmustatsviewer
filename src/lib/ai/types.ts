@@ -106,6 +106,11 @@ export interface FreeTierInfo {
    * pilote. Absent = on ne sait pas distinguer → jamais de bascule depuis lui.
    */
   isFreeModel?: (modelId: string) => boolean;
+  /**
+   * Nombre de demandes offertes, quand le service le publie : l'historique d'utilisation en
+   * déduit ce qui reste. Par modèle si `perModelQuota`, sinon pour tout le service.
+   */
+  quota?: { calls: number; per: "day" | "month" };
 }
 
 /** Options d'un appel chat. */
@@ -122,7 +127,12 @@ export interface ChatOptions {
    * (aiguillage, extraction d'ordre).
    */
   units?: "keep" | "off";
+  /** À quoi sert l'appel, pour l'historique d'utilisation (`usage.ts`). Défaut : `other`. */
+  use?: AiUse;
 }
+
+/** Usages comptés à part dans l'historique : question radio, tri de la question, remarque… */
+export type AiUse = "radio" | "routing" | "remark" | "analysis" | "setup" | "test" | "other";
 
 export interface AIProvider {
   /** Identifiant interne stable (clé de config `ai_provider`). */

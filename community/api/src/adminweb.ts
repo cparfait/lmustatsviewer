@@ -14,6 +14,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Db } from "./db.js";
+import { topPhrases } from "./phrases.js";
 import { appVersions } from "./stats.js";
 import { assertedSteamId, steamLoginUrl, type SteamVerifier } from "./steam.js";
 
@@ -157,6 +158,7 @@ export async function adminDashboard(db: Db) {
       settings: await top(db, "setting"),
     },
     players: (await appVersions(db)).drivers,
+    phrases: await topPhrases(db),
   };
 }
 

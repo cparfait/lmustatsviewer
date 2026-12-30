@@ -329,6 +329,27 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       insert into cache_epoch default values;
     `,
   },
+  {
+    id: 16,
+    name: "missed_phrases",
+    sql: `
+      -- Questions que l'ingénieur n'a pas comprises, envoyées à la demande du pilote (D-132).
+      -- Un cumul par phrase, sans installation ni adresse : impossible de savoir de qui elle vient.
+      create table missed_phrases (
+        id bigserial primary key,
+        lang text not null,
+        why text not null,
+        phrase text not null,
+        topic text not null default '',
+        n integer not null default 0,
+        app_version text not null,
+        first_day date not null default current_date,
+        last_day date not null default current_date,
+        unique (lang, why, phrase, topic)
+      );
+      create index missed_phrases_last_day on missed_phrases (last_day);
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {

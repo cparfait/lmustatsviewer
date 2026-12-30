@@ -1,15 +1,15 @@
 /**
- * Overlay « Direction de course » : drapeau en cours (vert, jaune, bleu), jaunes par
+ * Overlay « Direction de course » : drapeau en cours (vert, jaune, bleu) en bande pleine, jaunes par
  * secteur, et points de limites de piste accumulés avant pénalité (ex-widget
  * « Limites de piste », mémoire native LMU).
  */
 
 import { unitName, unitNum } from "@/lib/units";
 import { useEffect, useRef, useState } from "react";
-import { Flag } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { fmtLimitPoints, trackLimitPoints } from "@/lib/engineer/penalties";
 import type { WidgetProps } from "./types";
+import { PANEL_BG, SEMANTIC } from "@/components/overlay/look";
 import { isSectorYellow } from "@/lib/sectorFlags";
 import { pitSpeedView, startLightsView } from "@/lib/overlayExtras";
 import { BOX_RANGE_M } from "@/lib/engineer/pitBox";
@@ -20,6 +20,10 @@ import type { RejoinView } from "@/lib/engineer/rejoin";
 
 /** Durée d'affichage des feux verts après le départ (ms). */
 const GREEN_SHOW_MS = 3000;
+
+/** Ligne « libellé — valeur » commune aux informations du widget. */
+const LINE = "flex items-center justify-between gap-2 px-3 py-2 leading-none";
+const BLUE = "#3b82f6";
 
 /** Feux de départ (rouges allumés un par un, puis tous verts quelques secondes). */
 function StartLights({ data }: Pick<WidgetProps, "data">) {
@@ -38,15 +42,15 @@ function StartLights({ data }: Pick<WidgetProps, "data">) {
   const v = startLightsView(data.flags, greenUntil > Date.now());
   if (!v) return null;
   return (
-    <div className="flex justify-center gap-1.5 py-1">
+    <div className="flex justify-center gap-2 py-2">
       {Array.from({ length: v.total }, (_, i) => {
         const on = v.green || i < v.lit;
-        const color = v.green ? "#22c55e" : "#ef4444";
+        const color = v.green ? SEMANTIC.gain : SEMANTIC.loss;
         return (
           <span
             key={i}
-            className="h-5 w-5 rounded-full border border-black/50"
-            style={{ background: on ? color : "rgba(255,255,255,0.08)", boxShadow: on ? `0 0 10px ${color}` : undefined }}
+            className="h-7 w-7 rounded-full border border-black/50"
+            style={{ background: on ? color : "rgba(255,255,255,0.08)" }}
           />
         );
       })}
@@ -65,27 +69,25 @@ function PitSpeed({ data, t, box }: Pick<WidgetProps, "data" | "t"> & { box: boo
   if (!v) return null;
   const boxM = box ? v.boxM : null;
   const near = boxM != null ? Math.max(0, Math.min(1, 1 - boxM / BOX_RANGE_M)) : 0;
+  const boxColor = near >= 0.8 ? SEMANTIC.reference : "#fff";
   return (
-    <div className="space-y-1">
-      <div
-        className="flex items-center justify-between rounded-md px-2 py-1"
-        style={{ background: v.over ? "#ef4444" : "rgba(255,255,255,0.08)", color: v.over ? "#000" : undefined }}
-      >
-        <span className="text-[10px] font-semibold uppercase tracking-wider">{t("overlays.extras.pitLimit")}</span>
-        <span className="font-mono text-[14px] font-bold tabular-nums">
-          {unitNum("speed", v.speedKmh)} / {unitNum("speed", v.limitKmh)} {unitName("speed")}
+    <div>
+      <div className={LINE} style={v.over ? { background: SEMANTIC.loss, color: PANEL_BG } : undefined}>
+        <span className={`text-[13px] ${v.over ? "font-semibold" : "text-white/75"}`}>{t("overlays.extras.pitLimit")}</span>
+        <span className="whitespace-nowrap text-[20px] font-bold tabular-nums">
+          {unitNum("speed", v.speedKmh)} <span className="text-[14px]">/ {unitNum("speed", v.limitKmh)} {unitName("speed")}</span>
         </span>
       </div>
       {boxM != null && (
-        <div className="rounded-md bg-white/[0.08] px-2 py-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider">{t("overlays.extras.pitBox")}</span>
-            <span className="font-mono text-[14px] font-bold tabular-nums" style={{ color: near >= 0.8 ? "#facc15" : undefined }}>
+        <div>
+          <div className={LINE}>
+            <span className="text-[13px] text-white/75">{t("overlays.extras.pitBox")}</span>
+            <span className="whitespace-nowrap text-[20px] font-bold tabular-nums" style={{ color: boxColor }}>
               {unitNum("dist", boxM)} {unitName("dist")}
             </span>
           </div>
-          <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10">
-            <div className="h-full rounded-full" style={{ width: `${near * 100}%`, background: near >= 0.8 ? "#facc15" : "#22c55e" }} />
+          <div className="mx-3 mb-2 h-1.5 bg-white/15">
+            <div className="h-full" style={{ width: `${near * 100}%`, background: boxColor }} />
           </div>
         </div>
       )}
@@ -97,27 +99,29 @@ function PitSpeed({ data, t, box }: Pick<WidgetProps, "data" | "t"> & { box: boo
 function SlowAhead({ cars, t }: { cars: SlowCar[]; t: WidgetProps["t"] }) {
   if (!cars.length) return null;
   return (
-    <div className="space-y-1">
+    <div>
       {cars.map((c, i) => {
-        const color = c.stopped ? "#ef4444" : "#f59e0b";
+        const color = c.stopped ? SEMANTIC.loss : SEMANTIC.reference;
         return (
-          <div key={`${c.driver}-${i}`} className="flex items-center gap-2 rounded-md px-2 py-1" style={{ background: `${color}26`, border: `1px solid ${color}88` }}>
-            <span className="shrink-0 rounded px-1 text-[9px] font-bold uppercase tracking-wider text-black" style={{ background: color }}>
-              {c.stopped ? t("overlays.extras.stopped") : t("overlays.extras.slow")}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
-              {c.driver}
-              {c.cls && <span className="ml-1 text-[9px] text-white/45">{classLabel(c.cls)}</span>}
-              {c.offTrack && <span className="ml-1 text-[9px] text-white/45">{t("overlays.extras.offTrack")}</span>}
-            </span>
-            {!c.stopped && (
-              <span className="shrink-0 font-mono text-[10px] text-white/60 tabular-nums">
-                {unitNum("speed", c.speedKmh)} {unitName("speed")}
+          <div key={`${c.driver}-${i}`} className="border-l-4 px-2 py-2 leading-none" style={{ borderColor: color, background: `${color}26` }}>
+            <div className="flex items-baseline gap-2">
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-[18px]">{c.driver}</span>
+              <span className="shrink-0 text-[20px] font-bold tabular-nums">
+                {unitNum("dist", c.aheadM)} {unitName("dist")}
               </span>
-            )}
-            <span className="w-14 shrink-0 text-right font-mono text-[12px] font-bold tabular-nums">
-              {unitNum("dist", c.aheadM)} {unitName("dist")}
-            </span>
+            </div>
+            <div className="mt-1 flex items-baseline gap-2 text-[12px] text-white/75">
+              <span className="font-bold" style={{ color }}>
+                {c.stopped ? t("overlays.extras.stopped") : t("overlays.extras.slow")}
+              </span>
+              {c.cls && <span>{classLabel(c.cls)}</span>}
+              {c.offTrack && <span className="truncate">{t("overlays.extras.offTrack")}</span>}
+              {!c.stopped && (
+                <span className="ml-auto shrink-0 tabular-nums">
+                  {unitNum("speed", c.speedKmh)} {unitName("speed")}
+                </span>
+              )}
+            </div>
           </div>
         );
       })}
@@ -129,12 +133,11 @@ function SlowAhead({ cars, t }: { cars: SlowCar[]; t: WidgetProps["t"] }) {
 function Rejoin({ view, t }: { view: RejoinView | null; t: WidgetProps["t"] }) {
   if (!view) return null;
   const wait = view.kind === "wait";
-  const color = wait ? "#ef4444" : "#22c55e";
   return (
-    <div className="rounded-md px-2 py-1.5 text-center text-black" style={{ background: color, boxShadow: `0 0 14px ${color}99` }}>
-      <div className="text-[13px] font-bold uppercase tracking-wider">{t(wait ? "overlays.extras.rejoinWait" : "overlays.extras.rejoinClear")}</div>
+    <div className="px-3 py-2.5 text-center leading-tight" style={{ color: PANEL_BG, background: wait ? SEMANTIC.loss : SEMANTIC.gain }}>
+      <div className="text-[22px] font-bold">{t(wait ? "overlays.extras.rejoinWait" : "overlays.extras.rejoinClear")}</div>
       {wait && (view.driver || view.etaS != null) && (
-        <div className="text-[10px] font-semibold">
+        <div className="text-[14px] font-semibold">
           {view.etaS != null
             ? t("overlays.extras.rejoinEta", { driver: view.driver, s: view.etaS.toFixed(1) })
             : view.driver}
@@ -153,30 +156,25 @@ function TrackLimits({ data, t }: Pick<WidgetProps, "data" | "t">) {
   const frac = enforced ? Math.min(1, steps / max) : 0;
   // Vert → jaune (≥60 %) → rouge (≥85 %, proche de la pénalité).
   const color = !enforced
-    ? "rgba(255,255,255,0.4)"
+    ? "rgba(255,255,255,0.6)"
     : frac >= 0.85
-      ? "#ef4444"
+      ? SEMANTIC.loss
       : frac >= 0.6
-        ? "#facc15"
-        : "#22c55e";
+        ? SEMANTIC.reference
+        : SEMANTIC.gain;
   return (
     <div>
-      <div className="flex items-end justify-between">
-        <span className="text-[10px] uppercase tracking-wider text-white/45">
-          {t("overlays.elements.trackLimitsLine")}
-        </span>
-        <span className="font-mono text-[16px] font-bold" style={{ color }}>
+      <div className={LINE}>
+        <span className="text-[13px] text-white/75">{t("overlays.elements.trackLimitsLine")}</span>
+        <span className="text-[20px] font-bold tabular-nums" style={{ color }}>
           {enforced
             ? `${fmtLimitPoints(trackLimitPoints(steps, perPoint))}/${fmtLimitPoints(trackLimitPoints(max, perPoint))}`
             : "—"}
         </span>
       </div>
       {enforced && (
-        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-          <div
-            className="h-full rounded-full transition-[width] duration-300"
-            style={{ width: `${frac * 100}%`, background: color }}
-          />
+        <div className="mx-3 mb-2.5 h-1.5 bg-white/15">
+          <div className="h-full transition-[width] duration-300" style={{ width: `${frac * 100}%`, background: color }} />
         </div>
       )}
     </div>
@@ -189,45 +187,43 @@ export function FlagsWidget({ data, content, accent, t }: WidgetProps) {
   const playerFlag = data.player?.flag ?? 0; // 0 none, 6 blue (rF2), etc.
   const blue = playerFlag === 6;
 
-  let bannerColor = "#22c55e";
-  let bannerLabel = t("overlays.flags.green");
-  if (fcy) {
-    bannerColor = "#facc15";
-    bannerLabel = t("overlays.flags.yellow");
-  } else if (blue) {
-    bannerColor = "#3b82f6";
-    bannerLabel = t("overlays.flags.blue");
-  }
+  // Bande pleine, texte à la couleur du panneau ; pas de bande sans donnée du jeu.
+  const flag = !f
+    ? null
+    : fcy
+      ? { color: SEMANTIC.reference, label: t("overlays.flags.yellow") }
+      : blue
+        ? { color: BLUE, label: t("overlays.flags.blue") }
+        : { color: SEMANTIC.gain, label: t("overlays.flags.green") };
   const showSectors = content.sectors !== false && !!f;
   const showLimits = content.trackLimits !== false;
   const alerts = useTrackAlerts(data, { slow: content.slowAhead !== false, rejoin: content.rejoin !== false });
 
   return (
     <Panel accent={accent} style={{ width: 280 }}>
-      <PanelHeader accent={accent} icon={Flag} title={t("overlays.items.flags.title")} />
-      <div className="space-y-2 p-3">
+      <div className="divide-y divide-white/10">
         {content.banner !== false && (
           <div
-            className="rounded-md py-2 text-center text-sm font-bold uppercase tracking-wider text-black"
-            style={{ background: bannerColor, boxShadow: `0 0 14px ${bannerColor}99` }}
+            className="py-2 text-center text-[24px] font-bold leading-tight"
+            style={flag ? { background: flag.color, color: PANEL_BG } : { color: "rgba(255,255,255,0.6)" }}
           >
-            {bannerLabel}
+            {flag?.label ?? "—"}
           </div>
         )}
         {showSectors && f && (
-          <div className="flex gap-1.5">
-            {f.sector_flags.map((sf, i) => (
-              <div
-                key={i}
-                className="flex-1 rounded py-1 text-center text-[10px] font-semibold"
-                style={{
-                  background: isSectorYellow(sf) ? "#facc15" : "rgba(255,255,255,0.08)",
-                  color: isSectorYellow(sf) ? "#000" : "rgba(255,255,255,0.5)",
-                }}
-              >
-                S{i + 1}
-              </div>
-            ))}
+          <div className="flex divide-x divide-white/10">
+            {f.sector_flags.map((sf, i) => {
+              const yellow = isSectorYellow(sf);
+              return (
+                <div
+                  key={i}
+                  className="flex-1 py-2 text-center text-[15px] font-bold leading-none"
+                  style={{ background: yellow ? SEMANTIC.reference : undefined, color: yellow ? PANEL_BG : "rgba(255,255,255,0.7)" }}
+                >
+                  S{i + 1}
+                </div>
+              );
+            })}
           </div>
         )}
         {content.startLights !== false && <StartLights data={data} />}

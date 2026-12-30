@@ -4,8 +4,7 @@
  * et minutes tenus après le plein, position à la sortie, voitures dans la voie.
  */
 
-import { Timer } from "lucide-react";
-import { Panel, PanelHeader, Stat } from "@/components/overlay/ui";
+import { Panel, Stat } from "@/components/overlay/ui";
 import { SEMANTIC } from "@/components/overlay/look";
 import { usePitLossSetting } from "@/components/overlay/usePitLossSetting";
 import { pitScreen, plannedStopSeconds } from "@/lib/lmuRest";
@@ -49,7 +48,6 @@ export function PitStopWidget({ data, content, accent, t, sample }: WidgetProps)
 
   return (
     <Panel accent={accent} style={{ width: 300 }}>
-      <PanelHeader accent={accent} icon={Timer} title={t("overlays.items.pitstop.title")} />
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 p-3">
         {content.stop !== false && (
           <Stat
@@ -80,7 +78,7 @@ export function PitStopWidget({ data, content, accent, t, sample }: WidgetProps)
         )}
       </div>
       {stop != null && stop >= LONG_STOP_S && content.stop !== false && (
-        <div className="px-3 pb-2 text-[10px] font-semibold" style={{ color: bad }}>
+        <div className="px-3 pb-2.5 text-[13px] font-semibold leading-tight" style={{ color: bad }}>
           {t("overlays.pitstop.longStop")}
         </div>
       )}

@@ -1,0 +1,69 @@
+/**
+ * Questions que l'ingénieur radio n'a pas comprises (D-132), envoyées par l'app à la demande du
+ * pilote. Aucun lien avec un compte : ni installation, ni adresse, ni heure, seulement le jour.
+ * L'app masque déjà les noms ; ici on refuse ce qui ressemble à une adresse ou à un numéro.
+ */
+import { z } from "zod";
+import type { Db } from "./db.js";
+
+/** Phrases non redites depuis : effacées. */
+export const KEEP_DAYS = 365;
+
+const phrase = z
+  .string()
+  .trim()
+  .min(3)
+  .max(140)
+  .transform((s) => s.replace(/\s+/g, " ").toLowerCase())
+  // Caractères de contrôle : jamais dans une phrase dictée.
+  .refine((s) => !/[\u0000-\u001f\u007f<>@]|https?:|www\./.test(s) && (s.match(/\d/g) ?? []).length <= 6);
+
+export const phrasesBatch = z.object({
+  app_version: z.string().regex(/^[\w.+-]{1,40}$/),
+  phrases: z
+    .array(
+      z.object({
+        text: phrase,
+        lang: z.string().regex(/^[a-z]{2}$/),
+        why: z.enum(["none", "wrong"]),
+        n: z.number().int().min(0).max(999),
+        topic: z.string().regex(/^[A-Za-z]{1,40}$/).optional(),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+
+export async function savePhrases(db: Db, batch: z.infer<typeof phrasesBatch>): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const p of batch.phrases) {
+      await tx.query(
+        `insert into missed_phrases (lang, why, phrase, topic, n, app_version) values ($1, $2, $3, $4, $5, $6)
+         on conflict (lang, why, phrase, topic) do update
+           set n = missed_phrases.n + excluded.n, app_version = excluded.app_version, last_day = current_date`,
+        [p.lang, p.why, p.text, p.topic ?? "", p.n, batch.app_version],
+      );
+    }
+    await tx.query("delete from missed_phrases where last_day < current_date - $1::int", [KEEP_DAYS]);
+  });
+}
+
+export interface PhraseRow {
+  id: number;
+  lang: string;
+  why: string;
+  phrase: string;
+  topic: string;
+  n: number;
+  app_version: string;
+  last_day: string;
+}
+
+/** Les plus fréquentes d'abord (page d'administration, commande `phrases`). */
+export function topPhrases(db: Db, limit = 200): Promise<PhraseRow[]> {
+  return db.query<PhraseRow>(
+    `select id::int as id, lang, why, phrase, topic, n, app_version, to_char(last_day, 'YYYY-MM-DD') as last_day
+     from missed_phrases order by n desc, last_day desc, id desc limit $1`,
+    [limit],
+  );
+}

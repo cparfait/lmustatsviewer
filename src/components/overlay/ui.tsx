@@ -5,11 +5,11 @@
  * qu'à son icône de titre et à ses propres repères, jamais à un cadre.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { useOverlayLook } from "./look";
+import { PanelTitleContext, useOverlayLook, type PanelTitle } from "./look";
 
-/** Panneau de base d'un widget. */
+/** Panneau de base d'un widget, avec son titre si le pilote l'a coché. */
 export function Panel({
   className,
   style,
@@ -20,23 +20,21 @@ export function Panel({
   style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
+  const head = useContext(PanelTitleContext);
   return (
     <div className={cn("ov-panel", className)} style={style}>
+      {head && <PanelHeader {...head} />}
       {children}
     </div>
   );
 }
 
 /** En-tête de widget (icône à la couleur du widget + titre neutre). */
-export function PanelHeader({
+function PanelHeader({
   accent,
   icon: Icon,
   title,
-}: {
-  accent: string;
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-}) {
+}: PanelTitle) {
   return (
     <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
       <span style={{ color: accent }}>
@@ -70,27 +68,6 @@ export function VBar({
   );
 }
 
-/** Barre de progression horizontale. */
-export function HBar({
-  value,
-  color,
-  className,
-}: {
-  value: number; // 0..1
-  color: string;
-  className?: string;
-}) {
-  const pct = Math.max(0, Math.min(1, value)) * 100;
-  return (
-    <div className={cn("relative h-2 overflow-hidden rounded bg-white/10", className)}>
-      <div
-        className="absolute bottom-0 left-0 top-0 rounded"
-        style={{ width: `${pct}%`, background: color }}
-      />
-    </div>
-  );
-}
-
 /** Petite statistique label + valeur. */
 export function Stat({
   label,
@@ -105,12 +82,10 @@ export function Stat({
 }) {
   return (
     <div className="flex flex-col">
-      <span className="text-[9px] uppercase tracking-wide text-white/45">
-        {label}
-      </span>
-      <span className="font-mono text-sm font-semibold leading-tight" style={{ color }}>
+      <span className="text-[12px] leading-tight text-white/75">{label}</span>
+      <span className="text-[17px] font-bold leading-tight tabular-nums" style={{ color }}>
         {value}
-        {unit && <span className="ml-0.5 text-[10px] text-white/45">{unit}</span>}
+        {unit && <span className="ml-0.5 text-[12px] font-semibold text-white/75">{unit}</span>}
       </span>
     </div>
   );

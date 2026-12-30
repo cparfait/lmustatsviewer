@@ -78,7 +78,7 @@ export function SetupCompareAiPanel({
     setRemoved(0);
     try {
       const sent = next.length > HISTORY_TAIL + 3 ? [...next.slice(0, 3), ...next.slice(-HISTORY_TAIL)] : next;
-      const text = (await chat(target.provider, target.model, target.apiKey, sent, maxTokens, false, { units: "keep" })).trim();
+      const text = (await chat(target.provider, target.model, target.apiKey, sent, maxTokens, false, { units: "keep", use: "setup" })).trim();
       // Réponse vide : souvent un modèle « à raisonnement » qui a épuisé son budget
       // en réflexion. On le dit plutôt que de laisser le panneau muet.
       if (!text) {

@@ -3,6 +3,7 @@ pub mod deep_link;
 pub mod indexer;
 pub mod config;
 pub mod ai;
+pub mod ai_usage;
 pub mod coach;
 pub mod motec;
 pub mod motec_export;

@@ -1,17 +1,17 @@
 /** Overlay Aides & réglages : répartition de frein, TC / TC cut / TC slip, ABS, limiteur,
  *  plus migration de freinage et régénération lues au garage du jeu, et les crans
  *  réglés au volant publiés par la mémoire du jeu (carto moteur, migration, barres).
- *  Les puces TC/ABS s'allument quand l'aide intervient réellement.
+ *  TC, ABS et limiteur passent en bande pleine quand l'aide intervient réellement.
  *  (Richesse/Turbo/DRS retirés : inutilisés sur LMU.) */
 
 import { useEffect, useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { isTauri, live, type RestSettingBound } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
 import { stepLabel, type StepId } from "@/lib/stepLabels";
 import { stepLabelCar, useStepLabels } from "@/lib/useStepLabelLearning";
 import type { WidgetProps } from "./types";
+import { PANEL_BG, SEMANTIC } from "@/components/overlay/look";
 
 /**
  * Réglages du garage (`getPlayerGarageData`) : relus par l'app toutes les ~5 s en piste
@@ -62,18 +62,11 @@ function Chip({
 }) {
   return (
     <div
-      className="flex flex-col items-center rounded-md px-1.5 py-1.5"
-      style={{ background: on ? `${accent}22` : "rgba(255,255,255,0.05)" }}
+      className="flex min-h-[30px] min-w-0 items-center justify-between gap-1.5 px-2"
+      style={on ? { background: accent, color: PANEL_BG } : { background: "rgba(255,255,255,0.08)" }}
     >
-      <span className="text-[8px] font-medium uppercase tracking-wider text-white/45">
-        {label}
-      </span>
-      <span
-        className="font-mono text-[13px] font-bold leading-tight"
-        style={{ color: on ? accent : "rgba(255,255,255,0.85)" }}
-      >
-        {value}
-      </span>
+      <span className={`min-w-0 text-[12px] font-semibold leading-[13px] ${on ? "" : "text-white/75"}`}>{label}</span>
+      <span className="whitespace-nowrap text-[17px] font-bold leading-none tabular-nums">{value}</span>
     </div>
   );
 }
@@ -122,13 +115,12 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 360 }}>
-      <PanelHeader accent={accent} icon={SlidersHorizontal} title={t("overlays.items.aids.title")} />
-      <div className="grid grid-cols-4 gap-1.5 p-2.5">
+      <div className="grid grid-cols-2 gap-1 p-1">
         {content.bias !== false && (
           <Chip
             label={t("overlays.elements.bias")}
             value={tel && bbRear > 0 ? `${bbFront.toFixed(1)}:${bbRear.toFixed(1)}` : "—"}
-            on={!!tel && bbRear > 0}
+            on={false}
             accent={accent}
           />
         )}
@@ -145,7 +137,7 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
           <Chip
             label="TC CUT"
             value={named("tc_cut", ext?.tc_cut, ext?.tc_cut_max, level(ext?.tc_cut, ext?.tc_cut_max))}
-            on={!!ext && ext.tc_cut > 0}
+            on={false}
             accent={accent}
           />
         )}
@@ -153,7 +145,7 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
           <Chip
             label="TC SLIP"
             value={named("tc_slip", ext?.tc_slip, ext?.tc_slip_max, level(ext?.tc_slip, ext?.tc_slip_max))}
-            on={!!ext && ext.tc_slip > 0}
+            on={false}
             accent={accent}
           />
         )}
@@ -170,12 +162,12 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
             label={t("overlays.elements.limiter")}
             value={tel?.speed_limiter ? "ON" : "OFF"}
             on={!!tel?.speed_limiter}
-            accent="#f59e0b"
+            accent={SEMANTIC.reference}
           />
         )}
         {/* Valeurs du garage (setup chargé), affichées seulement si la voiture les règle. */}
-        {migration && <Chip label={t("overlays.elements.migration")} value={migration} on accent={accent} />}
-        {regen && <Chip label={t("overlays.elements.regen")} value={regen} on accent={accent} />}
+        {migration && <Chip label={t("overlays.elements.migration")} value={migration} on={false} accent={accent} />}
+        {regen && <Chip label={t("overlays.elements.regen")} value={regen} on={false} accent={accent} />}
         {showMap && (
           <Chip label={t("overlays.elements.mapShort")} value={named("motor_map", ext?.motor_map, ext?.motor_map_max, level(ext?.motor_map, ext?.motor_map_max))} on={false} accent={accent} />
         )}

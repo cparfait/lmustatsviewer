@@ -5,8 +5,7 @@
  */
 
 import { useRef } from "react";
-import { Swords } from "lucide-react";
-import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { fmtLap, liveClassColor } from "@/components/overlay/format";
 import { SEMANTIC } from "@/components/overlay/look";
 import type { LiveStanding } from "@/lib/api";
@@ -40,28 +39,21 @@ function Row({
 }) {
   const color = car ? liveClassColor(car.vehicle_class) : null;
   return (
-    <div className="py-1">
-      <div className="flex items-center gap-2">
-        <span className="w-12 text-[10px] uppercase tracking-wide text-white/45">{label}</span>
-        <span className="inline-block h-3 w-1 rounded-sm" style={{ background: color ?? "transparent" }} />
-        <span className="flex-1 truncate text-[12px] font-medium">
-          {car ? car.driver || car.vehicle_name : "—"}
-        </span>
-        {showLast && (
-          <span className="font-mono text-[11px] text-white/60">{fmtLap(car?.last_lap_time ?? 0)}</span>
-        )}
-        <span className="w-12 text-right font-mono text-[12px] font-semibold tabular-nums">
-          {car && gap != null ? gap.toFixed(1) : car ? "1L+" : "—"}
-        </span>
+    <div className="border-l-4 px-2.5 py-2 leading-none tabular-nums" style={{ borderLeftColor: color ?? "rgba(255,255,255,0.4)" }}>
+      <div className="flex items-baseline justify-between text-[13px] text-white/75">
+        <span className="text-[12px] font-semibold">{label}</span>
+        {showLast && car && <span>{fmtLap(car.last_lap_time)}</span>}
+      </div>
+      <div className="mt-1 flex items-baseline gap-2">
+        <span className="min-w-0 flex-1 truncate text-[16px] font-semibold leading-[22px]">{car ? car.driver || car.vehicle_name : "—"}</span>
+        <span className="text-[22px] font-bold">{car && gap != null ? gap.toFixed(1) : car ? "1L+" : "—"}</span>
       </div>
       {trend != null && (
-        <div className="mt-0.5 flex items-center justify-end gap-2 font-mono text-[10px] tabular-nums">
+        <div className="mt-1 flex items-baseline justify-end gap-2 text-[14px] font-semibold">
+          {catchIn != null && <span className="font-normal text-white/75">{t("overlays.elements.catchIn", { count: catchIn })}</span>}
           <span style={{ color: trend < 0 ? SEMANTIC.gain : SEMANTIC.loss }}>
             {trend < 0 ? "▼" : "▲"} {Math.abs(trend).toFixed(2)} {t("overlays.elements.perLap")}
           </span>
-          {catchIn != null && (
-            <span className="text-white/55">{t("overlays.elements.catchIn", { count: catchIn })}</span>
-          )}
         </div>
       )}
     </div>
@@ -97,8 +89,7 @@ export function RivalWidget({ data, content, accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: 380 }}>
-      <PanelHeader accent={accent} icon={Swords} title={t("overlays.items.rival.title")} />
-      <div className="px-3 py-1.5">
+      <div className="divide-y divide-white/10">
         {content.ahead !== false && (
           <Row
             label={t("overlays.elements.ahead")}
@@ -110,7 +101,6 @@ export function RivalWidget({ data, content, accent, t }: WidgetProps) {
             t={t}
           />
         )}
-        <div className="my-1 h-px bg-white/10" />
         {content.behind !== false && (
           <Row
             label={t("overlays.elements.behind")}

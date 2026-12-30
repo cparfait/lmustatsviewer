@@ -36,7 +36,7 @@ export const groqProvider = makeOpenAICompatProvider({
   chatEndpoint: "https://api.groq.com/openai/v1/chat/completions",
   modelsEndpoint: "https://api.groq.com/openai/v1/models",
   // Abaissé à la mi-décembre 2026 (30 req/min et 1 000 req/jour avant).
-  freeTier: { limits: "10 req/min · 100 req/jour · 8 000 tokens/min (par modèle)", recommended: true, perModelQuota: true },
+  freeTier: { limits: "10 req/min · 100 req/jour · 8 000 tokens/min (par modèle)", recommended: true, perModelQuota: true, quota: { calls: 100, per: "day" } },
   // 7 000 tokens en entrée par minute (refus réel du 2026-12-30). Une demande de 19 219
   // caractères en fait 6 674 ; marge gardée pour un texte plus dense en chiffres.
   maxInputChars: 17_000,
@@ -123,7 +123,7 @@ export const cohereProvider = makeOpenAICompatProvider({
   name: "Cohere",
   chatEndpoint: "https://api.cohere.ai/compatibility/v1/chat/completions",
   modelsEndpoint: "https://api.cohere.ai/compatibility/v1/models",
-  freeTier: { limits: "20 req/min · 1 000 appels/mois", nonCommercial: true },
+  freeTier: { limits: "20 req/min · 1 000 appels/mois", nonCommercial: true, quota: { calls: 1000, per: "month" } },
   maxOutput: cohereMaxOutput,
   keyUrl: "https://dashboard.cohere.com/api-keys",
   fallbackModels: [

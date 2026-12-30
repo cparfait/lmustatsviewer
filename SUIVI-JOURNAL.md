@@ -3,6 +3,80 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (overlays, titres au choix) — Case « Titre » et légende d'Écart par virage (D-130)
+
+- 📋 Cris : « on n'a plus de titre, c'est mieux ? », puis « Oui, ajoute-les ».
+- ✅ Case « Titre » dans les réglages de chaque widget, décochée par défaut. Un seul endroit : `withTitle` (`widgets/index.ts`), affiché par `Panel`.
+- ✅ Les dix widgets qui avaient gardé leur titre (Radar, Radio, Chat, Carte du circuit, Arrêt au stand, G-Force…) suivent la même règle. La case « En-tête » du Chat est remplacée par « Titre ».
+- ✅ Écart par virage : légende fixe « sur ton record du circuit » sous le chiffre, pour ne pas le confondre avec Delta ou Secteurs.
+- ℹ️ Un titre coché ajoute 33 px de haut : dans un profil tout fait, il peut toucher le widget du dessous. Hauteurs prévues ajustées sans titre.
+- ✅ Contrôles : `npm test` 41 685 (27 de plus), `test:regressions` 0 réponse changée, typage et style propres ; les 27 widgets regardés avec et sans titre, aucun texte coupé dans les 10 langues.
+- ⏳ Rien de commité, pas essayé en jeu.
+
+**Prochaine étape** : essai en jeu.
+
+### 2026-12-30 (overlays, derniers petits textes) — Tous les widgets lisibles, avant / après regardé (D-130)
+
+- 📋 Demandes de Cris : « Termine-les », « tu feras un avant après pour voir si c'est vraiment mieux », puis « je préfère le trait coloré pour la télémétrie ».
+- ✅ Agrandis : Météo, Rival, Delta, Arrêt au stand, Séance, Voies par classe, Aides et réglages, Carte du circuit, repère de freinage, notes de piste, lever de pied. Plus aucun texte sous 12 px, hors pastille de gomme (11 px).
+- ✅ Avant / après de 20 widgets avec les mêmes données d'exemple : plus lisible partout. Gain faible pour G-Force, Carte du circuit et Arrêt au stand. Classement nettement plus haut, Rival un peu.
+- ✅ Défauts vus grâce à la comparaison, corrigés : Aides trop haut (deux colonnes, nom et valeur sur une ligne), « Hypercar » coupé, « S1 » rogné au bord de la carte.
+- ✅ Télémétrie : la barre de régime reprend son dégradé d'avant, rouge en zone rouge.
+- ✅ Contrôles : `npm test`, `test:regressions` (0 réponse changée), typage et style propres ; aucun texte coupé dans les 10 langues pour les huit widgets mesurés.
+- ⏳ Rien de commité, pas essayé en jeu. Les titres des widgets ont été retirés pour gagner de la place : Cris s'interroge, à trancher.
+
+**Prochaine étape** : décider pour les titres, puis essai en jeu.
+
+### 2026-12-30 (overlays, quatre widgets de plus) — Télémétrie, Tours du relais, Trafic, Écart par virage (D-130)
+
+- 📋 Demande de Cris : « Oui, continue » (S1, S2, S3 décochés par défaut, puis ces quatre widgets).
+- ✅ Direction de course : S1, S2, S3 décochés par défaut, faute de donnée fiable. Les réglages d'avant le nouveau style suivent, une seule fois (`upgradeStored`).
+- ✅ Télémétrie : vitesse, rapport et trace agrandis. La barre de régime est blanche, rouge en zone rouge.
+- ✅ Tours du relais : moyenne en tête, à place fixe. Le meilleur tour du relais est en vert : le violet reste réservé au meilleur de la séance.
+- ✅ Trafic : une voiture par bloc, nom et nombre de tours en grand.
+- ✅ Écart par virage : écart en grand, trois décimales partout, comme Secteurs.
+- ✅ Profil Endurance : Pneus descendu, un relais long pouvait le recouvrir.
+- ✅ Contrôles : `npm test` 41 658, `test:regressions` 0 réponse changée, typage propre ; rendu regardé avec des données d'exemple, 10 langues.
+- ⏳ Rien de commité, pas essayé en jeu. Il reste 9 textes en 9 ou 10 px : Météo, Rival, Delta, Arrêt au stand, Séance, Voies par classe.
+
+**Prochaine étape** : ces 9 textes, puis essai en jeu.
+
+### 2026-12-30 (utilisation de l'IA, questions non comprises) — Compteur, historique et envoi volontaire (D-132)
+
+- 📋 Demandes de Cris : « un compteur de crédits / tokens, un historique », ne compter que LMU Stats Viewer, puis « fais l'option d'envoi des phrases non comprises pour améliorer l'app ».
+- ✅ Configuration › Coach IA › Utilisation et coût : demandes, tokens, coût estimé et reste gratuit, par service et modèle, puis jour par jour. Tout reste sur le PC.
+- ✅ Configuration › Ingénieur : liste des questions non comprises. Le pilote dit ce qu'il demandait (retenu ensuite), efface, ou envoie. Envoi automatique coupé par défaut.
+- ✅ Serveur : `POST /api/v1/phrases`, sans jeton (migration 16), lecture sur `/cris` et par `admin.js phrases`. **Pas encore mis en ligne.**
+- ✅ Contrôles : `npm test` 41 657, `test:regressions` 0 réponse changée, `cargo test` 536, tests du serveur 133, typage et style propres ; les deux blocs et la page `/cris` regardés dans un navigateur avec des données d'exemple.
+- ⏳ Rien de commité. Pas essayé dans l'app installée ni en jeu ; aucun vrai appel à une IA avec le compteur.
+
+**Prochaine étape** : mettre le serveur à jour avant de publier l'app (sinon l'envoi échoue), puis essai en jeu avec Groq.
+
+### 2026-12-30 (overlays, Drapeaux et Dégâts) — Bandes pleines et textes lisibles (D-130)
+
+- 📋 Demandes de Cris : « Continue », puis pour le drapeau « une bande de la couleur avec le texte à l'intérieur, découpé avec la couleur du fond ».
+- ✅ Direction de course : drapeau en bande pleine (vert, jaune, bleu), texte à la couleur du panneau (`PANEL_BG`). Voitures lentes, retour en piste, limite des stands et limites de piste agrandis.
+- ✅ Dégâts : carrosserie et pneus en tête, crevaisons par roue, moteur, eau et huile, chocs. Neutre tant que tout va bien.
+- ✅ Sans donnée du jeu, un tiret au lieu de « Vert » ou « Aucun ».
+- ✅ `Stat` (brique commune) agrandie : Séance, G-Force et Arrêt au stand en profitent. `HBar`, plus utilisée, retirée.
+- ℹ️ Les cases S1, S2, S3 ne passent jamais au jaune : aucune source fiable dans le jeu (`sectorFlags.ts`, `SUIVI.md` §7). Inchangé.
+- ✅ Contrôles : `npm test` 41 571, `test:regressions` 0 réponse changée, typage propre ; rendu regardé avec des données d'exemple, 10 langues.
+- ⏳ Rien de commité, pas essayé en jeu. Il reste 23 textes en 9 ou 10 px dans 10 widgets.
+
+**Prochaine étape** : essai en jeu, puis Télémétrie, Tours du relais, Trafic et Écart par virage.
+
+### 2026-12-30 (overlays, Carburant et Pneus) — Les deux widgets refaits pour se lire en roulant (D-130)
+
+- 📋 Demande de Cris : « Refais-les », après le constat des textes trop petits.
+- ✅ Carburant : tours restants en grand sur la ressource qui s'épuise en premier, et quand s'arrêter. Carburant et énergie côte à côte, la ressource limitante en évidence.
+- ✅ Pneus : température en grand dans la couleur de la fenêtre du pneu, barre de gomme restante (seuils de la page Live), pression et freins lisibles.
+- ✅ « À ajouter : OK » n'est plus vert quand l'énergie ne permet pas de finir.
+- ℹ️ Calculs, données et cases à cocher inchangés. Plus aucun texte sous 12 px, hors pastille de gomme (11 px). Hauteurs des profils tout faits ajustées.
+- ✅ Contrôles : `npm test` 41 571, `test:regressions` 0 réponse changée, typage et style propres ; rendu regardé avec des données d'exemple, 10 langues, unités métriques et impériales.
+- ⏳ Pas essayé en jeu. Il reste 40 textes en 9 ou 10 px dans les autres widgets.
+
+**Prochaine étape** : essai en jeu, puis même travail sur les autres widgets aux textes trop petits.
+
 ### 2026-12-30 (IA payantes, coûts) — Tableau des coûts juste chez Mistral et DeepSeek, et daté
 
 - 📋 Demandes de Cris : « Corrige le tableau », puis « mets une date pour le tableau car les prix changent vite ».

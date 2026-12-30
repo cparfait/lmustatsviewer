@@ -1,8 +1,7 @@
 /** Overlay G-Force : cercle de friction (accélérations long./lat.) + pic + commandes. */
 
 import { useEffect, useRef } from "react";
-import { Orbit } from "lucide-react";
-import { Panel, PanelHeader, Stat, VBar } from "@/components/overlay/ui";
+import { Panel, Stat, VBar } from "@/components/overlay/ui";
 import type { WidgetProps } from "./types";
 import { SEMANTIC } from "@/components/overlay/look";
 
@@ -50,7 +49,6 @@ export function GForceWidget({ data, content, accent, t }: WidgetProps) {
 
   return (
     <Panel accent={accent} style={{ width: SIZE + 16 }}>
-      <PanelHeader accent={accent} icon={Orbit} title={t("overlays.items.gforce.title")} />
       <div className="p-2">
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="aspect-square w-full">
           <circle cx={c} cy={c} r={R} fill="rgba(255,255,255,0.03)" stroke={`${accent}55`} strokeWidth={1} />
@@ -68,7 +66,7 @@ export function GForceWidget({ data, content, accent, t }: WidgetProps) {
         </svg>
 
         {content.values !== false && (
-          <div className="mt-2 grid grid-cols-3 gap-x-2">
+          <div className="mt-2 flex justify-between gap-x-2 whitespace-nowrap">
             <Stat label="LAT" value={`${Math.abs(gLat).toFixed(1)}`} unit="g" />
             <Stat label="LON" value={`${Math.abs(gLon).toFixed(1)}`} unit="g" />
             <Stat label={t("overlays.elements.peak")} value={`${peakRef.current.toFixed(1)}`} unit="g" color="#fbbf24" />

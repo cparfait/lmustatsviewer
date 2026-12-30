@@ -83,6 +83,9 @@ export interface OverlayElement {
   default?: boolean;
 }
 
+/** Case « Titre » (icône et nom du widget), commune à tous les widgets, décochée par défaut. */
+export const TITLE_KEY = "title";
+
 /** Famille d'un overlay (regroupement de la page Overlays et de « Ajouter »). */
 export type OverlayFamily = "timing" | "race" | "car" | "strategy";
 
@@ -113,7 +116,7 @@ export interface OverlayDef {
  *   overlays.items.<id>.title / .desc / .tip
  *   overlays.elements.<key>
  */
-export const OVERLAY_DEFS: OverlayDef[] = [
+const DEFS: OverlayDef[] = [
   // ── ① Chrono & performance ────────────────────────────────────────────────
   {
     id: "delta",
@@ -281,7 +284,8 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     // retour en piste : seulement quand ça sert (mêmes seuils que l'ingénieur).
     elements: [
       { key: "banner" },
-      { key: "sectors" },
+      // Aucune donnée fiable du jeu pour les jaunes par secteur (sectorFlags.ts).
+      { key: "sectors", default: false },
       { key: "trackLimits" },
       { key: "startLights" },
       { key: "pitSpeed" },
@@ -334,7 +338,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultX: 40,
     defaultY: 560,
     width: 360,
-    elements: [{ key: "chatHeader" }, { key: "chatFade" }],
+    elements: [{ key: "chatFade" }],
     // Nombre de messages affichés (les plus récents).
     rows: { default: 5, min: 2, max: 12, step: 1 },
   },
@@ -544,6 +548,12 @@ export const OVERLAY_DEFS: OverlayDef[] = [
   },
 ];
 
+/** Tous les overlays, la case « Titre » en tête de leurs éléments. */
+export const OVERLAY_DEFS: OverlayDef[] = DEFS.map((d) => ({
+  ...d,
+  elements: [{ key: TITLE_KEY, default: false }, ...d.elements],
+}));
+
 // ── Profils prêts à l'emploi ─────────────────────────────────────────────────
 
 export type OverlayPresetId = "race" | "endurance" | "quali" | "stream";
@@ -580,18 +590,18 @@ export const PRESET_HEIGHTS: Partial<Record<OverlayId, number>> = {
   standings: 450,
   relative: 220,
   delta: 150,
-  cornerdelta: 125,
+  cornerdelta: 230,
   sectors: 240,
   fuel: 218,
-  flags: 170,
-  radar: 240,
-  dashboard: 210,
-  stintlaps: 230,
-  tyres: 304,
+  flags: 220,
+  radar: 210,
+  dashboard: 228,
+  stintlaps: 328,
+  tyres: 280,
   radio: 160,
   weather: 160,
   telemetry: 150,
-  trackmap: 365,
+  trackmap: 335,
 };
 
 const M = 24; // marge au bord de l'écran
@@ -620,7 +630,7 @@ const PRESET_LAYOUTS: Record<OverlayPresetId, Partial<Record<OverlayId, PresetSl
     dashboard: slot("c", "b", M, 0),
     fuel: slot("r", "t"),
     stintlaps: slot("r", "t", 250),
-    tyres: slot("r", "t", 496),
+    tyres: slot("r", "t", 586),
     weather: slot("r", "b"),
   },
   quali: {

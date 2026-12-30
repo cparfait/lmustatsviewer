@@ -1584,6 +1584,27 @@ fn server_err(code: u16, v: &Value) -> AppError {
     AppError::Internal(format!("serveur : HTTP {code} {what}").trim().to_string())
 }
 
+/// Questions que l'ingénieur n'a pas comprises (D-132), envoyées quand le pilote le demande.
+/// Volontairement sans jeton, ni celui du partage ni celui de lecture : le serveur ne peut pas
+/// savoir de qui viennent les phrases.
+#[tauri::command]
+pub async fn community_send_phrases(phrases: Value, db: State<'_, DbState>) -> Result<(), AppError> {
+    let base = api_base(&db)?;
+    let raw = json!({ "app_version": env!("CARGO_PKG_VERSION"), "phrases": phrases }).to_string();
+    let resp = client(&base)?
+        .post(format!("{base}/phrases"))
+        .header("content-type", "application/json")
+        .header("content-digest", content_digest(raw.as_bytes()))
+        .body(raw)
+        .send()
+        .await
+        .map_err(net_err)?;
+    match resp.status().as_u16() {
+        204 => Ok(()),
+        code => Err(server_err(code, &resp.json().await.unwrap_or(Value::Null))),
+    }
+}
+
 /// Déclare la table de crans apprise pour une voiture (donnée du jeu : texte du garage par
 /// index). `false` si le partage n'est pas permis (rien n'est envoyé).
 #[tauri::command]

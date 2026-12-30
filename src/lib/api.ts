@@ -1755,6 +1755,34 @@ export const ai = {
   deleteNote: (id: number) => invoke<void>("coach_note_delete", { id }),
 };
 
+/** Utilisation du Coach IA, un cumul par jour, service, modèle et usage (`lib/ai/usage.ts`). */
+export interface AiUsageRow {
+  /** Jour du PC, « 2026-12-30 ». */
+  day: string;
+  provider: string;
+  model: string;
+  kind: string;
+  /** Réponses reçues. */
+  calls: number;
+  /** Demandes refusées ou sans réponse. */
+  failed: number;
+  tokens_in: number;
+  tokens_out: number;
+  /** Réponses dont les tokens sont estimés (le service ne les donne pas). */
+  estimated: number;
+  usd: number;
+  /** Réponses sans prix connu, donc absentes de `usd`. */
+  unpriced: number;
+}
+
+export const aiUsage = {
+  /** S'ajoute au cumul du jour. */
+  add: (row: AiUsageRow) => invoke<void>("ai_usage_add", { row }),
+  /** Du plus récent au plus ancien. */
+  list: () => invoke<AiUsageRow[]>("ai_usage_list"),
+  clear: () => invoke<void>("ai_usage_clear"),
+};
+
 // ─── Coach par virage : références denses v2 (COACH-LIVE-SPEC.md §3) ────────
 
 /** Fenêtre de virage d'une référence (bornes curvilignes + métriques cibles). */
@@ -2477,6 +2505,9 @@ function notifyCommunityFlag(s: CommunityStatus): CommunityStatus {
 }
 
 export const community = {
+  /** Questions non comprises, sans compte ni identifiant (D-132). Sur demande du pilote seulement. */
+  sendPhrases: (phrases: { text: string; lang: string; why: string; n: number; topic?: string }[]) =>
+    invoke<void>("community_send_phrases", { phrases }),
   status: () => invoke<CommunityStatus>("community_status"),
   /** JSON lisible de ce qui partirait pour la session la plus récente ("" si aucune). */
   preview: () => invoke<string>("community_preview"),

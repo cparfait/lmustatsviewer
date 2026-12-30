@@ -1,10 +1,13 @@
-/** Overlay Damage : dégâts carrosserie, impacts, usure pneus, crevaisons, moteur. */
+/**
+ * Overlay Dégâts : carrosserie et gomme restante en tête, puis crevaisons, moteur et chocs.
+ * Tout reste neutre tant que la voiture va bien : une couleur signale un problème.
+ */
 
 import { unitNum } from "@/lib/units";
-import { AlertTriangle } from "lucide-react";
-import { Panel, PanelHeader, HBar, Stat } from "@/components/overlay/ui";
+import { Panel } from "@/components/overlay/ui";
 import { wheelLabels } from "@/components/overlay/format";
 import type { WidgetProps } from "./types";
+import { PANEL_BG, SEMANTIC } from "@/components/overlay/look";
 
 /** Traduit une magnitude d'impact en niveau (null = aucun). */
 function severity(
@@ -13,9 +16,26 @@ function severity(
   t2: number,
 ): { key: string; color: string } | null {
   if (mag <= 0) return null;
-  if (mag < t1) return { key: "impactLight", color: "#4ade80" };
-  if (mag < t2) return { key: "impactMedium", color: "#f59e0b" };
-  return { key: "impactHeavy", color: "#ef4444" };
+  if (mag < t1) return { key: "impactLight", color: "#fff" };
+  if (mag < t2) return { key: "impactMedium", color: SEMANTIC.reference };
+  return { key: "impactHeavy", color: SEMANTIC.loss };
+}
+
+/** Libellé, valeur en grand (un peu moins si c'est un mot, `text`) et barre éventuelle. */
+function Cell({ label, value, color, pct, text }: { label: string; value: string; color?: string; pct?: number; text?: boolean }) {
+  return (
+    <div className="min-w-0 flex-1 px-3 py-2">
+      <div className="truncate text-[12px] font-semibold leading-[14px] text-white/75">{label}</div>
+      <div className={`mt-1 truncate font-bold leading-[22px] ${text ? "text-[16px]" : "text-[20px]"}`} style={{ color }}>
+        {value}
+      </div>
+      {pct != null && (
+        <div className="mt-1 h-1 bg-white/15">
+          <div className="h-full" style={{ width: `${Math.min(1, Math.max(0, pct)) * 100}%`, background: color ?? "rgba(255,255,255,0.85)" }} />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function DamageWidget({ data, content, accent, t }: WidgetProps) {
@@ -35,49 +55,56 @@ export function DamageWidget({ data, content, accent, t }: WidgetProps) {
   const impactSev = severity(impactMag, 2000, 20000);
   const totalSev = severity(accumImpact, 10000, 100000);
 
+  // Mêmes seuils que le widget Pneus et la page Live.
+  const wearColor = !wheels ? undefined : avgWear < 30 ? SEMANTIC.loss : avgWear < 60 ? SEMANTIC.reference : undefined;
+  const hits = [
+    { label: t("overlays.elements.impact"), sev: impactSev, raw: impactMag, known: !!tel },
+    // Cumul des chocs de la course.
+    { label: t("overlays.elements.totalImpact"), sev: totalSev, raw: accumImpact, known: !!data.extended },
+  ];
+
   return (
     <Panel accent={accent} style={{ width: 320 }}>
-      <PanelHeader accent={accent} icon={AlertTriangle} title={t("overlays.items.damage.title")} />
-      <div className="space-y-2.5 p-3">
-        {content.bodywork !== false && (
-          <div>
-            <div className="mb-1 flex justify-between text-[10px] text-white/50">
-              <span>{t("overlays.elements.bodywork")}</span>
-              <span className="font-mono">{Math.round(dmg * 100)}%</span>
-            </div>
-            <HBar value={dmg} color={dmg > 0.3 ? "#ef4444" : "#f59e0b"} />
-          </div>
-        )}
-        {content.tyreWear !== false && (
-          <div>
-            <div className="mb-1 flex justify-between text-[10px] text-white/50">
-              <span>{t("overlays.elements.tyreWear")}</span>
-              <span className="font-mono">{Math.round(avgWear)}%</span>
-            </div>
-            <HBar value={avgWear / 100} color="#22c55e" />
+      <div className="divide-y divide-white/10 leading-none tabular-nums">
+        {(content.bodywork !== false || content.tyreWear !== false) && (
+          <div className="flex divide-x divide-white/10">
+            {content.bodywork !== false && (
+              <Cell
+                label={t("overlays.elements.bodywork")}
+                value={tel ? `${Math.round(dmg * 100)}%` : "—"}
+                color={dmg > 0.3 ? SEMANTIC.loss : dmg > 0 ? SEMANTIC.reference : undefined}
+                pct={dmg}
+              />
+            )}
+            {content.tyreWear !== false && (
+              <Cell
+                label={t("overlays.elements.tyreWear")}
+                value={wheels ? `${Math.round(avgWear)}%` : "—"}
+                color={wearColor}
+                pct={avgWear / 100}
+              />
+            )}
           </div>
         )}
 
-        {/* Crevaisons / roues détachées : pastille rouge par roue concernée. */}
+        {/* Crevaisons / roues détachées : case rouge par roue concernée. */}
         {content.punctures !== false && wheels && (
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] text-white/50">
-              {t("overlays.elements.punctures")}
-            </span>
-            <div className="flex gap-1.5">
+          <div className="px-3 py-2">
+            <div className="text-[12px] font-semibold text-white/75">{t("overlays.elements.punctures")}</div>
+            <div className="mt-1.5 grid grid-cols-4 gap-1">
               {wheels.map((w, i) => {
                 const bad = w.flat || w.detached;
                 return (
                   <span
                     key={i}
-                    title={wheelL[i]}
-                    className="grid h-5 w-9 place-items-center rounded text-[9px] font-bold"
+                    className="py-1.5 text-center text-[14px] font-bold"
                     style={{
-                      background: bad ? "#ef4444" : "rgba(255,255,255,0.08)",
-                      color: bad ? "#000" : "rgba(255,255,255,0.45)",
+                      background: bad ? SEMANTIC.loss : "rgba(255,255,255,0.08)",
+                      color: bad ? PANEL_BG : "rgba(255,255,255,0.75)",
                     }}
                   >
-                    {w.detached ? "✕" : wheelL[i]}
+                    {w.detached ? "✕ " : ""}
+                    {wheelL[i]}
                   </span>
                 );
               })}
@@ -85,77 +112,41 @@ export function DamageWidget({ data, content, accent, t }: WidgetProps) {
           </div>
         )}
 
-        {/* Moteur : surchauffe (signal le plus proche d'un souci moteur) + temps. */}
+        {/* Moteur : surchauffe (signal le plus proche d'un souci moteur) + températures. */}
         {content.engine !== false && (
-          <div className="flex items-center justify-between border-t border-white/10 pt-2">
-            <Stat
-              label={t("overlays.elements.engine")}
-              value={
-                overheating
-                  ? t("overlays.damage.overheating")
-                  : t("overlays.damage.ok")
-              }
-              color={overheating ? "#ef4444" : "#4ade80"}
-            />
-            <div className="flex gap-3 text-right">
-              <Stat
-                label={t("overlays.damage.water")}
-                value={tel ? `${unitNum("temp", tel.water_temp)}°` : "—"}
-                color={tel && tel.water_temp > 110 ? "#f87171" : undefined}
-              />
-              <Stat
-                label={t("overlays.damage.oil")}
-                value={tel ? `${unitNum("temp", tel.oil_temp)}°` : "—"}
-                color={tel && tel.oil_temp > 130 ? "#f87171" : undefined}
+          <div className="flex divide-x divide-white/10">
+            <div className="min-w-0 flex-[3]">
+              <Cell
+                text
+                label={t("overlays.elements.engine")}
+                value={!tel ? "—" : overheating ? t("overlays.damage.overheating") : t("overlays.damage.ok")}
+                color={overheating ? SEMANTIC.loss : undefined}
               />
             </div>
+            <Cell
+              label={t("overlays.damage.water")}
+              value={tel ? `${unitNum("temp", tel.water_temp)}°` : "—"}
+              color={tel && tel.water_temp > 110 ? SEMANTIC.loss : undefined}
+            />
+            <Cell
+              label={t("overlays.damage.oil")}
+              value={tel ? `${unitNum("temp", tel.oil_temp)}°` : "—"}
+              color={tel && tel.oil_temp > 130 ? SEMANTIC.loss : undefined}
+            />
           </div>
         )}
 
         {content.impact !== false && (
-          <div className="space-y-1.5 border-t border-white/10 pt-2">
-            {/* Dernier impact (sévérité) */}
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wide text-white/45">
-                {t("overlays.elements.impact")}
-              </span>
-              <div className="flex items-baseline gap-1.5">
-                <span
-                  className="font-mono text-sm font-semibold"
-                  style={{ color: impactSev?.color ?? "rgba(255,255,255,0.45)" }}
-                >
-                  {impactSev
-                    ? t(`overlays.damage.${impactSev.key}`)
-                    : t("overlays.damage.impactNone")}
+          <div className="space-y-2 px-3 py-2">
+            {hits.map((h) => (
+              <div key={h.label} className="flex items-baseline justify-between gap-2">
+                <span className="text-[13px] text-white/75">{h.label}</span>
+                <span className="text-[16px] font-bold" style={{ color: h.sev?.color ?? "rgba(255,255,255,0.75)" }}>
+                  {h.raw > 0 && <span className="mr-2 text-[12px] font-normal text-white/70">{Math.round(h.raw)}</span>}
+                  {h.known ? t(`overlays.damage.${h.sev?.key ?? "impactNone"}`) : "—"}
                 </span>
-                {impactMag > 0 && (
-                  <span className="font-mono text-[9px] text-white/30">
-                    {Math.round(impactMag)}
-                  </span>
-                )}
               </div>
-            </div>
-            {/* Total cumulé des impacts de la course (niveau texte) */}
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wide text-white/45">
-                {t("overlays.elements.totalImpact")}
-              </span>
-              <div className="flex items-baseline gap-1.5">
-                <span
-                  className="font-mono text-sm font-semibold"
-                  style={{ color: totalSev?.color ?? "rgba(255,255,255,0.45)" }}
-                >
-                  {totalSev
-                    ? t(`overlays.damage.${totalSev.key}`)
-                    : t("overlays.damage.impactNone")}
-                </span>
-                {accumImpact > 0 && (
-                  <span className="font-mono text-[9px] text-white/30">
-                    {Math.round(accumImpact)}
-                  </span>
-                )}
-              </div>
-            </div>
+            ))}
           </div>
         )}
       </div>

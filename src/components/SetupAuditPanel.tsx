@@ -120,7 +120,7 @@ export function SetupAuditPanel({
         style,
         lang: i18n.language,
       });
-      const raw = await chat(target.provider, target.model, target.apiKey, messages, 1200, false, { json: true, units: "keep" });
+      const raw = await chat(target.provider, target.model, target.apiKey, messages, 1200, false, { json: true, units: "keep", use: "setup" });
       const parsed = parseAuditReply(raw, settings, complaint.trim() ? MAX_AUDIT_CHANGES : MAX_GENERAL_CHANGES);
       if (!parsed) {
         toastError(t("lab.audit.unreadable"));

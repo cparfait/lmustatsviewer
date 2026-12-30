@@ -3,6 +3,28 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (lanceur d'outils) — DisplayMagician, TinyPedal et autres outils connus
+
+- 📋 Demandes de Cris : « ajoute DisplayMagician à la liste », puis « ajoute TinyPedal et les outils de simracing les plus connus ».
+- ✅ Configuration › Le jeu et moi › lanceur : neuf outils proposés en plus d'OpenKneeboard, SimHub, Crew Chief et Ollama : DisplayMagician, TinyPedal, MOZA Pit House, FanaLab, OBS Studio, VoiceAttack, JoyToKey, Virtual Desktop Streamer, Pimax Play.
+- ✅ TinyPedal n'a pas d'installateur : cherché dans C:\, le dossier personnel, Bureau, Documents et Téléchargements (`find_portable`). Ailleurs : bouton « Ajouter un programme ».
+- ✅ Détection en parallèle (`detect_known`) : 0,6 s sur le PC de Cris, 8 outils trouvés.
+- ❌ SimPro Manager : exige l'administrateur, l'app ne lance jamais avec élévation. Simucube : programme et dossier non confirmés.
+- ⚠️ MOZA Pit House, FanaLab, VoiceAttack, Virtual Desktop Streamer : chemins relevés en ligne, pas essayés sur un PC qui les a.
+- ✅ `.gitignore` : images et dossiers de livrées, fichiers de lancement local.
+- ⏳ Lancement avec le jeu pas essayé.
+
+**Prochaine étape** : essai en jeu.
+
+### 2026-12-30 (questions non comprises, seuil) — 55 % pour toutes les phrases ; zbus et zvariant à jour (D-132)
+
+- 📋 Cris : « il faut un seuil en pourcentage non, pour ne pas tout envoyer ? », puis « Mets-les à jour » (les deux dépendances).
+- ✅ Le seuil de 55 % de la dictée ne couvrait ni les réponses à côté, ni les phrases de 2 mots. `heardWell` l'applique partout : sous 55 %, la phrase n'entre pas dans la liste, donc n'est jamais envoyée.
+- ⚠️ Parakeet ne donne pas de confiance : aucun seuil possible avec ce moteur, ses phrases restent gardées.
+- ✅ `Cargo.lock` : zbus 5.19.2, zvariant 5.15.2 (RUSTSEC-2026-0740 et 0741, Linux seulement, bloquaient la CI donc la prochaine sortie).
+
+**Prochaine étape** : essai en jeu (une phrase bizarre, Coach IA coupé), envoi, puis lecture sur `/cris`.
+
 ### 2026-12-30 (overlays, titres au choix) — Case « Titre » et légende d'Écart par virage (D-130)
 
 - 📋 Cris : « on n'a plus de titre, c'est mieux ? », puis « Oui, ajoute-les ».

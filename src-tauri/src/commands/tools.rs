@@ -685,7 +685,8 @@ struct KnownSpec {
     id: &'static str,
     name: &'static str,
     exe: &'static str,
-    /// Chemins relatifs aux dossiers Program Files / Programs.
+    /// Chemins relatifs aux dossiers Program Files / Programs ; vide = outil sans
+    /// installateur, cherché par `find_portable`.
     rel: &'static [&'static str],
     /// Texte cherché dans les entrées de désinstallation du registre.
     needle: &'static str,
@@ -693,7 +694,9 @@ struct KnownSpec {
     radio_engineer: bool,
 }
 
-const KNOWN: [KnownSpec; 4] = [
+// Un outil qui exige l'administrateur (SimPro Manager) n'a pas sa place ici : l'app lance
+// sans élévation, l'ajout échouerait toujours.
+const KNOWN: &[KnownSpec] = &[
     KnownSpec {
         id: "openkneeboard",
         name: "OpenKneeboard",
@@ -717,6 +720,82 @@ const KNOWN: [KnownSpec; 4] = [
         rel: &[r"Britton IT Ltd\CrewChiefV4\CrewChiefV4.exe"],
         needle: "CrewChief",
         radio_engineer: true,
+    },
+    // Profils d'écrans (triple écran, écran seul…), utiles avant de lancer le jeu.
+    KnownSpec {
+        id: "displaymagician",
+        name: "DisplayMagician",
+        exe: "DisplayMagician.exe",
+        rel: &[r"DisplayMagician\DisplayMagician.exe"],
+        needle: "DisplayMagician",
+        radio_engineer: false,
+    },
+    // Archive à décompresser où l'on veut : cherchée par `find_portable`.
+    KnownSpec {
+        id: "tinypedal",
+        name: "TinyPedal",
+        exe: "tinypedal.exe",
+        rel: &[],
+        needle: "TinyPedal",
+        radio_engineer: false,
+    },
+    // Logiciels des bases, volants et pédales.
+    KnownSpec {
+        id: "mozapithouse",
+        name: "MOZA Pit House",
+        exe: "MOZA Pit House.exe",
+        rel: &[r"MOZA Pit House\MOZA Pit House.exe"],
+        needle: "MOZA Pit House",
+        radio_engineer: false,
+    },
+    KnownSpec {
+        id: "fanalab",
+        name: "FanaLab",
+        exe: "FanaLab.exe",
+        rel: &[r"Fanatec\FanaLab\Control\FanaLab.exe"],
+        needle: "FanaLab",
+        radio_engineer: false,
+    },
+    // Diffusion, commandes et casques VR.
+    KnownSpec {
+        id: "obs",
+        name: "OBS Studio",
+        exe: "obs64.exe",
+        rel: &[r"obs-studio\bin\64bit\obs64.exe"],
+        needle: "OBS Studio",
+        radio_engineer: false,
+    },
+    KnownSpec {
+        id: "voiceattack",
+        name: "VoiceAttack",
+        exe: "VoiceAttack.exe",
+        rel: &[r"VoiceAttack\VoiceAttack.exe", r"Steam\steamapps\common\VoiceAttack\VoiceAttack.exe"],
+        needle: "VoiceAttack",
+        radio_engineer: false,
+    },
+    KnownSpec {
+        id: "joytokey",
+        name: "JoyToKey",
+        exe: "JoyToKey.exe",
+        rel: &[r"JoyToKey\JoyToKey.exe"],
+        needle: "JoyToKey",
+        radio_engineer: false,
+    },
+    KnownSpec {
+        id: "virtualdesktop",
+        name: "Virtual Desktop Streamer",
+        exe: "VirtualDesktop.Streamer.exe",
+        rel: &[r"Virtual Desktop Streamer\VirtualDesktop.Streamer.exe"],
+        needle: "Virtual Desktop Streamer",
+        radio_engineer: false,
+    },
+    KnownSpec {
+        id: "pimaxplay",
+        name: "Pimax Play",
+        exe: "PimaxClient.exe",
+        rel: &[r"Pimax\PimaxClient\pimaxui\PimaxClient.exe"],
+        needle: "PimaxPlay",
+        radio_engineer: false,
     },
     // IA locale du Coach IA (installée par utilisateur dans %LOCALAPPDATA%\Programs).
     KnownSpec {
@@ -799,19 +878,56 @@ fn find_in_uninstall(_spec: &KnownSpec) -> Option<PathBuf> {
     None
 }
 
+/// Dossiers où l'on décompresse d'ordinaire un outil sans installateur.
+fn portable_dirs() -> Vec<PathBuf> {
+    let mut dirs = vec![PathBuf::from(r"C:\")];
+    for var in ["USERPROFILE", "OneDrive"] {
+        if let Some(home) = std::env::var_os(var).map(PathBuf::from) {
+            dirs.extend(["Desktop", "Documents", "Downloads"].map(|d| home.join(d)));
+            dirs.push(home);
+        }
+    }
+    dirs
+}
+
+/// Outil sans installateur : `<dossier>\TinyPedal…\tinypedal.exe`, ou un niveau plus bas
+/// (l'archive contient déjà un dossier). Plusieurs versions : la plus récente.
+fn find_portable(spec: &KnownSpec, dirs: &[PathBuf]) -> Option<PathBuf> {
+    let needle = spec.needle.to_lowercase();
+    dirs.iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flat_map(|entries| entries.flatten())
+        .filter(|e| e.file_name().to_string_lossy().to_lowercase().starts_with(&needle))
+        .flat_map(|e| [e.path().join(spec.exe), e.path().join(spec.needle).join(spec.exe)])
+        .filter(|p| p.is_file())
+        .max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
+}
+
+/// Outils connus présents sur le disque. Le registre, lent à interroger, est lu en
+/// parallèle et seulement pour les outils absents de leur dossier habituel.
 fn detect_known() -> Vec<KnownTool> {
     let dirs = program_dirs();
-    KNOWN
-        .iter()
-        .filter_map(|spec| {
-            let found = dirs
-                .iter()
-                .flat_map(|d| spec.rel.iter().map(move |r| d.join(r)))
-                .find(|p| p.is_file())
-                .or_else(|| find_in_uninstall(spec))?;
-            Some(KnownTool { id: spec.id, name: spec.name, path: found.to_string_lossy().to_string() })
-        })
-        .collect()
+    let portable = portable_dirs();
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = KNOWN
+            .iter()
+            .map(|spec| {
+                let (dirs, portable) = (&dirs, &portable);
+                scope.spawn(move || {
+                    let found = if spec.rel.is_empty() {
+                        find_portable(spec, portable)
+                    } else {
+                        dirs.iter()
+                            .flat_map(|d| spec.rel.iter().map(move |r| d.join(r)))
+                            .find(|p| p.is_file())
+                            .or_else(|| find_in_uninstall(spec))
+                    }?;
+                    Some(KnownTool { id: spec.id, name: spec.name, path: found.to_string_lossy().to_string() })
+                })
+            })
+            .collect();
+        jobs.into_iter().filter_map(|j| j.join().ok().flatten()).collect()
+    })
 }
 
 /// Outils connus trouvés sur le disque (seulement ceux qui existent).
@@ -1303,6 +1419,42 @@ mod tests {
         }
         assert_eq!(spawn_tool(r"\\serveur\partage\outil.exe").map(|_| ()).unwrap_err(), "not_local");
         assert_eq!(spawn_tool(r"C:\Windows\win.ini").map(|_| ()).unwrap_err(), "not_exe");
+    }
+
+    #[test]
+    fn known_tools_are_consistent() {
+        for (i, k) in KNOWN.iter().enumerate() {
+            assert!(KNOWN[..i].iter().all(|o| o.id != k.id), "{} : identifiant en double", k.id);
+            assert!(k.exe.to_lowercase().ends_with(".exe"), "{}", k.id);
+            assert!(k.rel.is_empty() || k.rel.iter().any(|r| exe_name(r) == k.exe), "{} : exe absent des chemins", k.id);
+        }
+    }
+
+    #[test]
+    fn portable_tool_is_found_in_its_unzipped_folder() {
+        let root = std::env::temp_dir().join(format!("lmu-portable-{}", std::process::id()));
+        let inner = root.join("TinyPedal-2.53.0-windows").join("TinyPedal");
+        std::fs::create_dir_all(&inner).unwrap();
+        std::fs::create_dir_all(root.join("Autre")).unwrap();
+        std::fs::write(root.join("Autre").join("tinypedal.exe"), b"x").unwrap();
+        let spec = KNOWN.iter().find(|k| k.id == "tinypedal").unwrap();
+        let dirs = [root.join("absent"), root.clone()];
+        assert_eq!(find_portable(spec, &dirs), None, "autre dossier : ignoré");
+        std::fs::write(inner.join("tinypedal.exe"), b"x").unwrap();
+        let found = find_portable(spec, &dirs);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, Some(inner.join("tinypedal.exe")));
+    }
+
+    /// Outils réellement trouvés sur ce poste : `cargo test known_tools_here -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn known_tools_here() {
+        let start = std::time::Instant::now();
+        for k in detect_known() {
+            println!("{} : {}", k.name, k.path);
+        }
+        println!("{} ms", start.elapsed().as_millis());
     }
 
     #[test]

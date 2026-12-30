@@ -124,3 +124,12 @@ notes.md
 # Réglages personnels de Claude Code (propres à ce poste)
 .claude/settings.local.json
 .coach-tests-*
+
+# Livrées : images, sauvegardes et dossiers de travail à la racine (lourds, jusqu'à 1 Go par fichier)
+/_*.png
+/_lmgt3_work/
+/_lmu_backup_avant_*/
+
+# Lancement local de l'app sur ce poste
+/.build-vs.cmd
+/.s2.*

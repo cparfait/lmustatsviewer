@@ -2,6 +2,7 @@
 // À lancer avant chaque version sur les principaux modèles. Appels facturés par le fournisseur
 // (21 questions courtes, 7 par langue).
 // Usage : AI_BENCH_KEY=… npm run ai:bench -- <fournisseur> <modèle> [fr|en|es]
+//         npm run ai:bench -- free [google groq…]   (offres gratuites, clés demandées en saisie masquée)
 
 import { build } from "esbuild";
 import { rmSync } from "node:fs";
@@ -10,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const out = resolve(root, ".ai-bench.cjs");
+const out = resolve(root, `.ai-bench-${process.pid}.cjs`);
 
 await build({
   entryPoints: [resolve(root, "src/lib/ai/bench/cli.ts")],

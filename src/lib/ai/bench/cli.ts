@@ -1,7 +1,7 @@
 /**
  * Banc des questions de référence (`scripts/ai-bench.mjs`). Appelle le fournisseur en direct
  * avec les mêmes corps, prompts et contrôles que la radio. La clé vient de `AI_BENCH_KEY`,
- * jamais de la ligne de commande (historique du terminal).
+ * jamais de la ligne de commande (historique du terminal). `free` : essai des offres gratuites.
  */
 
 import { finishAnswer } from "../coach";
@@ -9,6 +9,7 @@ import { radioSystemPrompt, voiceUserMessage } from "../prompts/radio";
 import { getProvider, PROVIDERS } from "../providers";
 import { stripThinking } from "../thinking";
 import type { AIProvider } from "../types";
+import { benchFree } from "./free";
 import { BENCH_CASES, BENCH_LANGS, benchContext, judge, type BenchCase, type BenchLang } from "./reference";
 
 const PARALLEL = 3;
@@ -42,10 +43,12 @@ async function ask(provider: AIProvider, model: string, key: string, c: BenchCas
 
 async function main(): Promise<number> {
   const [providerId, model, only] = process.argv.slice(2);
+  if (providerId === "free") return benchFree(process.argv.slice(3));
   const provider = providerId ? getProvider(providerId) : undefined;
   const key = process.env.AI_BENCH_KEY ?? "";
   if (!provider || !model || (provider.needsKey && !key)) {
     console.error("Usage : AI_BENCH_KEY=… npm run ai:bench -- <fournisseur> <modèle> [fr|en|es]");
+    console.error("     ou : npm run ai:bench -- free   (offres gratuites, clés demandées une par une)");
     console.error(`Fournisseurs : ${PROVIDERS.map((p) => p.id).join(", ")}`);
     return 2;
   }

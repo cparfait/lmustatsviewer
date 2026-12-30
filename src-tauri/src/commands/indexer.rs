@@ -2263,7 +2263,8 @@ mod tests {
         parsed.sessions[0].drivers[0].finish_status.clone()
     }
 
-    /// §3.2 Driver Swap : course + DNF + dernier tour au stand ET chronométré.
+    /// §3.2 Driver Swap : course + DNF + dernier tour au stand ET chronométré,
+    /// ET `DNFReason` vide (D-120). Un abandon avec cause mécanique reste un DNF.
     #[test]
     fn driver_swap_detection() {
         let dir = test_dir("swap");
@@ -2277,6 +2278,14 @@ mod tests {
         assert_eq!(player_status(&dir, &race(&pit_untimed, "DNF")), "DNF");
         assert_eq!(player_status(&dir, &race(&no_pit, "DNF")), "DNF");
         assert_eq!(player_status(&dir, &race(&pit_lap, "Finished Normally")), "Finished Normally");
+        // D-120 : DNF + dernier tour au stand MAIS cause mécanique → reste « DNF ».
+        let with_reason = format!(
+            "<Driver><Name>Me</Name><CarClass>GT3</CarClass><Category></Category>\
+             <CarType>Car</CarType><ClassPosition>2</ClassPosition><ClassGridPos>5</ClassGridPos>\
+             <FinishStatus>DNF</FinishStatus><DNFReason>Suspension</DNFReason>{pit_lap}</Driver>"
+        );
+        let race_reason = results_xml(1_000, "Race Weekend", "Sebring", "Race", &with_reason);
+        assert_eq!(player_status(&dir, &race_reason), "DNF");
         let quali = results_xml(1_000, "Race Weekend", "Sebring", "Qualify", &me("GT3", "", "Car", "DNF", &pit_lap));
         assert_eq!(player_status(&dir, &quali), "DNF");
         let _ = std::fs::remove_dir_all(&dir);

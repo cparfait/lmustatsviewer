@@ -117,3 +117,6 @@
 | D-117 | Ordre du stand : il n'attend le « oui » qu'une fois relu (2026-12-28) | [D-117-ordre-ouvert-une-fois-relu.md](D-117-ordre-ouvert-une-fois-relu.md) |
 | D-118 | Fenêtre sans la barre de titre de Windows : boutons dans l'en-tête (2026-12-28) | [D-118-fenetre-sans-barre-windows.md](D-118-fenetre-sans-barre-windows.md) |
 | D-119 | Drapeaux et voitures arrêtées : coupables à la voix, hors course seulement (2026-12-29) | [D-119-securite-coupable-hors-course.md](D-119-securite-coupable-hors-course.md) |
+| D-120 | « Driver Swap » seulement si la cause d'abandon (`DNFReason`) est vide (2026-12-30) | [D-120-driver-swap-cause-vide.md](D-120-driver-swap-cause-vide.md) |
+| D-121 | Coach : une grosse perte face à la référence suffit pour parler (2026-12-30) | [D-121-perte-face-a-la-reference.md](D-121-perte-face-a-la-reference.md) |
+| D-122 | Ordres au stand : « et… » complète l'ordre en attente (2026-12-30) | [D-122-deux-ordres-de-suite.md](D-122-deux-ordres-de-suite.md) |

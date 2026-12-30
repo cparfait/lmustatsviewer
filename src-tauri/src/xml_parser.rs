@@ -478,10 +478,14 @@ pub fn parse_xml_file(path: &std::path::Path) -> Result<ParsedFile, String> {
                     if let Some(mut d) = current_driver.take() {
                         // Détection relais pilote (coop/endurance) : le jeu marque DNF
                         // quand un pilote rend le volant mais son dernier tour est un
-                        // pit valide. Même règle que l'indexer V1.
+                        // pit valide. On n'applique ce reclassement que si `DNFReason`
+                        // est VIDE : un abandon mécanique (Suspension, Accident, Engine…)
+                        // porte une cause et reste un vrai « DNF » (D-102, D-120). Sans
+                        // ce garde-fou la règle transformait de vrais abandons en relais.
                         if let Some(ref s) = current_session {
                             if s.session_type == "Race"
                                 && d.finish_status == "DNF"
+                                && d.dnf_reason.trim().is_empty()
                                 && d.laps
                                     .last()
                                     .map_or(false, |l| l.is_pit && l.lap_time > 0.0)

@@ -3,6 +3,17 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (suite de l'audit) — Driver Swap verrouillé corrigé (D-120) et sortie des stands
+
+- 📋 Demande de Cris : « Corrige tout » (les deux défauts expliqués : abandons pris pour des relais, et prévision de sortie des stands).
+- 🔴 **Règle verrouillée §3.2 corrigée → D-120** : « Driver Swap » n'est appliqué que si **`DNFReason` est vide**. Un abandon à cause mécanique (Suspension, Accident, Engine) porte une cause et reste un vrai `DNF` (priorité à D-102). Corrige les 36 faux positifs mesurés. Les 14 cas sans cause restent « Driver Swap » (aucun relais réel dans les données pour valider un durcissement par signal positif). Règle en **un seul endroit** (`xml_parser.rs:479`) ; `indexer.rs` ne fait que la tester → test `driver_swap_detection` complété.
+- ✅ **Sortie des stands** : `spotter.ts:86` saute désormais les voitures déjà aux stands (`|| s.in_pits`), comme `overlayPit.ts:80`. La place prévue après un arrêt n'est plus faussement pessimiste.
+- ✅ Décision [D-120](docs/decisions/D-120-driver-swap-cause-vide.md) + INDEX + `SUIVI.md` §2 et §3.2 ; changelog 1.2.2 (6 langues, 2 lignes « fixed »).
+- ⏳ Autres points du rapport (cause d'abandon affichée, temps réparti entre virages, lissage des overlays lié au FPS, conseil de gomme sans coût) : pris en charge **en parallèle, dans le même dossier, par une autre session** (décisions D-121 et suivantes). Répartition convenue : je garde abandons/relais + sortie des stands, elle le reste.
+- ⏳ Rien essayé en jeu.
+
+**Prochaine étape** : valider en jeu que les abandons mécaniques s'affichent bien « Abandon ».
+
 ### 2026-12-29 (cinq corrections) — Radio coupée en entier, vitesse de voix, place finale, mise à jour, essai de réglage
 
 - 📋 Demande de Cris : « Corrige les cinq ».

@@ -84,7 +84,7 @@ export function predictPitExit(
   const myGap = me.time_behind_leader;
   let jumped = 0;
   for (const s of data.standings) {
-    if (s.is_player) continue;
+    if (s.is_player || s.in_pits) continue; // déjà aux stands : ne nous repassera pas devant (cf. overlayPit)
     if (cls && s.vehicle_class !== cls) continue; // autres classes : pas des rivaux
     if (s.laps_behind_leader !== me.laps_behind_leader) continue; // même tour seulement
     const gapToMe = s.time_behind_leader - myGap; // > 0 = derrière moi

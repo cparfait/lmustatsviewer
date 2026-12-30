@@ -169,6 +169,9 @@ Construire la **V3** de LMU Stats Viewer :
 | D-117 | Ordre du stand : il n'attend le « oui » qu'une fois relu (2026-12-28) | [D-117-ordre-ouvert-une-fois-relu.md](docs/decisions/D-117-ordre-ouvert-une-fois-relu.md) |
 | D-118 | Fenêtre sans la barre de titre de Windows : boutons dans l'en-tête (2026-12-28) | [D-118-fenetre-sans-barre-windows.md](docs/decisions/D-118-fenetre-sans-barre-windows.md) |
 | D-119 | Drapeaux et voitures arrêtées : coupables à la voix, hors course seulement (2026-12-29) | [D-119-securite-coupable-hors-course.md](docs/decisions/D-119-securite-coupable-hors-course.md) |
+| D-120 | « Driver Swap » seulement si la cause d'abandon (`DNFReason`) est vide (2026-12-30) | [D-120-driver-swap-cause-vide.md](docs/decisions/D-120-driver-swap-cause-vide.md) |
+| D-121 | Coach : une grosse perte face à la référence suffit pour parler (2026-12-30) | [D-121-perte-face-a-la-reference.md](docs/decisions/D-121-perte-face-a-la-reference.md) |
+| D-122 | Ordres au stand : « et… » complète l'ordre en attente (2026-12-30) | [D-122-deux-ordres-de-suite.md](docs/decisions/D-122-deux-ordres-de-suite.md) |
 
 ---
 
@@ -196,7 +199,7 @@ Construire la **V3** de LMU Stats Viewer :
 - Normalisation classe : `Hyper` reste `Hyper` ; `LMP2 ELMS` / `LMP2_ELMS` / `LMP2 Elms` → `LMP2 ELMS` ; sinon trim.
 - `unique_car_name` : `Peugeot 9x8` + catégorie `WEC YYYY` → `Peugeot 9x8 (2024/25)` si 2024/2025, sinon `... (YYYY)` ; sinon = car_type.
 - `has_any_laps` = 1 si un pilote (toute section) a ≥ 1 tour.
-- **Driver Swap** : section Race + `FinishStatus=DNF` + dernier tour `pit=1` ET temps > 0 → `FinishStatus = "Driver Swap"`.
+- **Driver Swap** : section Race + `FinishStatus=DNF` + dernier tour `pit=1` ET temps > 0 **ET `DNFReason` vide** (D-120, sinon abandon à cause mécanique → reste `DNF`) → `FinishStatus = "Driver Swap"`.
 - **progression** : Race + `classGridPos > 0` + `finishStatus = "Finished Normally"` → `classGridPos - classPosition`.
 - **best_lap** : tour valide = `lapTime>0 ET s1>0 ET s2>0 ET s3>0`. best_lap = min lapTime parmi les valides ; on stocke ses s1/s2/s3.
 - **abs_best_sN** : min de chaque secteur > 0 (tous tours), avec date = timestamp session.

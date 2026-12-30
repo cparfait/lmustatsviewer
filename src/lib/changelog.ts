@@ -203,6 +203,28 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            theme: "sessions",
+            text: {
+              en: "Retirements: a DNF with a mechanical cause (suspension, engine, accident) on a lap that ended in the pits is no longer taken for a driver swap — it counts as a retirement again.",
+              fr: "Abandons : un abandon à cause mécanique (suspension, moteur, accident) sur un tour fini au stand n'est plus pris pour un relais pilote — il recompte comme un abandon.",
+              es: "Abandonos: un abandono por causa mecánica (suspensión, motor, accidente) en una vuelta terminada en boxes ya no se toma por un cambio de piloto; vuelve a contar como abandono.",
+              de: "Ausfälle: Ein Ausfall mit mechanischer Ursache (Aufhängung, Motor, Unfall) in einer an der Box beendeten Runde gilt nicht mehr als Fahrerwechsel, sondern wieder als Ausfall.",
+              it: "Ritiri: un ritiro per causa meccanica (sospensione, motore, incidente) in un giro concluso ai box non viene più scambiato per un cambio pilota: torna a contare come ritiro.",
+              pt: "Abandonos: um abandono por causa mecânica (suspensão, motor, acidente) numa volta terminada nos boxes já não é confundido com uma troca de piloto — volta a contar como abandono.",
+            },
+          },
+          {
+            theme: "engineer",
+            text: {
+              en: "Pit-exit position: cars already in the pits are no longer counted as passing you, so the predicted position after a stop is less pessimistic.",
+              fr: "Position à la sortie des stands : les voitures déjà aux stands ne sont plus comptées comme te doublant, la position prévue après un arrêt est moins pessimiste.",
+              es: "Posición al salir de boxes: los coches que ya están en boxes ya no cuentan como que te adelantan, así la posición prevista tras una parada es menos pesimista.",
+              de: "Position bei der Boxenausfahrt: Autos, die bereits in der Box sind, zählen nicht mehr als Überholende, so ist die vorhergesagte Position nach einem Stopp weniger pessimistisch.",
+              it: "Posizione all'uscita dai box: le auto già ai box non contano più come sorpassi, così la posizione prevista dopo una sosta è meno pessimistica.",
+              pt: "Posição na saída dos boxes: os carros já nos boxes deixam de contar como ultrapassagens, por isso a posição prevista após uma parada é menos pessimista.",
+            },
+          },
+          {
             theme: "engineer",
             text: {
               en: "Safety car: the engineer no longer says “stay out” when a stop now gets you to the end, and also counts worn tyres.",

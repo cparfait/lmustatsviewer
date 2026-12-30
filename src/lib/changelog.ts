@@ -102,12 +102,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "voice",
             text: {
-              en: "Beep volume has its own slider, and the pit wall has its ambience: distant cars, wheel gun, never on urgent alerts. Both in Engineer / spotter › Sound and radio effect.",
-              fr: "Les bips ont leur curseur de volume, et le stand son ambiance : voitures au loin, pistolet à roues, jamais sur l'urgent. Dans Ingénieur / spotter › Son et effet radio.",
-              es: "Los pitidos tienen su propio volumen y el muro su ambiente: coches a lo lejos, pistola de ruedas, nunca en lo urgente. En Ingeniero / spotter › Sonido y efecto de radio.",
-              de: "Eigener Lautstärkeregler für Pieptöne und Boxenmauer-Atmosphäre: ferne Autos, Schlagschrauber, nie bei Dringendem. Unter Ingenieur / Spotter › Klang und Funkeffekt.",
-              it: "I bip hanno il loro volume e il muretto la sua atmosfera: auto in lontananza, pistola per le ruote, mai sull'urgente. In Ingegnere / spotter › Suono ed effetto radio.",
-              pt: "Os bipes têm seu próprio volume e o pit wall seu ambiente: carros ao longe, pistola de rodas, nunca no urgente. Em Engenheiro / spotter › Som e efeito de rádio.",
+              en: "Beep volume has its own slider, and the pit wall has its ambience: distant cars, wheel gun, never on urgent alerts. Both in Engineer / spotter › Sound and radio effect. Nina speaks as a woman.",
+              fr: "Les bips ont leur curseur de volume, et le stand son ambiance : voitures au loin, pistolet à roues, jamais sur l'urgent. Dans Ingénieur / spotter › Son et effet radio. Nina parle au féminin.",
+              es: "Los pitidos tienen su propio volumen y el muro su ambiente: coches a lo lejos, pistola de ruedas, nunca en lo urgente. En Ingeniero / spotter › Sonido y efecto de radio. Nina habla en femenino.",
+              de: "Eigener Lautstärkeregler für Pieptöne und Boxenmauer-Atmosphäre: ferne Autos, Schlagschrauber, nie bei Dringendem. Unter Ingenieur / Spotter › Klang und Funkeffekt. Nina spricht als Frau.",
+              it: "I bip hanno il loro volume e il muretto la sua atmosfera: auto in lontananza, pistola per le ruote, mai sull'urgente. In Ingegnere / spotter › Suono ed effetto radio. Nina parla al femminile.",
+              pt: "Os bipes têm seu próprio volume e o pit wall seu ambiente: carros ao longe, pistola de rodas, nunca no urgente. Em Engenheiro / spotter › Som e efeito de rádio. Nina fala no feminino.",
             },
           },
           {

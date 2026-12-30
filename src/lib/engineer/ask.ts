@@ -23,7 +23,8 @@ import { isJunkTranscript } from "@/lib/voicePolicy";
 import { effectivePitLoss } from "@/lib/lmuRest";
 import { announceAnswer, announceLocal, cancelSpeech, dropPendingDecisions, repeatLast } from "@/lib/voice";
 import { dictLang } from "@/i18n/dicts";
-import { banterFacts, banterMessages, cleanComeback, goodComeback, isUncensoredModel, pickFact, type BanterTurn } from "@/lib/engineer/banter";
+import { womanSpeaks } from "@/lib/speaker";
+import { banterFacts, banterMessages, cleanComeback, echoes, goodComeback, isUncensoredModel, pickFact, type BanterTurn } from "@/lib/engineer/banter";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
 import { getProvider } from "@/lib/ai/providers";
 import { aiUnitText } from "@/lib/ai/aiUnits";
@@ -249,14 +250,15 @@ async function askComeback(said: string, name: string, lang: string, t: TFunctio
     if (left <= 0) break;
     const fact = pickFact(facts, quarrel);
     // Deux échanges suffisent au fil : au-delà, un petit modèle se recopie.
-    const ask = banterMessages({ name, language: LANG_NAME[dictLang(lang)] ?? "English", said, fact, examples: splitVariants(ready), past: quarrel.slice(-2) });
+    const ask = banterMessages({ name, woman: womanSpeaks(lang), language: LANG_NAME[dictLang(lang)] ?? "English", said, fact, examples: splitVariants(ready), past: quarrel.slice(-2) });
     const raw = await withTimeout(chat(target.provider, target.model, target.apiKey, ask, 90, true, { use: "radio" }), left).catch(() => null);
     if (raw === null) break;
     const line = cleanComeback(stripMd(raw).trim(), lang);
     if (goodComeback(line, { said, fact, past: quarrel, lang })) text = line;
   }
   const viaAi = !!text;
-  if (!text) text = radioPicker.pick("coach.insultBackReplies", ready);
+  // Toute prête : la suivante si elle renvoie l'injure du pilote.
+  for (let i = 0; i < 3 && (!text || (!viaAi && echoes(text, said, lang))); i++) text = radioPicker.pick("coach.insultBackReplies", ready);
   quarrel.push({ said, reply: text, at: Date.now() });
   return { text, viaAi };
 }

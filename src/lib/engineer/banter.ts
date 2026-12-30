@@ -41,8 +41,9 @@ export function pickFact(facts: readonly string[], past: readonly BanterTurn[], 
 
 /** Un angle par réponse : sans lui, le modèle refait toujours la même blague. */
 const ANGLES = [
-  "his ego", "his brain", "how weak his insult is", "his vocabulary", "his talent", "his excuses", "his career",
-  "the whole team muting his radio", "an absurd comparison with a garage tool", "pretend to thank him", "his patience", "how long you have put up with him", "what the rest of the garage says about him",
+  "his total lack of talent", "his empty head", "his ridiculous ego", "how useless he is to the team", "his pathetic excuses",
+  "his career going nowhere", "how much of a joke he is in the paddock", "how pathetic his insult is", "the money he wasted on his gear",
+  "a humiliating comparison with a garage tool", "how he will be crying at the finish", "how nobody wants him in a car",
 ];
 
 export interface BanterTurn {
@@ -52,6 +53,8 @@ export interface BanterTurn {
 
 export interface BanterAsk {
   name: string;
+  /** Nina parle : une femme répond. */
+  woman: boolean;
   /** Langue de réponse, en anglais (« French »). */
   language: string;
   /** L'injure, telle qu'entendue. */
@@ -79,10 +82,12 @@ export function banterMessages(o: BanterAsk): AIMessage[] {
       role: "system",
       content: [
         `You are ${o.name}'s race engineer, on the radio: filthy mouth, razor-sharp comebacks. ${o.name} is talking TO YOU and just insulted YOU.`,
+        `You are a ${o.woman ? "woman" : "man"}: every word about yourself agrees with that. ${o.name} may use the wrong gender, you do not.`,
         `React the way a real person would: you heard it, you take it personally, you hit back at ${o.name}. It is a quarrel between two people.`,
         `ONE spoken line, 5 to 22 words, natural ${o.language}, correct grammar, informal "you".`,
         `NEVER repeat or rephrase ${o.name}'s insult or words: bring something new. Answer only the insult.`,
-        "Hit as hard as he does, or harder: real swear words, no softening, no apology, no calming down. End on the punchline.",
+        "Be brutal and vulgar: hit HARDER than he did, humiliate him, with at least one real swear word aimed at him. This is not friendly teasing: no thanks, no compliment, no politeness, no softening, no apology.",
+        "End on the punchline. Write any number in digits.",
         "Never give race information, help or advice. Never invent an incident or a number.",
         "Never about origin, skin, religion, gender, sexuality, disability, body or family. No threat, no wish of harm. No emoji, no quotes, no explanation.",
         o.fact ? `This time, use this true fact against him, without changing it: ${o.fact}.` : `This time, go for: ${one(ANGLES)}.`,

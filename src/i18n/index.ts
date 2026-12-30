@@ -3,6 +3,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { agreeCounts } from "@/lib/slavicAgreement";
+import { feminine, womanSpeaks } from "@/lib/speaker";
 import { unitsProcessor } from "@/lib/unitPhrases";
 import { onUnitsChange } from "@/lib/units";
 import { appLang, loadDictForI18n } from "./dicts";
@@ -41,6 +42,18 @@ const slavicCounts = {
   },
 };
 
+/** Phrases que l'ingénieur dit : accordées au féminin quand Nina parle (`speaker.ts`). */
+const SPOKEN = /^(live|coach|onboardingVoice)\./;
+const speakerGender = {
+  type: "postProcessor" as const,
+  name: "speakerGender",
+  process(value: string, key: string | string[], opts: { lng?: string }, translator: { language?: string }) {
+    const k = Array.isArray(key) ? key[0] : key;
+    const lang = opts?.lng ?? translator?.language ?? "";
+    return typeof value === "string" && k && SPOKEN.test(k) && womanSpeaks(lang) ? feminine(value, lang) : value;
+  },
+};
+
 const STORED_LANG = "i18nextLng";
 
 /** Vrai au tout premier lancement : aucune langue mémorisée (lu avant l'init, qui en mémorise une). */
@@ -72,6 +85,7 @@ export const i18nReady = i18n
   .use(lazyDicts)
   .use(unitsProcessor)
   .use(slavicCounts)
+  .use(speakerGender)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
@@ -86,7 +100,7 @@ export const i18nReady = i18n
     // brésilien avant l'anglais.
     fallbackLng: { "pt-PT": ["pt", "en"], default: ["en"] },
     // Unités d'abord : l'accord slave porte sur le nombre converti.
-    postProcess: ["units", "slavicCounts"],
+    postProcess: ["units", "slavicCounts", "speakerGender"],
     // Changement d'unités (D-97) : tous les écrans se redessinent, comme pour la langue.
     react: { bindI18n: "languageChanged unitsChanged" },
     interpolation: {

@@ -3,6 +3,15 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (voix, Derek et Nina) — L'ingénieur s'accorde avec sa voix (D-133)
+
+- 📋 Cris : « il faut faire la différence entre masculin et féminin entre Derek et Nina pour les réponses ».
+- ✅ `speaker.ts` : quand Nina parle, les phrases où elle parle d'elle passent au féminin (rien à accorder en anglais et en néerlandais). Celles adressées au pilote ne bougent pas. Derek et les voix en ligne : inchangés.
+- ✅ L'IA sait qui parle. Essai réel avec un modèle de 27 milliards : aucune faute de genre sur 16 réponses.
+- ⏳ Pas écouté à la voix.
+
+**Prochaine étape** : écouter Nina dans l'app, puis essai en course.
+
 ### 2026-12-30 (utilisation de l'IA) — Remise à zéro au choix (D-132)
 
 - ✅ Utilisation de l'IA : remise à zéro d'un modèle sur la période affichée ou d'un jour, en plus de tout l'historique.

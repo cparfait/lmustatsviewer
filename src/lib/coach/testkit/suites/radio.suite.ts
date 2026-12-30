@@ -435,7 +435,7 @@ function proximitySuite() {
   eq(banterFacts(grid), ["he is P3 out of 3 in his class", "his best lap is 2.4 seconds slower than the best of his class", "his last lap was 2.0 seconds slower than his own best", "penalties he still has to serve: 1"], "munitions : les vrais chiffres, dans sa classe");
   eq(banterFacts([]), [], "hors séance : aucune munition");
   eq(banterFacts([car({ is_player: true, best_lap_time: 0, last_lap_time: 0 })]), [], "seul et sans tour : aucune munition");
-  const msgs = (n: number, fact: string) => banterMessages({ name: "Alex", language: "French", said: "ta gueule", fact, examples: ["a", "b"], past: [{ said: "nul", reply: "déjà dit" }], rand: () => n });
+  const msgs = (n: number, fact: string) => banterMessages({ name: "Alex", woman: n > 0.5, language: "French", said: "ta gueule", fact, examples: ["a", "b"], past: [{ said: "nul", reply: "déjà dit" }], rand: () => n });
   eq([pickFact(["P14"], [], () => 0.1), pickFact(["P14"], [], () => 0.9), pickFact(["P14"], [{ said: "", reply: "P14, bravo." }], () => 0.1)], ["P14", "", ""], "une munition une fois sur deux, jamais deux fois le même chiffre");
   ok(msgs(0, "FAIT")[0].content.includes("FAIT"), "consigne : la munition choisie");
   const say = (reply: string, fact = "") => goodComeback(reply, { said: "ta gueule", fact, past: [{ said: "nul", reply: "Ton cerveau rame, mais le mien parle encore." }], lang: "fr" });

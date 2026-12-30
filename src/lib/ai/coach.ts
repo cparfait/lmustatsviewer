@@ -22,6 +22,7 @@ import { freeLimitsText } from "./providers/free";
 import { noteAiFailure, noteAiUse, UsageMeter, usageOf } from "./usage";
 import { aiUnitMessages } from "./aiUnits";
 import { PIT_ORDER_AI_PROMPT } from "@/lib/engineer/pitRequest";
+import { speakerBrief } from "@/lib/speaker";
 
 /**
  * Rend lisible (et traduite) une erreur de proxy (`HTTP 401: …`). `provider`
@@ -260,7 +261,7 @@ export async function askCoachVoice(args: {
   const radio = usesRadioPrompt(args.radioPrompt);
   const system = radio ? radioSystemPrompt(lang) : resolveSystem(lang, systemOverride, args.vars);
   const messages: AIMessage[] = [
-    { role: "system", content: system },
+    { role: "system", content: system + speakerBrief(lang) },
     { role: "user", content: voiceUserMessage({ question, contextText, lang, radio, brief: args.brief, detail: args.detail }) },
   ];
   return chat(provider, model, apiKey, messages, args.detail ? 450 : 160, false, { use: "radio" });
@@ -273,7 +274,7 @@ export async function askCoachRemark(args: { provider: AIProvider; model: string
     args.model,
     args.apiKey,
     [
-      { role: "system", content: radioSystemPrompt(args.lang) },
+      { role: "system", content: radioSystemPrompt(args.lang) + speakerBrief(args.lang) },
       { role: "user", content: [args.contextText, args.task, languageLock(args.lang)].join("\n\n") },
     ],
     160,

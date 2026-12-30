@@ -64,6 +64,7 @@ import { run as runSessionShare } from "./suites/sessionShare.suite";
 import { run as runSlavicOrders } from "./suites/slavicOrders.suite";
 import { run as runDutchOrders } from "./suites/dutchOrders.suite";
 import { run as runSlavicCounts } from "./suites/slavicCounts.suite";
+import { run as runSpeaker } from "./suites/speaker.suite";
 import { run as runSetupDiffNormalize } from "./suites/setupDiffNormalize.suite";
 import { run as runOverlayExtras } from "./suites/overlayExtras.suite";
 import { run as runOverlayLines } from "./suites/overlayLines.suite";
@@ -168,6 +169,7 @@ runDutchOrders();
 runSlavicAi();
 runDutchAi();
 runSlavicCounts();
+runSpeaker();
 runPlaceSplit();
 runStopCompare();
 void (async () => {

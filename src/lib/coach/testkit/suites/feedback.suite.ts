@@ -118,7 +118,9 @@ export function run(): void {
     const quick = openrouterProvider.buildBody(msgs, "qwen/qwen3.5-35b-a3b", 300) as Record<string, unknown>;
     eq(JSON.stringify(quick.reasoning), '{"effort":"none"}', "OpenRouter : raisonnement coupé sur appel court");
     const stream = openrouterProvider.buildBody(msgs, "m", 4000, true) as Record<string, unknown>;
-    ok(!("reasoning" in stream), "OpenRouter : raisonnement conservé en streaming (analyse)");
+    // Changé exprès (D-127) : laissé libre, le raisonnement épuisait le budget et l'analyse revenait vide.
+    eq(JSON.stringify(stream.reasoning), '{"effort":"low"}', "OpenRouter : raisonnement court en streaming (analyse)");
+    ok((stream.max_tokens as number) >= 8000, "OpenRouter : marge de réflexion élargie en streaming");
     const back = openrouterProvider.fallbackBody?.(quick) as Record<string, unknown> | null;
     eq(JSON.stringify(back?.reasoning), '{"effort":"low"}', "repli 400 sur « none » : raisonnement court (modèle à raisonnement obligatoire)");
     const back2 = openrouterProvider.fallbackBody?.(back) as Record<string, unknown> | null;

@@ -13,6 +13,7 @@ import type { AIMessage, AIProvider, ChatOptions, StreamChunk } from "./types";
 import { systemPrompt } from "./prompts/system";
 import { languageLock, radioSystemPrompt, usesRadioPrompt, voiceUserMessage } from "./prompts/radio";
 import { stripThinking, ThinkingStreamFilter } from "./thinking";
+import { FIGURES_NOTE, guardWritten, writtenSources, type WrittenFault } from "./writtenGuard";
 import { aiErrorKind, EMPTY, isPromptTooLong, isRefusalReason, REFUSED } from "./errorKind";
 import { withFreeFallback, type AiTarget } from "./freeFallback";
 import { ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
@@ -343,6 +344,11 @@ export async function converseStream(args: {
    * présenter un texte tronqué comme s'il était fini.
    */
   onTruncated?: (reason: string | null) => void;
+  /**
+   * Passages retirés par le contrôle (`writtenGuard.ts`) : chiffre, virage, nom ou cause absent
+   * des données. Appelé en fin de réponse, seulement s'il y en a.
+   */
+  onRemoved?: (faults: WrittenFault[]) => void;
   /** « Stop » : la requête est coupée chez le fournisseur, pas seulement ignorée (A-15). */
   signal?: AbortSignal;
 }): Promise<string> {
@@ -354,15 +360,56 @@ export async function converseStream(args: {
   const tail = [...history];
   const last = tail.length - 1;
   if (last >= 0 && tail[last].role === "user") {
-    tail[last] = { ...tail[last], content: `${tail[last].content}\n\n${languageLock(lang)}` };
+    tail[last] = { ...tail[last], content: `${tail[last].content}\n\n${FIGURES_NOTE}\n\n${languageLock(lang)}` };
   }
   const system = resolveSystem(lang, systemOverride, args.vars ?? { pilote: args.driverName ?? "" }) + driverNameNote(args.driverName);
   const messages = aiUnitMessages([{ role: "system", content: system }, ...tail]);
   // Limite gratuite atteinte avant le moindre texte : rejoué chez un autre
   // fournisseur gratuit configuré. Une coupure en cours de flux garde le texte reçu.
-  return withFreeFallback({ provider, model, apiKey }, (tg) =>
-    streamOnce(tg, messages, maxTokens, onToken, onTruncated, args.signal),
+  // Chaque phrase est vérifiée contre ce que l'IA a reçu (dans les unités envoyées) avant
+  // d'être montrée ou lue : seul le texte vérifié sort d'ici.
+  const src = writtenSources(messages, lang);
+  let raw = "";
+  let shown = "";
+  const emit = (text: string) => {
+    if (text.length <= shown.length || !text.startsWith(shown)) return;
+    onToken(text.slice(shown.length));
+    shown = text;
+  };
+  let cut: string | null = null;
+  const full = await withFreeFallback({ provider, model, apiKey }, (tg) =>
+    streamOnce(
+      tg,
+      messages,
+      maxTokens,
+      (chunk) => {
+        raw += chunk;
+        // Une phrase ou une ligne vient peut-être de finir : inutile de relire à chaque mot.
+        if (/[.!?…\n]/.test(chunk) || /[.!?…]\s*$/.test(raw.slice(0, -chunk.length))) emit(guardWritten(raw, src, true).text);
+      },
+      (reason) => {
+        cut = reason;
+        onTruncated?.(reason);
+      },
+      args.signal,
+    ),
   );
+  // Réponse coupée : la phrase inachevée n'est pas vérifiable, elle n'est pas montrée.
+  const checked = guardWritten(full, src, cut != null);
+  if (checked.faults.length) {
+    console.warn(`[coach] ${checked.faults.length} passage(s) retiré(s) :`, checked.faults.map((f) => `${f.reason} ${f.detail}`).join(" ; "));
+    args.onRemoved?.(checked.faults);
+  }
+  if (!args.signal?.aborted) emit(checked.text);
+  return checked.text;
+}
+
+/**
+ * Réponse non-streaming destinée à être **lue** (comparaison, audit de réglages) : même
+ * contrôle que les analyses. `messages` : ceux qui ont été envoyés.
+ */
+export function checkWritten(text: string, messages: readonly AIMessage[], lang: string): { text: string; faults: WrittenFault[] } {
+  return guardWritten(text, writtenSources(messages, lang));
 }
 
 async function streamOnce(
@@ -377,7 +424,48 @@ async function streamOnce(
   if (signal?.aborted) return "";
   const url = provider.streamChatUrl(model, apiKey);
   const headers = provider.buildHeaders(apiKey);
-  const body = provider.buildBody(messages, model, maxTokens, true);
+  const send = (body: unknown) => streamBody(provider, url, headers, body, onToken, signal);
+  let body = provider.buildBody(messages, model, maxTokens, true);
+  let r: StreamResult;
+  // Option de raisonnement refusée (400) : variante suivante, comme `chatOnce`.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      r = await send(body);
+      break;
+    } catch (e) {
+      const next = !signal?.aborted && attempt < 2 && /HTTP 400/.test(errorMessage(e)) ? provider.fallbackBody?.(body) : null;
+      if (!next) throw e;
+      body = next;
+    }
+  }
+  // Rien d'écrit : le modèle a passé tout son budget à réfléchir. Une seule relance, sans
+  // réflexion ; si elle échoue, le premier résultat (vide) est rendu et le pilote prévenu.
+  if (!r.text.trim() && !signal?.aborted && !(r.truncated && isRefusalReason(r.truncated))) {
+    const plainBody = provider.noReasoningBody?.(body);
+    if (plainBody) r = await send(plainBody).catch(() => r);
+  }
+  if (signal?.aborted) return r.text;
+  // Refus sans un mot : message clair, au lieu d'une réponse vide.
+  if (r.truncated && isRefusalReason(r.truncated) && !r.text) throw new Error(`${REFUSED}: ${r.truncated}`);
+  onTruncated?.(r.truncated);
+  return r.text;
+}
+
+/** Texte reçu d'un flux, et la raison s'il est incomplet. */
+interface StreamResult {
+  text: string;
+  truncated: string | null;
+}
+
+/** Un envoi en streaming : relaie le texte visible, rend le texte complet. */
+async function streamBody(
+  provider: AIProvider,
+  url: string,
+  headers: [string, string][],
+  body: unknown,
+  onToken: (chunk: string) => void,
+  signal?: AbortSignal,
+): Promise<StreamResult> {
   const streamId =
     typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
@@ -405,12 +493,12 @@ async function streamOnce(
   // La commande Rust coupe la connexion : le fournisseur cesse de générer (et de facturer).
   const cancel = () => void invoke("ai_chat_stream_cancel", { streamId }).catch(() => {});
   try {
-    if (signal?.aborted) return "";
+    if (signal?.aborted) return { text: "", truncated: null };
     signal?.addEventListener("abort", cancel, { once: true });
     await invoke("ai_chat_stream", { streamId, url, headers, body });
   } catch (e) {
     // Arrêté par le pilote : ni erreur, ni nouvel essai chez un autre fournisseur.
-    if (signal?.aborted) return stripThinking(full);
+    if (signal?.aborted) return { text: stripThinking(full), truncated: null };
     // Coupure réseau ou délai d'inactivité en cours de flux. Si du texte est
     // déjà arrivé, on le CONSERVE : le jeter effaçait sous les yeux de
     // l'utilisateur une analyse lue à 80 %, et déjà facturée.
@@ -420,14 +508,10 @@ async function streamOnce(
     signal?.removeEventListener("abort", cancel);
     unlisten();
   }
-  if (signal?.aborted) return stripThinking(full);
+  if (signal?.aborted) return { text: stripThinking(full), truncated: null };
   // Erreur annoncée dans le flux (surcharge, quota) : sans texte, c'est un échec
   // franc ; avec du texte, la réponse est simplement incomplète.
   if (streamError && !stripThinking(full)) throw new Error(streamError);
   if (streamError) truncated = truncated ?? streamError;
-  // Refus sans un mot : message clair, au lieu d'une réponse vide.
-  if (truncated && isRefusalReason(truncated) && !stripThinking(full)) throw new Error(`${REFUSED}: ${truncated}`);
-
-  onTruncated?.(truncated);
-  return stripThinking(full);
+  return { text: stripThinking(full), truncated };
 }

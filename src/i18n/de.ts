@@ -1257,6 +1257,8 @@ export default {
       "Keine Antwort: Das Modell hat sein Budget verbraucht, bevor es etwas geschrieben hat (oft ein Modell, das lange „nachdenkt“). Versuch es erneut oder wähle ein anderes Modell unter Konfiguration → KI-Coach.",
     warnTruncated:
       "Unvollständige Antwort: Der Anbieter hat sie abgebrochen, der Text oben endet daher mittendrin.",
+    guardRemoved: "Von der App entfernte Stellen: {{n}} (Zahl, Name oder Ursache nicht in deinen Daten).",
+    guardAll: "Antwort verworfen: Dieses Modell hat Zahlen oder Namen geschrieben, die nicht in deinen Daten stehen. Versuch es erneut oder wähle ein anderes Modell unter Einstellungen → KI-Coach.",
     pin: "Als Ziel anheften",
     pinTip:
       "Speichert diese Antwort für diese Strecke + dieses Fahrzeug: Der Coach prüft deinen Fortschritt in der nächsten Session.",

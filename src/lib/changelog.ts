@@ -293,12 +293,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: it knows the current race at every question, and “Stop” really stops the request. Free providers updated: OVHcloud and LLM7 removed, no paid model by default.",
-              fr: "Coach IA : il connaît la course du moment à chaque question et « Stop » arrête vraiment la requête. Fournisseurs gratuits à jour : OVHcloud et LLM7 retirés, aucun modèle payant d'office.",
-              es: "Coach IA: conoce la carrera actual en cada pregunta y «Stop» detiene de verdad la petición. Proveedores gratuitos al día: OVHcloud y LLM7 retirados, ningún modelo de pago por defecto.",
-              de: "KI-Coach: Er kennt bei jeder Frage das aktuelle Rennen, „Stopp“ beendet die Anfrage wirklich. Gratis-Anbieter: OVHcloud und LLM7 entfernt, kein kostenpflichtiges Modell als Vorgabe.",
-              it: "Coach IA: conosce la gara attuale a ogni domanda e «Stop» ferma davvero la richiesta. Fornitori gratuiti: OVHcloud e LLM7 rimossi, nessun modello a pagamento in automatico.",
-              pt: "Coach IA: conhece a corrida atual a cada pergunta e “Stop” para mesmo o pedido. Provedores gratuitos: OVHcloud e LLM7 removidos, nenhum modelo pago por padrão.",
+              en: "AI Coach: figures, corners and causes not in your data are removed before you read or hear them. An empty analysis is asked again. “Stop” really stops. OVHcloud and LLM7 removed.",
+              fr: "Coach IA : chiffres, virages et causes absents de tes données sont retirés avant affichage et lecture. Une analyse vide est redemandée. « Stop » arrête vraiment. OVHcloud et LLM7 retirés.",
+              es: "Coach IA: cifras, curvas y causas que no están en tus datos se quitan antes de mostrarlas o leerlas. Un análisis vacío se vuelve a pedir. «Stop» detiene de verdad. Sin OVHcloud ni LLM7.",
+              de: "KI-Coach: Zahlen, Kurven und Ursachen, die nicht in deinen Daten stehen, werden vor Anzeige und Vorlesen entfernt. Leere Analyse: neue Anfrage. „Stopp“ stoppt. OVHcloud, LLM7 entfernt.",
+              it: "Coach IA: cifre, curve e cause assenti dai tuoi dati sono tolte prima di mostrarle o leggerle. Un'analisi vuota viene richiesta di nuovo. «Stop» ferma davvero. OVHcloud e LLM7 rimossi.",
+              pt: "Coach IA: números, curvas e causas fora dos seus dados são removidos antes de mostrar ou ler. Uma análise vazia é pedida de novo. “Stop” para mesmo. OVHcloud e LLM7 removidos.",
             },
           },
           {

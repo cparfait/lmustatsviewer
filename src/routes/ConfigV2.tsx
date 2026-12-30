@@ -140,7 +140,7 @@ import {
 } from "@/components/config/RadioExtrasSettings";
 import { getProvider, isForeignModel } from "@/lib/ai/providers";
 import { useModelList } from "@/lib/ai/useModelList";
-import { testConnection, chat, friendlyError } from "@/lib/ai/coach";
+import { testConnection, chat, checkWritten, friendlyError } from "@/lib/ai/coach";
 import { markProviderTested } from "@/lib/ai/providerTested";
 import { systemPrompt } from "@/lib/ai/prompts/system";
 import { findOllamaModel } from "@/lib/ai/providers/ollama";
@@ -800,7 +800,9 @@ export function ConfigV2() {
         300,
         true,
       );
-      const clean = text.trim().replace(/[*_`#>]/g, "");
+      // Même contrôle que les analyses : rien qui ne soit dans les faits envoyés.
+      const checked = checkWritten(text, [{ role: "user", content: facts.join("\n") }], i18n.language).text;
+      const clean = checked.trim().replace(/[*_`#>]/g, "");
       if (clean) {
         setAiFunResult({ text: clean });
         // Lecture par la voix du coach (même chaîne radio que les annonces en

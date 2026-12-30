@@ -1258,6 +1258,8 @@ export default {
       "Aucune réponse : le modèle a épuisé son budget avant d'écrire (souvent un modèle qui « réfléchit » longuement). Réessaie, ou choisis un autre modèle dans Configuration → Coach IA.",
     warnTruncated:
       "Réponse incomplète : le fournisseur l'a interrompue. Le texte ci-dessus s'arrête donc en cours de route.",
+    guardRemoved: "Passages retirés par l'app : {{n}} (chiffre, nom ou cause absent de tes données).",
+    guardAll: "Réponse écartée : ce modèle a écrit des chiffres ou des noms absents de tes données. Réessaie, ou choisis un autre modèle dans Configuration → Coach IA.",
     pin: "Garder comme objectif",
     pinTip:
       "Enregistre cette réponse pour ce circuit + voiture : le coach vérifiera ta progression à la prochaine session.",

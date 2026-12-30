@@ -116,6 +116,8 @@ type Turn = {
   setup?: CoachSetupDraft;
   /** Question posée en course : son contenu porte les données du moment (`liveTurns.ts`). */
   live?: boolean;
+  /** Passages retirés par le contrôle des chiffres et des noms (`writtenGuard.ts`). */
+  removed?: number;
 };
 
 /** Objectif structuré proposé par le coach (bloc JSON de l'analyse complète). */
@@ -636,6 +638,7 @@ export function CoachPanel({
           : nextThread;
       let acc = "";
       let cutReason: string | null = null;
+      let removed = 0;
       const full = await converseStream({
         provider,
         model: aiModel,
@@ -657,6 +660,9 @@ export function CoachPanel({
         onTruncated: (reason) => {
           cutReason = reason;
         },
+        onRemoved: (faults) => {
+          removed = faults.length;
+        },
         signal: abort.signal,
       });
       const answer = full || acc;
@@ -665,7 +671,7 @@ export function CoachPanel({
         // Une réponse VIDE ne doit pas rester dans le fil : côté Anthropic, un
         // tour assistant vide fait échouer en 400 toutes les questions suivantes.
         if (answer.trim()) {
-          setThread([...nextThread, { role: "assistant", content: answer }]);
+          setThread([...nextThread, { role: "assistant", content: answer, ...(removed ? { removed } : {}) }]);
           if (cutReason) {
             // Le code du fournisseur suit le message (« length » = budget de sortie épuisé).
             setError(`${t("coach.warnTruncated")} (${cutReason})`);
@@ -675,7 +681,8 @@ export function CoachPanel({
         } else {
           setThread(nextThread);
           // Coupé sans un mot : budget épuisé avant la réponse (modèle qui « réfléchit »).
-          setError((prev) => prev ?? (cutReason ? t("coach.warnEmptyCut") : t("coach.errServer", { code: "vide" })));
+          // Tout a été retiré par le contrôle : le modèle a répondu, mais rien de vérifiable.
+          setError((prev) => prev ?? (removed ? t("coach.guardAll") : cutReason ? t("coach.warnEmptyCut") : t("coach.errServer", { code: "vide" })));
         }
       }
     } catch (e) {
@@ -1167,6 +1174,9 @@ export function CoachPanel({
                       streaming={busy && i === thread.length - 1}
                       dataCharts={dataCharts}
                     />
+                    {!!turn.removed && (
+                      <p className="mt-2 text-[11px] text-muted-foreground">{t("coach.guardRemoved", { n: turn.removed })}</p>
+                    )}
                     {thread[i - 1]?.setup && <CoachSetupCard draft={thread[i - 1].setup!} />}
                     </div>
                   </div>

@@ -509,7 +509,8 @@ function compareAi(): void {
   eq(JSON.stringify(k1?.reasoning), '{"effort":"low"}', "Kilo : « none » refusé → effort low");
   const k2 = kiloProvider.fallbackBody?.(k1) as Record<string, unknown> | null;
   ok(!!k2 && !("reasoning" in k2), "Kilo : « low » refusé → sans l'option");
-  ok(!("reasoning" in (kiloProvider.buildBody([{ role: "user", content: "x" }], "m", 4000, true) as object)), "Kilo : streaming inchangé");
+  // Changé exprès (D-127) : raisonnement court pour les analyses aussi.
+  eq(JSON.stringify((kiloProvider.buildBody([{ role: "user", content: "x" }], "m", 4000, true) as Record<string, unknown>).reasoning), '{"effort":"low"}', "Kilo : raisonnement court en streaming");
 }
 
 function compareRules(): void {

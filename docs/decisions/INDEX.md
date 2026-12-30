@@ -124,3 +124,4 @@
 | D-124 | Base : journal vidé à la fermeture et copie chaque semaine (2026-12-30) | [D-124-copie-hebdomadaire-de-la-base.md](D-124-copie-hebdomadaire-de-la-base.md) |
 | D-125 | Fournisseurs IA gratuits : revue du 30/12 et modèle par défaut (2026-12-30) | [D-125-revue-des-fournisseurs-gratuits.md](D-125-revue-des-fournisseurs-gratuits.md) |
 | D-126 | OVHcloud et LLM7 retirés des fournisseurs gratuits (2026-12-30) | [D-126-retrait-ovhcloud-llm7.md](D-126-retrait-ovhcloud-llm7.md) |
+| D-127 | Textes de l'IA vérifiés avant affichage, réflexion courte pour les analyses (2026-12-30) | [D-127-textes-ia-verifies.md](D-127-textes-ia-verifies.md) |

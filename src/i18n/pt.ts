@@ -1258,6 +1258,8 @@ export default {
       "Sem resposta: o modelo gastou seu orçamento antes de escrever qualquer coisa (geralmente um modelo que “pensa” longamente). Tente de novo ou escolha outro modelo em Configuração → Coach de IA.",
     warnTruncated:
       "Resposta incompleta: o provedor a cortou, então o texto acima para no meio.",
+    guardRemoved: "Trechos removidos pelo app: {{n}} (número, nome ou causa ausente dos seus dados).",
+    guardAll: "Resposta descartada: este modelo escreveu números ou nomes que não estão nos seus dados. Tente de novo ou escolha outro modelo em Configurações → Coach IA.",
     pin: "Fixar como objetivo",
     pinTip:
       "Salva esta resposta para esta pista + carro: o coach vai verificar seu progresso na próxima sessão.",

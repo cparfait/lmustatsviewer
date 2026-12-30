@@ -1385,6 +1385,8 @@ export default {
     errRefusal: "Het model weigerde te antwoorden, of het filter van de provider blokkeerde het antwoord. Formuleer de vraag anders of kies een ander model bij Instellingen → AI-coach.",
     warnEmptyCut: "Geen antwoord: het model heeft zijn budget opgebruikt voordat het iets schreef (vaak een model dat lang “nadenkt”). Probeer opnieuw of kies een ander model bij Instellingen → AI-coach.",
     warnTruncated: "Onvolledig antwoord: de provider heeft het afgekapt, dus de tekst hierboven stopt halverwege.",
+    guardRemoved: "Door de app verwijderde passages: {{n}} (getal, naam of oorzaak die niet in je gegevens staat).",
+    guardAll: "Antwoord verworpen: dit model schreef getallen of namen die niet in je gegevens staan. Probeer opnieuw of kies een ander model bij Instellingen → AI-coach.",
     pin: "Vastpinnen als doel",
     pinTip: "Slaat dit antwoord op voor dit circuit + deze auto: de coach controleert je vooruitgang in de volgende sessie.",
     notes: "Vastgepinde doelen",

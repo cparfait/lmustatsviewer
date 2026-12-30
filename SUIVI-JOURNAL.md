@@ -3,6 +3,29 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (Coach IA fiable) — Rien d'inventé à l'écrit, analyse vide corrigée, étude des modèles
+
+- 📋 Demandes de Cris : étude des modèles locaux et en ligne avec coût par durée de séance, puis « corrige je veux du 100% fiable, ne jamais rien inventer ».
+- ✅ **Contrôle des textes écrits** (`writtenGuard.ts`, D-127) : chiffre, virage, nom ou cause absent des données → phrase retirée avant affichage, lecture et épinglage. Analyses, coach en direct, comparaison et audit de réglages. Nombre de passages retirés affiché (10 langues).
+- ✅ **Cause trouvée** : notre consigne donnait un exemple chiffré (« 92 km/h au lieu de 86 »), recopié par un modèle. Retiré dans les 10 langues.
+- ✅ **Analyse vide** (8 modèles sur 18 chez OpenRouter) : réflexion courte et une relance sans réflexion. Vérifié en vrai chez Kilo : 6 analyses, aucune vide, dont une sauvée par la relance.
+- ✅ Essayé sur 41 vraies réponses de 23 modèles et 48 nouvelles en local (9 langues) : GPT-6 Luna passe entière, qwen3.5:4b perd ses inventions.
+- ✅ Étude : `docs/analyses/ETUDE-MODELES-COACH-2026-12-30.md`, calculateur : `docs/analyses/cout-coach-ia.html`. Juge du banc : « Puesto dos » n'est plus compté faux.
+- ⚠️ Limite : une interprétation fausse sans chiffre ni nom peut encore passer. Autres limites dans D-127.
+- ⚠️ Pas mesuré : images par seconde avec le jeu et un modèle local ; passage payant OpenRouter après correction. Pas encore regardé dans l'app installée.
+- ℹ️ Deux anciens tests changés exprès (`feedback`, `atelier`) : ils exigeaient une réflexion libre en streaming.
+
+**Prochaine étape** : regarder une analyse dans l'app, puis mesurer les images par seconde avec `gemma4:e4b`.
+
+### 2026-12-30 (IA gratuite, essai avec clés) — Banc d'essai prêt, clés à fournir
+
+- 📋 Demande de Cris : tester Groq, NVIDIA, Z.ai et Cohere avec une clé gratuite.
+- ✅ `npm run ai:bench -- free` : question radio, analyse rapide et analyse complète (19 000 caractères, course inventée) chez chaque service, avec les prompts et les corps de l'app. Clés en saisie masquée, jamais enregistrées. Google et Kilo compris.
+- ✅ Essai à blanc avec des clés fausses : refus lus correctement ; Kilo répond à la question radio en 2 s.
+- ⏳ Vrais essais : attendent les clés de Cris.
+
+**Prochaine étape** : lire les résultats, puis garder ou retirer chaque service.
+
 ### 2026-12-30 (IA gratuite, suite) — OVHcloud et LLM7 retirés
 
 - 📋 Demande de Cris : les fournisseurs gratuits sont-ils encore pertinents ? Puis : « Retire-les ».

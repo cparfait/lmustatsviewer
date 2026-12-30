@@ -60,7 +60,8 @@ export const BENCH_CASES: BenchCase[] = [
   {
     id: "classPosition",
     ask: { fr: "Je suis combien dans ma classe ?", en: "Where am I in class?", es: "¿Qué puesto tengo en mi clase?" },
-    expect: /\b(p ?2|2|2e|2nd|deuxieme|second|segund[oa])\b/,
+    // « Puesto dos » : bonne réponse comptée fausse au banc du 2026-12-30.
+    expect: /\b(p ?2|2|2e|2nd|deux|deuxieme|two|second|dos|segund[oa])\b/,
     forbid: /\b(p ?5|5e|5th|cinquieme|fifth|quint[oa])\b(?!.*\b(p ?2|2e?|2nd|deuxieme|second|segund[oa])\b)/,
   },
   {

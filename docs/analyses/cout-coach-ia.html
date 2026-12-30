@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Coût du Coach IA</title>
+<meta name="claude:search" content="Calculateur du coût d&#39;un coach IA de simulation automobile selon la durée de la séance. On règle la durée, les questions, les remarques et les analyses ; un tableau classe 18 modèles en ligne par prix et par fiabilité, puis une section dit quel modèle local tient sur quelle carte graphique. Fond pierre, titres noirs, accent brique.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#14110f,#f1ede6);--soft:light-dark(#5b544d,#b3aaa0);--pan:light-dark(#fff,#24201d);--rule:light-dark(#cfc9c1,#3d3733);--hot:light-dark(#b8301a,#ff7f63)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:auto;padding:clamp(24px,4vw,52px) max(4vw,16px)}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}h2{font-size:26px;line-height:1.15;margin:44px 0 10px}
+p{max-width:68ch;margin:0 0 14px}small,.s{color:var(--soft);font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px;margin-top:22px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+form,.tab{background:var(--pan);padding:20px;border-radius:6px}
+label{display:flex;justify-content:space-between;gap:10px;font-weight:500;margin-top:14px}label output{color:var(--hot);font-weight:700;white-space:nowrap}
+input[type=range]{width:100%;height:32px;accent-color:var(--hot);margin:0}
+.p{display:flex;flex-wrap:wrap;gap:8px}button{font:500 16px "Schibsted Grotesk",system-ui,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:6px;background:none;color:inherit;cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{text-align:left;font-weight:500;color:var(--soft);font-size:14px;border-bottom:2px solid var(--ink);padding:6px 8px 6px 0}td{border-bottom:1px solid var(--rule);padding:9px 8px 9px 0;vertical-align:top}
+td b{display:block;overflow-wrap:anywhere}td i{display:block;height:6px;background:var(--rule);border-radius:3px;margin-top:6px}.best td i{background:var(--hot)}.best b{color:var(--hot)}td:nth-child(n+2){white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}.cards div{background:var(--pan);padding:18px}.cards strong{display:block;font-size:24px;line-height:1.15;margin-bottom:6px}
+@media(max-width:600px){table,th{font-size:13px}form,.tab{padding:16px}}
+</style></head><body><main>
+<h1>Une course de 6 h avec le coach coûte environ 5 centimes</h1>
+<p>C&#39;est le prix de GPT-6 Luna, le modèle le plus sûr de l&#39;essai : 21 bonnes réponses sur 21, et aucune phrase retirée par le contrôle de l&#39;app. Change la durée pour voir le tien.</p>
+<div class="top"><form id="f">
+<div class="p" id="pre"></div>
+<label for="min">Durée de la séance <output id="o-min"></output></label><input type="range" id="min" min="10" max="1440" step="10" value="360">
+<label for="q">Questions à l&#39;IA par heure <output id="o-q"></output></label><input type="range" id="q" min="0" max="60" value="15">
+<label for="r">Remarques de l&#39;IA par heure <output id="o-r"></output></label><input type="range" id="r" min="0" max="20" value="8">
+<label for="a">Analyses complètes après la séance <output id="o-a"></output></label><input type="range" id="a" min="0" max="5" value="1">
+<label for="s">Questions écrites après la séance <output id="o-s"></output></label><input type="range" id="s" min="0" max="20" value="3">
+<label for="m">Séances par mois <output id="o-m"></output></label><input type="range" id="m" min="1" max="60" value="12">
+<p class="s" style="margin-top:14px">Beaucoup de questions sont traitées par l&#39;app sans IA : elles sont gratuites et ne comptent pas ici. 15 et 8 par heure sont des hypothèses.</p></form>
+<div class="tab"><table><thead><tr><th>Modèle (OpenRouter)</th><th>Séance</th><th>Mois</th><th>Radio</th><th>Retirés</th></tr></thead><tbody id="t"></tbody></table>
+<p class="s" style="margin-top:12px">Dollars américains, facture réelle du 30/12/2026, une passe par modèle. « Radio » : bonnes réponses sur 21. « Retirés » : passages coupés par le contrôle de l&#39;app sur une analyse rapide et une complète. « Vide » : analyse complète revenue vide avant la correction ; la correction n&#39;a pas encore été repassée sur ces modèles.</p></div></div>
+<h2>Sans payer : le modèle tourne sur ton PC</h2>
+<p>La mémoire de la carte graphique décide : le jeu demande déjà une carte de 6 Go, 8 Go en recommandé. Ces repères viennent de la mémoire seule : la perte d&#39;images par seconde avec le jeu n&#39;a pas été mesurée.</p>
+<div class="cards"><div><strong>8 Go ou moins</strong>Prends un modèle en ligne. Sur le processeur, une question radio met plus de 30 secondes.</div><div><strong>12 Go</strong>À mesurer avec le jeu avant de le conseiller. gemma4:e4b prend 6,6 Go.</div><div><strong>16 Go</strong>gemma4:e4b : 6,6 Go, réponse en 0,3 s, 18 à 19 bonnes réponses sur 21.</div><div><strong>24 Go et plus</strong>gemma4:12b : 9 Go, réponse en 0,7 s, 17 à 19 sur 21.</div></div>
+<p class="s" style="margin-top:12px">Délais mesurés sur une RTX 4090, jeu fermé. À éviter en local : qwen3.5:4b, granite4.2:3b, ministral-3:3b et gpt-oss:20b, qui inventent des chiffres.</p>
+<h2>À savoir avant de payer</h2>
+<p>OpenRouter ajoute 5,5 % à l&#39;achat de crédits par carte, avec 0,80 $ au moins : 5 $ de crédits coûtent 5,80 $. Les prix des modèles changent souvent.</p>
+</main><script>{
+const D=[["gemma-4-31b-it",0.0003806,0.0001787,0.001111,0.001165,21,0.4,1],["gpt-6-luna",0.0003664,0.0001747,0.002686,0.001837,21,0.6,0],["claude-sonnet-5.6",0.01171,0.004552,0.07399,0.04712,21,1.3,5],["qwen3.5-9b",0.0002675,0.0001209,0.000821,0.000828,20,0.5,6],["ministral-8b-2512",0.0004638,0.000201,0.001519,0.001489,20,0.4,17],["solar-mini-4-5",0.0001012,0.00004788,0.0004389,0.0003622,19,0.9,9],["gemini-3.5-flash-lite",0.0009527,0.000416,0.004843,0.003823,19,1.5,0],["gpt-6.1-terra",0.003649,0.001767,0.01895,0.01481,19,1.1,0],["gemma-4-26b-a4b-it",0.0001442,0.0001075,0.0005703,0.0005064,18,0.4,0],["claude-haiku-5.5",0.0004837,0.000225,0.005592,0.003208,16,0.7,3],["subq-savant-1.5",0.0002432,0.0000874,0.002661,0.00146,21,2.4,null],["mistral-5-flash",0.000375,0.0002012,0.003046,0.001945,21,1.5,null],["kimi-k3.2-flash",0.001097,0.0007143,0.01329,0.007577,21,1.1,null],["mistral-5-nano",0.0002025,0.0001154,0.001523,0.0009724,20,1,null],["hy4-flash",0.000175,0.0000784,0.002218,0.001265,19,0.6,null],["muse-ember-1.1",0.0004968,0.0002653,0.003791,0.002058,19,1.7,null],["deepseek-v4.1-flash-1214",0.0004829,0.000228,0.006626,0.003769,18,0.5,null],["qwen4-35b-a3b",0.0002093,0.0000918,0.00375,0.002012,14,0.5,null]];
+const $=i=>document.getElementById(i),ids=["min","q","r","a","s","m"],P=[[20,"20 min"],[60,"1 h"],[160,"2 h 40"],[360,"6 h"],[1440,"24 h"]];
+const v=()=>Object.fromEntries(ids.map(i=>[i,+$(i).value]));
+const money=x=>x<.995?(x*100).toFixed(x<.0995?1:0).replace(".",",")+" ct":x.toFixed(2).replace(".",",")+" $";
+const dur=m=>m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+String(m%60).padStart(2,"0"):"");
+$("pre").innerHTML=P.map(p=>`<button type="button" data-m="${p[0]}">${p[1]}</button>`).join("");
+const draw=()=>{const x=v(),h=x.min/60;$("o-min").textContent=dur(x.min);for(const i of ids.slice(1))$("o-"+i).textContent=x[i];
+document.querySelectorAll("#pre button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m===x.min));
+const R=D.map(d=>({n:d[0],c:h*(x.q*d[1]+x.r*d[2])+x.a*d[3]+x.s*d[4],ok:d[5],rem:d[7]})).sort((a,b)=>(a.rem===null)-(b.rem===null)||a.c-b.c),top=Math.max(...R.map(r=>r.c))||1;
+$("t").innerHTML=R.map(r=>`<tr class="${r.n==="gpt-6-luna"?"best":""}"><td><b>${r.n}</b><i style="width:${Math.max(1,100*Math.sqrt(r.c/top))}%"></i></td><td>${money(r.c)}</td><td>${money(r.c*x.m)}</td><td>${r.ok}</td><td>${r.rem===null?"vide":r.rem}</td></tr>`).join("")};
+$("f").addEventListener("input",draw);$("f").addEventListener("submit",e=>e.preventDefault());$("pre").addEventListener("click",e=>{const m=e.target.dataset.m;if(m){$("min").value=m;$("min").dispatchEvent(new Event("input",{bubbles:true}))}});draw();
+}</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=Promise.resolve().then(()=>document.querySelectorAll("input").forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of["keydown","pointerdown"])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener("input",e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i);if(e&&was[i]===a&&v(e)!==b){e.value=b;e.dispatchEvent(new Event("input",{bubbles:true}))}})})</script>
+</body></html>

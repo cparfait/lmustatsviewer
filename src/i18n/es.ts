@@ -1258,6 +1258,8 @@ export default {
       "Sin respuesta: el modelo agotó su presupuesto antes de escribir (a menudo un modelo que «razona» largo rato). Vuelve a intentarlo o elige otro modelo en Configuración → Coach IA.",
     warnTruncated:
       "Respuesta incompleta: el proveedor la interrumpió, así que el texto anterior se corta a medias.",
+    guardRemoved: "Pasajes retirados por la app: {{n}} (cifra, nombre o causa que no está en tus datos).",
+    guardAll: "Respuesta descartada: este modelo escribió cifras o nombres que no están en tus datos. Inténtalo de nuevo o elige otro modelo en Configuración → Coach IA.",
     pin: "Guardar como objetivo",
     pinTip:
       "Guarda esta respuesta para este circuito + coche: el entrenador comprobará tu progreso en la próxima sesión.",

@@ -1257,6 +1257,8 @@ export default {
       "No answer: the model used up its budget before writing anything (often a model that “thinks” at length). Try again, or pick another model in Configuration → AI Coach.",
     warnTruncated:
       "Incomplete answer: the provider cut it short, so the text above stops mid-way.",
+    guardRemoved: "Passages removed by the app: {{n}} (figure, name or cause not in your data).",
+    guardAll: "Answer rejected: this model wrote figures or names that are not in your data. Try again, or pick another model in Settings → AI Coach.",
     pin: "Pin as objective",
     pinTip:
       "Saves this answer for this track + car: the coach will check your progress next session.",

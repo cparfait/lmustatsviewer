@@ -91,6 +91,7 @@ import { run as runAudit2712 } from "./suites/audit2712.suite";
 import { run as runAudit2812 } from "./suites/audit2812.suite";
 import { run as runFixes2912 } from "./suites/fixes2912.suite";
 import { run as runAuditCoach3012 } from "./suites/auditCoach3012.suite";
+import { run as runWrittenGuard } from "./suites/writtenGuard.suite";
 import { run as runAuditCalc3012 } from "./suites/auditCalc3012.suite";
 import { run as runPlaceSplit } from "./suites/placeSplit.suite";
 import { run as runStopCompare } from "./suites/stopCompare.suite";
@@ -174,6 +175,7 @@ void (async () => {
   await runStints();
   runFixes2912();
   await runAuditCoach3012();
+  await runWrittenGuard();
   await runPostRace();
   await runVoice();
   await runUnits();

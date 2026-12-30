@@ -10,7 +10,7 @@ import { Loader2, RefreshCw, Send, Sparkles, Square, Volume2 } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { setups as setupsApi, type SetupDiffSection } from "@/lib/api";
-import { chat, friendlyError } from "@/lib/ai/coach";
+import { chat, checkWritten, friendlyError } from "@/lib/ai/coach";
 import type { AIMessage } from "@/lib/ai/types";
 import { stripMarkdown } from "@/lib/ai/stripMarkdown";
 import { announceAnswer, cancelSpeech } from "@/lib/voice";
@@ -48,6 +48,8 @@ export function SetupCompareAiPanel({
   // Fil : [system, données + consigne, analyse, question, réponse…].
   const [thread, setThread] = useState<AIMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Passages retirés de la dernière réponse (chiffre ou nom absent des deux setups). */
+  const [removed, setRemoved] = useState(0);
   const [question, setQuestion] = useState("");
   const [reading, setReading] = useState(false);
 
@@ -73,6 +75,7 @@ export function SetupCompareAiPanel({
     setReading(false);
     setBusy(true);
     setError(null);
+    setRemoved(0);
     try {
       const sent = next.length > HISTORY_TAIL + 3 ? [...next.slice(0, 3), ...next.slice(-HISTORY_TAIL)] : next;
       const text = (await chat(target.provider, target.model, target.apiKey, sent, maxTokens, false, { units: "keep" })).trim();
@@ -82,7 +85,13 @@ export function SetupCompareAiPanel({
         setError(t("setupCompare.aiEmpty", { model: target.model }));
         return false;
       }
-      setThread([...next, { role: "assistant", content: text }]);
+      const checked = checkWritten(text, sent, i18n.language);
+      if (!checked.text) {
+        setError(t("coach.guardAll"));
+        return false;
+      }
+      setRemoved(checked.faults.length);
+      setThread([...next, { role: "assistant", content: checked.text }]);
       return true;
     } catch (e) {
       setError(friendlyError(e, t, target.provider, target.model));
@@ -167,6 +176,7 @@ export function SetupCompareAiPanel({
           ),
         )}
         {busy && lastAnswer && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+        {removed > 0 && !busy && <p className="text-micro text-muted-foreground">{t("coach.guardRemoved", { n: removed })}</p>}
         {error && <p className="text-xs text-destructive">{error}</p>}
         {lastAnswer && (
           <>

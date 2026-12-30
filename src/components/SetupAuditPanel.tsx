@@ -14,7 +14,7 @@ import { ArrowDown, ArrowUp, Check, Loader2, Sparkles, Wand2 } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { garageBoundsFor } from "@/lib/setupBounds";
 import { isTauri, setups as setupsApi, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
-import { chat, friendlyError } from "@/lib/ai/coach";
+import { chat, checkWritten, friendlyError } from "@/lib/ai/coach";
 import { analysisTarget, useAnalysisReady } from "@/lib/ai/analysisTarget";
 import { paramLabel } from "@/lib/setupParams";
 import { unknownLevers } from "@/lib/setupAssistant";
@@ -121,11 +121,14 @@ export function SetupAuditPanel({
         lang: i18n.language,
       });
       const raw = await chat(target.provider, target.model, target.apiKey, messages, 1200, false, { json: true, units: "keep" });
-      const r = parseAuditReply(raw, settings, complaint.trim() ? MAX_AUDIT_CHANGES : MAX_GENERAL_CHANGES);
-      if (!r) {
+      const parsed = parseAuditReply(raw, settings, complaint.trim() ? MAX_AUDIT_CHANGES : MAX_GENERAL_CHANGES);
+      if (!parsed) {
         toastError(t("lab.audit.unreadable"));
         return;
       }
+      // Réglages déjà validés par `parseAuditReply` ; ici, les textes : chiffre ou nom inventé retiré.
+      const clean = (text: string) => checkWritten(text, messages, i18n.language).text;
+      const r = { summary: clean(parsed.summary), changes: parsed.changes.map((c) => ({ ...c, reason: clean(c.reason) })) };
       setResult(r);
       setKeep(new Set(r.changes.map((c) => c.id)));
       // Suivi : chaque changement proposé est noté avec le setup tel qu'il est.

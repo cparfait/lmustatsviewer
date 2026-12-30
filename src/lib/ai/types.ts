@@ -149,6 +149,11 @@ export interface AIProvider {
    * raisonnement est obligatoire). `null` = pas de repli. Optionnel.
    */
   fallbackBody?(body: unknown): unknown | null;
+  /**
+   * Même requête **sans réflexion**, quand une analyse est revenue vide (budget épuisé à
+   * réfléchir). `null` = rien de mieux à essayer. Optionnel.
+   */
+  noReasoningBody?(body: unknown): unknown | null;
 
   /** Extrait le texte de la réponse chat (non-streaming). */
   parseResponse(raw: unknown): string;

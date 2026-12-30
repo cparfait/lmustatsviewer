@@ -44,7 +44,7 @@ const NON_CHAT =
 const THINKING_HEADROOM = 1024;
 const REASONING_HEADROOM = 4096;
 /** Modèles qui raisonnent toujours, chez les fournisseurs payants d'origine. */
-const REASONS = /^(?:o\d|gpt-5|deepseek-reasoner|magistral)/i;
+const REASONS = /^(?:o\d|gpt-(?:[5-9]|\d\d)|deepseek-reasoner|magistral)/i;
 
 interface OpenAICompatConfig {
   id: string;
@@ -66,10 +66,12 @@ interface OpenAICompatConfig {
    */
   maxTokensField?: "max_tokens" | "max_completion_tokens";
   /**
-   * Coupe le raisonnement des appels courts (non-streaming : test, question
-   * vocale, aiguillage, banque de phrases) via `reasoning: { effort: "none" }`
-   * — paramètre propre à OpenRouter. Un modèle à raisonnement obligatoire le
-   * refuse en 400 → `fallbackBody` renvoie la requête sans lui.
+   * Règle le raisonnement via `reasoning: { effort }` — paramètre propre à OpenRouter :
+   *  - appels courts (test, question vocale, aiguillage, banque de phrases) : `none` ;
+   *  - analyses (streaming) : `low` et une marge plus large. Laissé libre, le modèle
+   *    pouvait réfléchir jusqu'au plafond : 8 modèles sur 18 rendaient une analyse
+   *    complète vide, et facturée (mesuré le 2026-12-30).
+   * Valeur refusée en 400 → `fallbackBody` renvoie la variante suivante.
    */
   quickNoReasoning?: boolean;
   /**
@@ -116,9 +118,10 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
     buildBody: (messages, model, maxTokens, stream = false) => ({
       model,
       messages, // rôles system/user/assistant acceptés tels quels
-      [cfg.maxTokensField ?? "max_tokens"]: maxTokens + (REASONS.test(model) ? REASONING_HEADROOM : THINKING_HEADROOM),
+      [cfg.maxTokensField ?? "max_tokens"]:
+        maxTokens + (REASONS.test(model) || (cfg.quickNoReasoning && stream) ? REASONING_HEADROOM : THINKING_HEADROOM),
       stream,
-      ...(cfg.quickNoReasoning && !stream ? { reasoning: { effort: "none" } } : {}),
+      ...(cfg.quickNoReasoning ? { reasoning: { effort: stream ? "low" : "none" } } : {}),
     }),
 
     fallbackBody: (body) => {
@@ -135,6 +138,14 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
       }
       const { reasoning: _dropped, ...rest } = b;
       return rest;
+    },
+
+    // Tout le budget est parti en réflexion : la même requête, sans réflexion.
+    noReasoningBody: (body) => {
+      const b = body as Record<string, unknown> | null;
+      if (!cfg.quickNoReasoning || !b || typeof b !== "object") return null;
+      if ((b.reasoning as { effort?: string } | undefined)?.effort === "none") return null;
+      return { ...b, reasoning: { effort: "none" } };
     },
 
     parseResponse: (raw) => {

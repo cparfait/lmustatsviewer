@@ -1257,6 +1257,8 @@ export default {
       "Nessuna risposta: il modello ha esaurito il suo budget prima di scrivere (spesso un modello che «ragiona» a lungo). Riprova, o scegli un altro modello in Impostazioni → Coach IA.",
     warnTruncated:
       "Risposta incompleta: il provider l'ha interrotta, quindi il testo sopra si ferma a metà.",
+    guardRemoved: "Passaggi rimossi dall'app: {{n}} (cifra, nome o causa assente dai tuoi dati).",
+    guardAll: "Risposta scartata: questo modello ha scritto cifre o nomi assenti dai tuoi dati. Riprova, oppure scegli un altro modello in Configurazione → Coach IA.",
     pin: "Fissa come obiettivo",
     pinTip:
       "Salva questa risposta per questo circuito + auto: il coach verificherà i tuoi progressi nella prossima sessione.",

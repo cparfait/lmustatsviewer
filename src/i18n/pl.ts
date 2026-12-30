@@ -1416,6 +1416,8 @@ export default {
     errRefusal: "Model odmówił odpowiedzi albo filtr dostawcy ją zablokował. Sformułuj pytanie inaczej lub wybierz inny model w Ustawienia → Trener AI.",
     warnEmptyCut: "Brak odpowiedzi: model zużył swój budżet, zanim cokolwiek napisał (często model, który „myśli” długo). Spróbuj ponownie lub wybierz inny model w Ustawienia → Trener AI.",
     warnTruncated: "Niepełna odpowiedź: dostawca ją uciął, więc tekst powyżej urywa się w połowie.",
+    guardRemoved: "Fragmenty usunięte przez aplikację: {{n}} (liczba, nazwa lub przyczyna spoza twoich danych).",
+    guardAll: "Odpowiedź odrzucona: model napisał liczby lub nazwy, których nie ma w twoich danych. Spróbuj ponownie lub wybierz inny model w Ustawienia → Trener AI.",
     pin: "Przypnij jako cel",
     pinTip: "Zapisuje tę odpowiedź dla tego toru i auta: trener sprawdzi twoje postępy w następnej sesji.",
     notes: "Przypięte cele",

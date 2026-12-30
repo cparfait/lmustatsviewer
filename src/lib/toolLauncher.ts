@@ -33,7 +33,8 @@ export interface LauncherStatus {
 }
 
 export interface KnownTool {
-  id: "openkneeboard" | "simhub" | "crewchief";
+  /** `id` de `KNOWN` dans `tools.rs` (« ollama », « simhub »…). */
+  id: string;
   name: string;
   path: string;
 }

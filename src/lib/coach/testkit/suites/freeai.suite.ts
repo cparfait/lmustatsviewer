@@ -22,6 +22,7 @@ import {
 } from "@/lib/ai/providers/free";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
 import { googleProvider } from "@/lib/ai/providers/google";
+import { waitForAnswer } from "@/lib/ai/ollamaLaunch";
 import {
   findOllamaModel,
   OLLAMA_DEFAULT_PORT,
@@ -122,6 +123,15 @@ export async function run(): Promise<void> {
     eq(ask.keep_alive, OLLAMA_KEEP_ALIVE, `Ollama (${tag}) : chaque question prolonge la garde`);
   }
   setOllamaThink(false);
+
+  // Bouton « Lancer Ollama » : attend la réponse du serveur, abandonne au délai ou à la fermeture.
+  let tries = 0;
+  const thirdTime = async () => { if (++tries < 3) throw new Error("connexion refusée"); };
+  eq(await waitForAnswer(thirdTime, () => false, 1000, 1), true, "Ollama lancé : prêt dès qu'il répond");
+  eq(tries, 3, "Ollama lancé : réessaie tant qu'il ne répond pas, puis s'arrête");
+  const never = async () => { throw new Error("connexion refusée"); };
+  eq(await waitForAnswer(never, () => false, 20, 5), false, "Ollama lancé : abandonne après le délai");
+  eq(await waitForAnswer(never, () => true, 1000, 1), false, "Ollama lancé : s'arrête si l'écran est fermé");
 
   const { listModels } = ai;
   const { get: getConfig } = config;

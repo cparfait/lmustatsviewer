@@ -3425,6 +3425,7 @@ export default {
     role_crewchief: "Engenheiro por voz e spotter",
     role_displaymagician: "Perfis de tela: três telas, tela única",
     role_tinypedal: "Overlays e cálculo de combustível, código aberto",
+    role_ffbhub: "Force feedback calculado pela telemetria",
     role_mozapithouse: "Ajustes do equipamento MOZA",
     role_fanalab: "Ajustes do equipamento Fanatec",
     role_obs: "Gravação e transmissão ao vivo",

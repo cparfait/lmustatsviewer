@@ -293,12 +293,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: setup explains everything, costs included. Usage tracked day by day: tokens, cost, free requests left. Made-up figures and corners are removed. Free: Groq recommended. Models up to date.",
-              fr: "Coach IA : l'activation explique tout, coût compris. Utilisation suivie jour par jour : tokens, coût, reste gratuit. Chiffres et virages inventés retirés. Gratuit : Groq conseillé. Modèles à jour.",
-              es: "Coach IA: la activación lo explica todo, coste incluido. Uso día a día: tokens, coste, solicitudes gratis restantes. Sin cifras ni curvas inventadas. Gratis: Groq recomendado. Modelos al día.",
-              de: "KI-Coach: Die Aktivierung erklärt alles, auch die Kosten. Nutzung Tag für Tag: Tokens, Kosten, freie Anfragen. Erfundene Zahlen und Kurven entfallen. Gratis: Groq empfohlen. Modelle aktuell.",
-              it: "Coach IA: l'attivazione spiega tutto, costo compreso. Utilizzo giorno per giorno: token, costo, richieste gratis rimaste. Via cifre e curve inventate. Gratis: Groq consigliato. Modelli aggiornati.",
-              pt: "Coach IA: a ativação explica tudo, custo incluído. Uso dia a dia: tokens, custo, pedidos grátis restantes. Sem números nem curvas inventados. Grátis: Groq recomendado. Modelos em dia.",
+              en: "AI Coach: setup explains everything, costs included. Usage day by day: tokens, cost, free requests left. Made-up figures and corners removed. Free: Groq recommended. Ollama starts in one click.",
+              fr: "Coach IA : l'activation explique tout, coût compris. Utilisation par jour : tokens, coût, reste gratuit. Chiffres et virages inventés retirés. Gratuit : Groq conseillé. Ollama se lance d'un clic.",
+              es: "Coach IA: la activación lo explica todo, coste incluido. Uso diario: tokens, coste, gratis restante. Sin cifras ni curvas inventadas. Gratis: Groq recomendado. Ollama se abre con un clic.",
+              de: "KI-Coach: Die Aktivierung erklärt alles, auch die Kosten. Nutzung pro Tag: Tokens, Kosten, freie Anfragen. Erfundene Zahlen und Kurven entfallen. Gratis: Groq empfohlen. Ollama startet per Klick.",
+              it: "Coach IA: l'attivazione spiega tutto, costo compreso. Utilizzo al giorno: token, costo, richieste gratis rimaste. Via cifre e curve inventate. Gratis: Groq consigliato. Ollama si avvia con un clic.",
+              pt: "Coach IA: a ativação explica tudo, custo incluído. Uso por dia: tokens, custo, pedidos grátis restantes. Sem números nem curvas inventados. Grátis: Groq recomendado. Ollama abre num clique.",
             },
           },
           {

@@ -6528,6 +6528,7 @@ export default {
     role_mozapithouse: "Ajustes del equipo MOZA",
     role_fanalab: "Ajustes del equipo Fanatec",
     role_obs: "Grabación y emisión en directo",
+    role_ffbhub: "Force feedback calculado con la telemetría",
     role_voiceattack: "Comandos de voz",
     role_joytokey: "Convierte los botones del volante en teclas",
     role_virtualdesktop: "Casco de RV inalámbrico",

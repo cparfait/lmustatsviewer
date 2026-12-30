@@ -3,6 +3,17 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (lanceur d'outils, suite) — FFB-HUB reconnu, outils à fonction unique seulement
+
+- 📋 Cris : « FFB Hub aussi alors », puis, pour les outils proches du nôtre, « seulement ceux qui ne font qu'une chose, sinon ça ne sert à rien ».
+- ✅ FFB-HUB ajouté, sans installateur, comme TinyPedal : dossier `FFB-HUB…` ou `FFBHUB…`. Trouvé sur le Bureau de Cris.
+- ℹ️ Règle du lanceur (`KNOWN`, `tools.rs`) : un outil qui complète l'app, connu, au programme vérifié et sans droits administrateur. Pas de suite tout-en-un.
+- 📋 Cris : « il faut un bouton pour lancer ollama s'il n'est pas lancé ».
+- ✅ Bouton « Lancer Ollama » (`OllamaLaunchButton`, `ollamaLaunch.ts`) quand il ne répond pas : carte du fournisseur, Vue d'ensemble, page Coach. Il attend la réponse (2 min au plus : plus d'une minute relevée sur le PC de Cris), puis voyant et modèles se mettent à jour. Absent si Ollama n'est pas installé.
+- ⏳ Lancement avec le jeu pas essayé.
+
+**Prochaine étape** : essai en jeu.
+
 ### 2026-12-30 (lanceur d'outils) — DisplayMagician, TinyPedal et autres outils connus
 
 - 📋 Demandes de Cris : « ajoute DisplayMagician à la liste », puis « ajoute TinyPedal et les outils de simracing les plus connus ».

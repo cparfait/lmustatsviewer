@@ -6529,6 +6529,7 @@ export default {
     role_mozapithouse: "Einstellungen für MOZA-Hardware",
     role_fanalab: "Einstellungen für Fanatec-Hardware",
     role_obs: "Aufnahme und Livestream",
+    role_ffbhub: "Force Feedback, aus der Telemetrie berechnet",
     role_voiceattack: "Sprachbefehle",
     role_joytokey: "Macht aus Lenkradknöpfen Tastendrücke",
     role_virtualdesktop: "Kabelloses VR-Headset",

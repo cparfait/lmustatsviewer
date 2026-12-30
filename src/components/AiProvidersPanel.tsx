@@ -44,6 +44,8 @@ import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { Switch } from "@/components/ui/switch";
 import { confirmCoachCost } from "@/lib/useCostNotice";
 import { useProviderTested } from "@/lib/ai/providerTested";
+import { OLLAMA_READY_EVENT } from "@/lib/ai/ollamaLaunch";
+import { OllamaLaunchButton } from "@/components/OllamaLaunchButton";
 
 type Probe = "probing" | "ok" | "fail";
 
@@ -153,8 +155,12 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
     ai.listModels(p.modelsUrl(apiKey), p.buildHeaders(apiKey))
       .then(() => alive && setProbe("ok"))
       .catch(() => alive && setProbe("fail"));
+    // Ollama vient d'être lancé depuis l'app : il répond.
+    const ready = () => id === ollamaProvider.id && setProbe("ok");
+    window.addEventListener(OLLAMA_READY_EVENT, ready);
     return () => {
       alive = false;
+      window.removeEventListener(OLLAMA_READY_EVENT, ready);
     };
   }, [id, apiKey, def?.baseUrl, ollamaPort]);
 
@@ -211,6 +217,7 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {id === ollamaProvider.id && probe === "fail" && <OllamaLaunchButton />}
         <Button
           variant="ghost"
           size="icon"

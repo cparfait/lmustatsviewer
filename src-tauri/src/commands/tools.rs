@@ -739,6 +739,14 @@ const KNOWN: &[KnownSpec] = &[
         needle: "TinyPedal",
         radio_engineer: false,
     },
+    KnownSpec {
+        id: "ffbhub",
+        name: "FFB-HUB",
+        exe: "FFBHUB.exe",
+        rel: &[],
+        needle: "FFB-HUB",
+        radio_engineer: false,
+    },
     // Logiciels des bases, volants et pédales.
     KnownSpec {
         id: "mozapithouse",
@@ -893,11 +901,13 @@ fn portable_dirs() -> Vec<PathBuf> {
 /// Outil sans installateur : `<dossier>\TinyPedal…\tinypedal.exe`, ou un niveau plus bas
 /// (l'archive contient déjà un dossier). Plusieurs versions : la plus récente.
 fn find_portable(spec: &KnownSpec, dirs: &[PathBuf]) -> Option<PathBuf> {
-    let needle = spec.needle.to_lowercase();
+    // « FFB-HUB-0.8 » et « FFBHUB-0.8 » : même outil, séparateurs ignorés.
+    let plain = |s: &str| s.to_lowercase().replace(['-', '_', ' '], "");
+    let needle = plain(spec.needle);
     dirs.iter()
         .filter_map(|d| std::fs::read_dir(d).ok())
         .flat_map(|entries| entries.flatten())
-        .filter(|e| e.file_name().to_string_lossy().to_lowercase().starts_with(&needle))
+        .filter(|e| plain(&e.file_name().to_string_lossy()).starts_with(&needle))
         .flat_map(|e| [e.path().join(spec.exe), e.path().join(spec.needle).join(spec.exe)])
         .filter(|p| p.is_file())
         .max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
@@ -1442,8 +1452,18 @@ mod tests {
         assert_eq!(find_portable(spec, &dirs), None, "autre dossier : ignoré");
         std::fs::write(inner.join("tinypedal.exe"), b"x").unwrap();
         let found = find_portable(spec, &dirs);
+        let ffb = KNOWN.iter().find(|k| k.id == "ffbhub").unwrap();
+        let mut seen = Vec::new();
+        for name in ["FFB-HUB-0.8.401", "FFBHUB-0.8.401"] {
+            let exe = root.join(name).join("FFBHUB.exe");
+            std::fs::create_dir_all(root.join(name)).unwrap();
+            std::fs::write(&exe, b"x").unwrap();
+            seen.push(find_portable(ffb, &dirs) == Some(exe));
+            std::fs::remove_dir_all(root.join(name)).unwrap();
+        }
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(found, Some(inner.join("tinypedal.exe")));
+        assert_eq!(seen, [true, true], "les deux noms de dossier");
     }
 
     /// Outils réellement trouvés sur ce poste : `cargo test known_tools_here -- --ignored --nocapture`.

@@ -41,6 +41,8 @@ import { fetchBenchmarks, findBenchmark, computeTier, OHNE_CLASS } from "@/lib/o
 import { formatTime } from "@/lib/utils";
 import { getProvider } from "@/lib/ai/providers";
 import { findOllamaModel, ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
+import { OLLAMA_READY_EVENT } from "@/lib/ai/ollamaLaunch";
+import { OllamaLaunchButton } from "@/components/OllamaLaunchButton";
 import { converseStream, friendlyError } from "@/lib/ai/coach";
 import { buildPostRaceContext } from "@/lib/ai/context/postrace-context";
 import { computeDebrief, debriefContextText } from "@/lib/debrief/compute";
@@ -362,6 +364,12 @@ export function CoachPanel({
       alive = false;
     };
   }, [aiProvider, aiModel, reachTry, ollamaPort]);
+  // Ollama lancé depuis l'app : on revérifie aussitôt.
+  useEffect(() => {
+    const recheck = () => setReachTry((n) => n + 1);
+    window.addEventListener(OLLAMA_READY_EVENT, recheck);
+    return () => window.removeEventListener(OLLAMA_READY_EVENT, recheck);
+  }, []);
 
   // Ollama : modèle installé ≠ modèle en mémoire. Pas chargé, la première réponse
   // attend son chargement (plusieurs secondes, parfois plus d'une minute) : on le
@@ -1279,7 +1287,8 @@ export function CoachPanel({
                       ? t("coach.providerDown", { name: provider?.name ?? aiProvider })
                       : t("coach.modelMissing", { name: provider?.name ?? aiProvider, model: aiModel })}
                   </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {isOllama && reach === "down" && <OllamaLaunchButton />}
                     <Button size="sm" variant="outline" onClick={() => setReachTry((n) => n + 1)}>
                       {t("coach.recheck")}
                     </Button>

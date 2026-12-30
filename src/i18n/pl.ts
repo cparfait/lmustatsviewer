@@ -6854,6 +6854,7 @@ export default {
     role_mozapithouse: "Ustawienia sprzętu MOZA",
     role_fanalab: "Ustawienia sprzętu Fanatec",
     role_obs: "Nagrywanie i transmisja na żywo",
+    role_ffbhub: "Force feedback obliczany z telemetrii",
     role_voiceattack: "Polecenia głosowe",
     role_joytokey: "Zamienia przyciski kierownicy na klawisze",
     role_virtualdesktop: "Bezprzewodowe gogle VR",

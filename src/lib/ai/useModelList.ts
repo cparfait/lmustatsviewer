@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "@/stores/app";
 import { fetchModels } from "./models";
+import { OLLAMA_READY_EVENT } from "./ollamaLaunch";
 import { getProvider } from "./providers";
 import type { ModelInfo } from "./types";
 
@@ -24,6 +25,14 @@ export function useModelList(providerId: string, apiKey: string, enabled = true)
     if (enabled) void refresh();
     return () => { request.current += 1; };
   }, [enabled, refresh]);
+
+  // Ollama lancé depuis l'app : ses modèles deviennent lisibles.
+  useEffect(() => {
+    if (!enabled || providerId !== "ollama") return;
+    const reload = () => void refresh();
+    window.addEventListener(OLLAMA_READY_EVENT, reload);
+    return () => window.removeEventListener(OLLAMA_READY_EVENT, reload);
+  }, [enabled, providerId, refresh]);
 
   return { models: enabled && result?.source === source ? result.models : undefined, refresh };
 }

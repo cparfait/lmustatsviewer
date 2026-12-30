@@ -13,6 +13,7 @@ import { getProvider } from "@/lib/ai/providers";
 import { findOllamaModel, ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
 import { useModelList } from "@/lib/ai/useModelList";
 import { AiModelPicker } from "@/components/AiModelPicker";
+import { OllamaLaunchButton } from "@/components/OllamaLaunchButton";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
 
@@ -122,6 +123,7 @@ export function CoachModelStatus({ onOpenConfig }: { onOpenConfig?: () => void }
           {t(`config.homeAiState_${state}`)}
         </span>
       </span>
+      {state === "offline" && <OllamaLaunchButton />}
       {state === "cold" && (
         <button
           type="button"

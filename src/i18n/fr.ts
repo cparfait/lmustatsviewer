@@ -6530,6 +6530,7 @@ export default {
     role_mozapithouse: "Réglages du matériel MOZA",
     role_fanalab: "Réglages du matériel Fanatec",
     role_obs: "Enregistrement et diffusion en direct",
+    role_ffbhub: "Retour de force calculé depuis la télémétrie",
     role_voiceattack: "Commandes vocales",
     role_joytokey: "Boutons du volant transformés en touches",
     role_virtualdesktop: "Casque VR sans fil",

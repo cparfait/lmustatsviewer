@@ -11,7 +11,7 @@ import type { AIMessage } from "@/lib/ai/types";
 import { estimateTokens, groupUsage, quotaLeft, UsageMeter, usageOf, callRow } from "@/lib/ai/usage";
 import { LearnedPhrases } from "@/lib/engineer/didYouMean";
 import type { DriverUtterance } from "@/lib/engineer/driverRadio";
-import { keepable, maskNames, MISSED_MAX, MissedPhrases, wasWrong, type SentPhrase } from "@/lib/engineer/missedPhrases";
+import { heardWell, keepable, maskNames, MISSED_MAX, MissedPhrases, wasWrong, type SentPhrase } from "@/lib/engineer/missedPhrases";
 import { route } from "@/lib/engineer/router";
 
 function tokens(): void {
@@ -85,6 +85,8 @@ async function missed(): Promise<void> {
   eq(maskNames("la tour et Jean devant", names), "la [nom] et [nom] devant", "chaque mot du nom de 3 lettres ou plus");
   eq(maskNames("je suis coincé", ["Ed"]), "je suis coincé", "nom trop court : pas de faux masque");
   eq(maskNames("где Иванов сейчас", ["Иванов"]), "где [nom] сейчас", "cyrillique");
+  // Seuil de la dictée : 55 %, même sur deux mots ; sans mesure, la phrase est gardée.
+  eq([0.2, 0.54, 0.55, 0.9, null, NaN].map((confidence) => heardWell({ confidence })), [false, false, true, true, true, true], "seuil de la dictée");
   eq(keepable("  combien  on tient ", []), "combien on tient", "espaces réduits");
   for (const t of ["", "pneus", "ecris a moi@exemple.fr", "appelle le 06 12 34 56 78", "x ".repeat(20), `le ${"a".repeat(150)}`]) eq(keepable(t, []), null, `jamais gardé : « ${t.slice(0, 30)} »`);
 

@@ -9,6 +9,7 @@
  * est coupé par défaut et ne part qu'au démarrage suivant : le temps de relire et d'effacer.
  */
 import { latinize } from "@/lib/latinize";
+import { STT_UNSURE_CONF } from "./askRules";
 import { isAskable, type LearnedPhrases } from "./didYouMean";
 import type { DriverUtterance } from "./driverRadio";
 import { flagsOf } from "./driverRadio";
@@ -76,6 +77,14 @@ export function keepable(raw: string, names: readonly string[]): string | null {
   const words = text.split(" ").length;
   if (words < MIN_WORDS || words > MAX_WORDS) return null;
   return maskNames(text, names);
+}
+
+/**
+ * Assez bien entendue pour être gardée ? Une phrase déformée par la dictée n'apprend rien sur ce que
+ * l'ingénieur comprend. Sans mesure (question tapée, moteur sans confiance), elle est gardée.
+ */
+export function heardWell(u: Pick<DriverUtterance, "confidence">): boolean {
+  return u.confidence == null || !isFinite(u.confidence) || u.confidence >= STT_UNSURE_CONF;
 }
 
 /** L'énoncé précédent avait reçu une réponse à côté : aussitôt corrigé ou redemandé. */

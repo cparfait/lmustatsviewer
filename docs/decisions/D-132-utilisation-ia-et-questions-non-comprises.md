@@ -13,7 +13,7 @@
 
 ## Questions non comprises
 
-1. Gardées : question sans réponse, ou réponse à côté (le pilote corrige ou redemande dans les 30 s). Pas gardées : dictée douteuse, plus de 14 mots, adresse ou long numéro. 150 au plus.
+1. Gardées : question sans réponse, ou réponse à côté (le pilote corrige ou redemande dans les 30 s). Pas gardées : dictée sous 55 % de confiance (`heardWell`, dans les deux cas ; Parakeet ne donne pas de mesure, ses phrases sont gardées), plus de 14 mots, adresse ou long numéro. 150 au plus.
 2. Le pilote peut dire ce qu'il demandait : la tournure est retenue, comme après un « tu veux dire… ? ».
 3. Noms du joueur et des pilotes de la séance masqués **avant** d'être gardés : la liste montre exactement ce qui partirait.
 4. Envoi volontaire : un bouton, ou un réglage **coupé par défaut** qui envoie au démarrage suivant, le temps de relire.

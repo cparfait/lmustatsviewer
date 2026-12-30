@@ -754,6 +754,8 @@ export interface LivePlayer {
   count_lap_flag?: number;
   /** Emplacement du stand du joueur (m sur le tour, 0 inconnu). Optionnel. */
   pit_lap_dist?: number;
+  /** Secteurs 1 et 2 déjà bouclés dans le tour en cours (s, 0 = pas encore). Optionnel. */
+  cur_sectors?: [number, number];
 }
 
 export interface LiveStanding {
@@ -812,6 +814,8 @@ export interface LiveStanding {
   /** Gommes montées avant / arrière (nom du composé du jeu), absentes si inconnues. */
   front_compound?: string;
   rear_compound?: string;
+  /** Modèle de la voiture selon le jeu, absent si inconnu (`vehicle_name` est un nom d'équipe). */
+  vehicle_model?: string;
 }
 
 /** Sauvegarde de course LMU lue sur le disque (`commands/race_save.rs`). */
@@ -1857,6 +1861,8 @@ export const coachRef = {
 export const system = {
   getAppVersion: () => invoke<string>("get_app_version"),
   ping: (message: string) => invoke<string>("ping", { message }),
+  /** Carte graphique du PC et sa mémoire dédiée (octets), `null` si illisible. */
+  gpuMemory: () => invoke<{ name: string; bytes: number } | null>("gpu_memory"),
   /** Vérifie si rFactor2SharedMemoryMapPlugin64.dll est présent dans <lmuPath>/Plugins/. */
   checkPluginInstalled: (lmuPath: string) =>
     invoke<boolean>("check_plugin_installed", { lmuPath }),

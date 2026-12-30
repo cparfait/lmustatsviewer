@@ -21,7 +21,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "@/stores/app";
 import { ai, isTauri, live } from "@/lib/api";
-import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl, ollamaModelsUsed, ollamaUnloadBody } from "@/lib/ai/providers/ollama";
+import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl, ollamaModelsLeft, ollamaModelsUsed, ollamaUnloadBody } from "@/lib/ai/providers/ollama";
 import { coachDictationTarget } from "@/lib/coachDictation";
 import { announceAnswer, setDriverTalking, speak } from "@/lib/voice";
 import { notifyMicFallback, resetMicFallback, startCapture, stopCapture, pcmToBase64 } from "@/lib/mic";
@@ -33,6 +33,12 @@ import { pickAnswer } from "@/lib/engineer/answerPick";
 import { buildGrammar } from "@/lib/spotterCommands";
 import { createOnceGate, isHandsFreeMic, micEngineWanted, pttKeysWanted } from "@/lib/voicePolicy";
 import { toast, toastError } from "@/stores/dialogs";
+
+/** Modèles Ollama que le Coach IA utilise en ce moment (aucun s'il est coupé). */
+const coachOllamaModels = () => {
+  const s = useAppStore.getState();
+  return s.aiCoachEnabled ? ollamaModelsUsed(s) : [];
+};
 
 /** Micro permanent impossible à ouvrir : dit une fois par micro choisi, pas à chaque essai. */
 const micErrorGate = createOnceGate();
@@ -186,21 +192,22 @@ export function useCoachVoice() {
     [],
   );
 
-  // Coach IA coupé : le modèle Ollama rend la mémoire vidéo tout de suite. Un modèle qui
-  // n'est pas chargé est laissé tranquille ; Ollama arrêté : rien à faire.
-  const aiOn = useAppStore((s) => s.aiCoachEnabled);
-  const aiWasOn = useRef(aiOn);
+  // Coach IA coupé, ou modèle changé : l'ancien modèle Ollama rend la mémoire vidéo tout de
+  // suite (sinon les deux y restaient ensemble, jusqu'à 2 h). Un modèle qui n'est pas chargé
+  // est laissé tranquille ; Ollama arrêté : rien à faire.
+  const usedModels = useAppStore((s) => (s.aiCoachEnabled ? ollamaModelsUsed(s).join("\n") : ""));
+  const lastModels = useRef<string[]>([]);
   useEffect(() => {
-    const cut = aiWasOn.current && !aiOn;
-    aiWasOn.current = aiOn;
-    const models = cut && isTauri() ? ollamaModelsUsed(useAppStore.getState()) : [];
-    if (!models.length) return;
+    const before = lastModels.current;
+    lastModels.current = usedModels.split("\n").filter(Boolean);
+    if (!isTauri() || !ollamaModelsLeft(before, lastModels.current).length) return;
     void (async () => {
       const loaded = await ai.listModels(ollamaLoadedUrl(), []);
-      for (const m of models)
-        if (ollamaIsLoaded(loaded, m)) await ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], ollamaUnloadBody(m));
+      // Relu au dernier moment : un modèle repris entre-temps n'est pas retiré.
+      for (const m of before)
+        if (ollamaIsLoaded(loaded, m) && ollamaModelsLeft([m], coachOllamaModels()).length) await ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], ollamaUnloadBody(m));
     })().catch(() => {});
-  }, [aiOn]);
+  }, [usedModels]);
 
   // ── Bouton de volant : surveillance en arrière-plan (côté Rust) ────────────
   useEffect(() => {

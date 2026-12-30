@@ -13,14 +13,14 @@ import { OVERLAY_BY_ID, type OverlayId } from "@/lib/overlays";
 import type { LiveData } from "@/lib/api";
 import { WIDGETS } from "./widgets";
 import { lookClasses, OverlayLookContext } from "./look";
-import { sampleLiveData } from "./sampleData";
+import { previewLiveData } from "./sampleData";
 
 const TICK_MS = 125;
-/** Pas de `sampleLiveData` par image (il est calibré pour 50 ms). */
+/** Pas de `previewLiveData` par image (il est calibré pour 50 ms). */
 const STEP = TICK_MS / 50;
 
 let tick = 0;
-let data: LiveData = sampleLiveData(0);
+let data: LiveData = previewLiveData(0);
 let timer: ReturnType<typeof setInterval> | null = null;
 const subs = new Set<() => void>();
 
@@ -29,7 +29,7 @@ function subscribe(cb: () => void) {
   if (!timer) {
     timer = setInterval(() => {
       tick += STEP;
-      data = sampleLiveData(tick);
+      data = previewLiveData(tick);
       subs.forEach((f) => f());
     }, TICK_MS);
   }

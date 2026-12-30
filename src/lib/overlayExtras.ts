@@ -10,7 +10,7 @@
  * appel supplémentaire au jeu.
  */
 
-import type { ApproachCar, LiveData, LiveFlags, LiveStanding } from "@/lib/api";
+import type { ApproachCar, LiveData, LiveFlags, LiveStanding, LivePlayer } from "@/lib/api";
 import { timedRaceLaps } from "@/lib/strategy";
 import { distToBox } from "@/lib/engineer/pitBox";
 
@@ -153,6 +153,40 @@ export function compoundShort(s: Pick<LiveStanding, "front_compound" | "rear_com
   const r = compoundLetter(s.rear_compound ?? "");
   if (f && r && f !== r) return `${f}/${r}`;
   return f || r;
+}
+
+// ── Secteurs du tour en cours ───────────────────────────────────────────────
+
+export interface SectorCell {
+  /** `done` : bouclé dans ce tour ; `running` : en cours ; `last` : tour précédent. */
+  state: "done" | "running" | "last";
+  /** Temps affiché (s), 0 si inconnu. */
+  time: number;
+  /** Écart à son meilleur secteur (s, négatif = gagné) ; null en cours ou sans référence. */
+  delta: number | null;
+}
+
+/**
+ * Les trois secteurs, du plus frais au plus ancien : ceux du tour en cours dès qu'ils sont
+ * bouclés, le secteur en cours avec son chrono, et le tour précédent pour les suivants.
+ * `sector` : 1, 2, puis 0 pour le troisième (valeur du jeu). Aux stands ou sans chrono en
+ * cours, tout vient du tour précédent.
+ */
+export function sectorCells(player: LivePlayer | null | undefined, sector: number, live: boolean): SectorCell[] {
+  const last = player?.last_sectors ?? [0, 0, 0];
+  const best = player?.best_sectors ?? [0, 0, 0];
+  const cur = player?.cur_sectors ?? [0, 0];
+  const lap = player?.current_lap_time ?? 0;
+  const now = live && lap > 0 ? (sector === 0 ? 2 : sector - 1) : -1;
+  return [0, 1, 2].map((i) => {
+    const done = i < now && cur[i] > 0;
+    // Secteur en cours : son chrono n'est juste que si les précédents sont connus.
+    if (i === now && cur.slice(0, i).every((v) => v > 0)) {
+      return { state: "running", time: Math.max(0, lap - cur.slice(0, i).reduce((a, b) => a + b, 0)), delta: null };
+    }
+    const time = done ? cur[i] : last[i];
+    return { state: done ? "done" : "last", time, delta: time > 0 && best[i] > 0 ? time - best[i] : null };
+  });
 }
 
 // ── Compteurs par classe ────────────────────────────────────────────────────

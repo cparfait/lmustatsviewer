@@ -85,7 +85,7 @@ export function ollamaUnloadBody(model: string) {
 }
 
 /**
- * Modèles Ollama du Coach IA (texte, voix) à libérer quand on le coupe : sans cela, la
+ * Modèles Ollama du Coach IA (texte, voix), à libérer quand on le coupe ou qu'on en change : sans cela, la
  * mémoire vidéo restait prise jusqu'à la fin de `OLLAMA_KEEP_ALIVE`, pendant le jeu.
  */
 export function ollamaModelsUsed(st: { aiProvider: string; aiModel: string; aiVoiceProvider: string; aiVoiceModel: string }): string[] {
@@ -101,6 +101,11 @@ export const ollamaLoadUrl = () => `${base()}/api/generate`;
 
 function matchesOllamaModel(id: string, model: string): boolean {
   return id === model || id === `${model}:latest`;
+}
+
+/** Modèles de `before` qui ne servent plus dans `now` : à retirer de la mémoire (« x » et « x:latest » = le même). */
+export function ollamaModelsLeft(before: string[], now: string[]): string[] {
+  return before.filter((m) => !now.some((n) => matchesOllamaModel(m, n) || matchesOllamaModel(n, m)));
 }
 
 /** Retrouve aussi les anciens choix enregistrés sans le tag implicite latest. */

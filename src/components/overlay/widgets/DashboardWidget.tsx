@@ -6,33 +6,10 @@
 import { unitName, unitNum } from "@/lib/units";
 import { LayoutGrid } from "lucide-react";
 import { Panel, PanelHeader, Stat } from "@/components/overlay/ui";
-import { fmtLap, positionStat } from "@/components/overlay/format";
+import { fmtLap, positionStat, remaining } from "@/components/overlay/format";
 import { trackStint } from "@/components/overlay/stintTracker";
-import type { LiveData } from "@/lib/api";
 import type { WidgetProps } from "./types";
 import { finishEstimate } from "@/lib/overlayExtras";
-import { lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
-
-/** « 1:23:45 » / « 12:05 ». */
-function fmtClock(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
-
-/** Temps restant (course au temps) ou tours restants (course aux tours) ; null sinon. */
-function remaining(data: LiveData, t: WidgetProps["t"]): string | null {
-  const sc = data.session;
-  if (!sc) return null;
-  if (sc.end_et > 0 && sc.end_et > sc.session_time) return fmtClock(sc.end_et - sc.session_time);
-  if (sc.max_laps > 0 && sc.max_laps < 1000 && data.player) {
-    // Tours de retard compris : la course finit quand le leader boucle le dernier (audit L-10).
-    return t("overlays.elements.lapsCount", { count: Math.max(0, raceLapsLeft(sc, data.player.total_laps, lapsBehindLeader(data)) ?? 0) });
-  }
-  return null;
-}
 
 export function DashboardWidget({ data, content, accent, t }: WidgetProps) {
   const p = data.player;

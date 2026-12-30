@@ -1,11 +1,7 @@
 /**
- * Config des overlays (bouton « Config » de la page Overlays) : raccourci Afficher/Masquer,
- * style Classique /
- * Instrument et options d'affichage communes à tous les widgets (fenêtre overlay et
- * widgets servis), avec un aperçu en direct sur des données d'exemple.
- *
- * Tout est désactivé par défaut : le style Classique reste l'apparence historique.
- * Voir `components/overlay/look.ts`.
+ * Config des overlays (bouton « Config » de la page Overlays) : raccourci Afficher/Masquer
+ * et options d'affichage communes à tous les widgets (fenêtre overlay et widgets servis),
+ * avec un aperçu en direct sur des données d'exemple. Voir `components/overlay/look.ts`.
  */
 
 import { useEffect, useState } from "react";
@@ -19,12 +15,11 @@ import { useAppStore } from "@/stores/app";
 import { ShortcutCapture } from "@/components/config/VoiceSetupRows";
 import { OVERLAY_BY_ID, type OverlayId } from "@/lib/overlays";
 import { WIDGETS } from "@/components/overlay/widgets";
-import { sampleLiveData } from "@/components/overlay/sampleData";
+import { previewLiveData } from "@/components/overlay/sampleData";
 import {
   lookClasses,
   OverlayLookContext,
   type OverlayDensity,
-  type OverlayStyle,
 } from "@/components/overlay/look";
 
 function Option({
@@ -58,7 +53,7 @@ function LookPreview() {
     const id = setInterval(() => setTick((n) => n + 1), 50);
     return () => clearInterval(id);
   }, []);
-  const data = sampleLiveData(tick);
+  const data = previewLiveData(tick);
   return (
     <OverlayLookContext.Provider value={look}>
       <div
@@ -79,7 +74,6 @@ export function OverlayLookDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const look = useOverlaysStore((s) => s.cfg.look);
   const setLook = useOverlaysStore((s) => s.setLook);
-  const instrument = look.style === "instrument";
   const overlayToggleKey = useAppStore((s) => s.overlayToggleKey);
 
   return (
@@ -104,22 +98,9 @@ export function OverlayLookDialog({ onClose }: { onClose: () => void }) {
                 onClear={() => void useAppStore.getState().setOverlayToggleKey("")}
               />
             </Option>
-            <Option title={t("overlays.look.style")} hint={t("overlays.look.styleHint")}>
-              <Select
-                value={look.style}
-                onValueChange={(v) => setLook({ style: v as OverlayStyle })}
-                ariaLabel={t("overlays.look.style")}
-                className="h-8 w-36 px-2.5 text-xs"
-                options={[
-                  { value: "classic", label: t("overlays.look.styleClassic") },
-                  { value: "instrument", label: t("overlays.look.styleInstrument") },
-                ]}
-              />
-            </Option>
             <Option title={t("overlays.look.density")} hint={t("overlays.look.densityHint")}>
               <Select
                 value={look.density}
-                disabled={!instrument}
                 onValueChange={(v) => setLook({ density: v as OverlayDensity })}
                 ariaLabel={t("overlays.look.density")}
                 className="h-8 w-36 px-2.5 text-xs"
@@ -128,16 +109,6 @@ export function OverlayLookDialog({ onClose }: { onClose: () => void }) {
                   { value: "normal", label: t("overlays.look.densityNormal") },
                   { value: "cosy", label: t("overlays.look.densityCosy") },
                 ]}
-              />
-            </Option>
-            <Option title={t("overlays.look.displayFont")} hint={t("overlays.look.displayFontHint")}>
-              <Switch checked={look.displayFont} onCheckedChange={(v: boolean) => setLook({ displayFont: v })} />
-            </Option>
-            <Option title={t("overlays.look.texture")} hint={t("overlays.look.textureHint")}>
-              <Switch
-                checked={look.texture}
-                disabled={!instrument}
-                onCheckedChange={(v: boolean) => setLook({ texture: v })}
               />
             </Option>
             <Option title={t("overlays.look.recordFx")} hint={t("overlays.look.recordFxHint")}>

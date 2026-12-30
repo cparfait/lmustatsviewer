@@ -11,6 +11,7 @@ import {
   DROPPED_FREE_PROVIDERS,
   FREE_LIST_URL,
   cohereProvider,
+  groqProvider,
   freeLimitsText,
   FREE_PROVIDERS,
   isFreeListProvider,
@@ -31,9 +32,12 @@ import {
   setOllamaPort,
   setOllamaThink,
 } from "@/lib/ai/providers/ollama";
-import { friendlyError } from "@/lib/ai/coach";
+import { friendlyError, withFit } from "@/lib/ai/coach";
 import { defaultModel, fetchModels } from "@/lib/ai/models";
 import { ai, config } from "@/lib/api";
+import { capContext, fitInput } from "@/lib/ai/context/budget";
+import { reviewPaid } from "@/lib/ai/bench/paid";
+import type { AIMessage } from "@/lib/ai/types";
 import { missingPermission, permissionLabel } from "@/lib/cloudVoiceProviders";
 import {
   freeFallbackModel,
@@ -41,6 +45,7 @@ import {
   freeRelayPossible,
   isBusyError,
   isFreeLimitError,
+  quotaWaitMs,
   setFreeFallbackSource,
   withBusyRelay,
   withFreeFallback,
@@ -278,6 +283,19 @@ export async function run(): Promise<void> {
   eq(defaultModel(kiloProvider, listed("scaledown/toolcall:free", "x/y:free")), "scaledown/toolcall:free", "aucun modèle connu : le premier, comme avant");
   eq(defaultModel(getProvider("google")!, listed("gemini-2.5-flash", "gemini-3.8-flash")), "gemini-3.8-flash", "Google : modèle retiré sauté, inchangé");
   eq(defaultModel(openaiProvider, []), "", "liste vide : aucun modèle");
+  // Payants : le plus récent est souvent le plus cher (gpt-6.2-cyber, 40 $ / 200 $ le 2026-12-30).
+  eq(defaultModel(openaiProvider, listed("gpt-6.2-cyber", "gpt-6.3-astra", "gpt-6-luna")), "gpt-6-luna", "OpenAI : modèle conseillé, pas le plus cher");
+  eq(defaultModel(getProvider("mistral")!, listed("mistral-large-4-0", "mistral-5-flash")), "mistral-5-flash", "Mistral : modèle conseillé");
+  eq(defaultModel(openaiProvider, listed("gpt-9", "gpt-8")), "gpt-9", "aucun modèle connu : le premier, comme avant");
+  eq(defaultModel(openaiProvider, listed("gpt-5-mini", "gpt-5.5")), "gpt-5.5", "modèle arrêté sauté");
+  const deepseek = getProvider("deepseek")!;
+  ok(["deepseek-chat", "deepseek-reasoner"].every((m) => deepseek.isRetiredModel?.(m)) && !deepseek.isRetiredModel?.("deepseek-flash"), "DeepSeek : anciens noms signalés arrêtés");
+  for (const p of PROVIDERS) ok(!p.fallbackModels.some((m) => p.isRetiredModel?.(m.id)), `${p.id} : aucun modèle arrêté dans la liste`);
+  const dsMsgs: AIMessage[] = [{ role: "user", content: "Q" }];
+  const dsVoice = deepseek.buildBody(dsMsgs, "deepseek-flash", 160) as Record<string, unknown>;
+  eq(dsVoice.thinking, { type: "disabled" }, "DeepSeek, radio : réflexion coupée");
+  ok(!("thinking" in (deepseek.buildBody(dsMsgs, "deepseek-flash", 1200, true) as object)), "DeepSeek, analyse : réflexion permise");
+  ok(!("thinking" in (deepseek.fallbackBody!(dsVoice) as object)), "option refusée : relance sans elle");
 
   section("ai.free.bascule");
   eq(freeFallbackModel(openrouterProvider), "openrouter/free", "OpenRouter : bascule sur le routeur gratuit");
@@ -377,6 +395,95 @@ export async function run(): Promise<void> {
   tried.length = 0;
   await withBusyRelay({ ...flash, model: "gemini-3.1-flash" }, async (tg) => { tried.push(tg.model); throw new Error("HTTP 401: x"); }).catch(() => {});
   eq(tried, ["gemini-3.1-flash"], "clé refusée : pas de secours");
+
+  section("ai.groq.taille");
+  const max = groqProvider.maxInputChars!;
+  const size = (ms: AIMessage[]) => ms.reduce((n, m) => n + m.content.length, 0);
+  const sys: AIMessage = { role: "system", content: `REGLES ${"r".repeat(6000)}` };
+  const block = (name: string, n: number) => `## ${name}\n${"x".repeat(n)}`;
+  const bigData = ["Analyse complète.", block("Session", 3000), block("Lap-by-lap", 6000), block("Video lap guide", 8000), block("Telemetry", 4000)].join("\n");
+  const first: AIMessage = { role: "user", content: bigData };
+  const one = fitInput([sys, first], max);
+  ok(size(one) <= max, `longue analyse : ${size(one)} caractères, sous la limite`);
+  eq(one[0].content, sys.content, "consignes intactes");
+  ok(one[1].content.startsWith("Analyse complète.") && one[1].content.includes("## Telemetry"), "demande et télémétrie gardées");
+  ok(!one[1].content.includes("## Video lap guide") && one[1].content.includes("Sections left out"), "guide vidéo retiré en premier, et dit au modèle");
+  eq(first.content, bigData, "message d'origine non modifié");
+  const thread: AIMessage[] = [sys, first];
+  for (let i = 0; i < 4; i++) thread.push({ role: "assistant", content: `R${i} ${"a".repeat(2500)}` }, { role: "user", content: `Q${i} ?` });
+  const fil = fitInput(thread, max);
+  ok(size(fil) <= max, `suite d'analyse : ${size(fil)} caractères, sous la limite`);
+  eq(fil.at(-1)?.content, "Q3 ?", "dernière question intacte");
+  ok(fil.slice(1).every((m, i) => m.role === (i % 2 ? "assistant" : "user")), "rôles toujours alternés");
+  ok(fil[1].content.includes("## Session"), "données de la séance gardées");
+  const direct = fitInput([sys, { role: "user", content: "vieille question" }, { role: "assistant", content: "a".repeat(9000) }, first], max);
+  ok(size(direct) <= max && direct.at(-1)!.content.startsWith("Analyse complète."), "en direct : les données du dernier message restent");
+  ok(fitInput([sys, first], undefined)[1] === first && fitInput(thread, 90_000) === thread, "sans limite, ou assez court : rien ne change");
+  eq(capContext("court"), "court", "capContext inchangé");
+  ok(PROVIDERS.filter((p) => p.maxInputChars).every((p) => p.id === "groq"), "seul Groq est raccourci");
+
+  // Refus réel du 2026-12-30 : texte dense en chiffres, 158 tokens de trop.
+  const sizes: (number | undefined)[] = [];
+  const fits = (err: string) => async (m: number | undefined) => {
+    sizes.push(m);
+    if (sizes.length === 1) throw new Error(err);
+    return "ok";
+  };
+  eq(await withFit(groqProvider, fits("HTTP 413: Request too large for model: Limit 7000, Requested 7158, please reduce")), "ok", "trop grosse : second essai");
+  ok(sizes[1]! > 15_500 && sizes[1]! < 16_000, `retire juste ce qu'il faut (${sizes[1]} caractères)`);
+  sizes.length = 0;
+  await withFit(groqProvider, fits("HTTP 413: Payload Too Large"));
+  eq(sizes[1], Math.floor(max * 0.65), "refus sans chiffres : 65 %");
+  sizes.length = 0;
+  eq(await withFit(groqProvider, fits("HTTP 429: limit")).catch((e: Error) => e.message), "HTTP 429: limit", "autre refus : rendu au relais");
+
+  section("ai.groq.relais");
+  eq([quotaWaitMs("try again in 29.5s."), quotaWaitMs("try again in 14m24s"), quotaWaitMs("try again in 1h2m3s"), quotaWaitMs("try again in 500ms"), quotaWaitMs("HTTP 429")],
+    [29_500, 864_000, 3_600_000, 500, 60_000], "attente annoncée lue ; 1 min à défaut, 1 h au plus");
+  const [g120, g20, gq] = groqProvider.fallbackModels.map((m) => m.id);
+  const LIMIT = "HTTP 429: Rate limit reached. Please try again in 14m24s.";
+  const groqOn = (model: string) => ({ provider: groqProvider, model, apiKey: "k" });
+  const only = (free: string[], err = LIMIT) => async (tg: { provider: { id: string }; model: string; apiKey: string }) => {
+    tried.push(`${tg.provider.id}|${tg.model}`);
+    if (!free.includes(tg.model)) throw new Error(err);
+    return tg.model;
+  };
+  setFreeFallbackSource(() => ({ enabled: false, configured: ["groq"], keys: { groq: "k" } }));
+  tried.length = 0;
+  await withFreeFallback(groqOn(gq), only([])).catch(() => {});
+  eq(tried, [`groq|${gq}`], "bascule coupée : un seul modèle");
+  setFreeFallbackSource(() => ({ enabled: true, configured: ["groq", "cohere"], keys: { groq: "k", cohere: "c" } }));
+  tried.length = 0;
+  eq(await withFreeFallback(groqOn(gq), only([], "HTTP 401: bad key")).catch((e: Error) => e.message), "HTTP 401: bad key", "clé refusée : pas de relais");
+  eq(tried.length, 1, "clé refusée : un seul essai");
+  tried.length = 0;
+  eq(await withFreeFallback(groqOn(gq), only([g120])), g120, "quota atteint : autre modèle de Groq, même clé");
+  await withFreeFallback(groqOn(gq), only([g120]));
+  eq(tried, [`groq|${gq}`, `groq|${g120}`, `groq|${g120}`], "modèle épuisé mis de côté pour la suivante");
+  tried.length = 0;
+  const cohereModel = cohereProvider.fallbackModels[0].id;
+  eq(await withFreeFallback(groqOn(gq), async (tg) => {
+    tried.push(tg.provider.id);
+    if (tg.provider.id === "groq") throw new Error(LIMIT);
+    return tg.model;
+  }), cohereModel, "les trois épuisés : autre service");
+  eq(tried, ["groq", "groq", "groq", "cohere"], `trois modèles (${g120}, ${g20}, ${gq}), puis Cohere`);
+  setFreeFallbackSource(() => ({ enabled: false, configured: [], keys: {} }));
+
+  section("ai.payantes.controle");
+  const price = (id: string, inp: string, out: string, more = {}) => ({ id, created: Date.parse("2026-12-20") / 1000, pricing: { prompt: inp, completion: out }, ...more });
+  const paid = reviewPaid([
+    price("anthropic/claude-sonnet-5.6", "0.000002", "0.00001"),
+    price("anthropic/claude-haiku-5.5", "0.0000002", "0.0000005"),
+    price("google/gemini-3.8-flash", "0.000001", "0.000002", { expiration_date: "2027-01-28" }),
+    price("openai/gpt-9:batch", "0.000001", "0.000002"),
+  ], Date.parse("2026-12-30"));
+  const says = (list: string[], re: RegExp) => list.some((l) => re.test(l));
+  ok(!says(paid.review, /claude-sonnet-5[.-]6/), "modèle au même prix : rien à revoir");
+  ok(says(paid.review, /claude-haiku-5\.5 : prix changé, 0\.1 \$ .* 0\.2 \$/), "prix changé signalé");
+  ok(says(paid.review, /gemini-3\.8-flash.*2027-01-28 chez OpenRouter/), "date de fin signalée, à confirmer");
+  ok(says(paid.review, /gpt-6-luna : plus au catalogue/), "modèle au coût affiché mais disparu : signalé");
+  ok(says(paid.news, /claude-sonnet-5\.6, 2026-12-20/) && !says(paid.news, /batch/), "nouveautés datées, sans les variantes");
 
   // Voix en ligne : clé ElevenLabs à droits restreints (message réel du 2026-10-21).
   section("voix-en-ligne.permission");

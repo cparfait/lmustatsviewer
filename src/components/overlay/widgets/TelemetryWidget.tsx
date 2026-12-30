@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import { Zap } from "lucide-react";
 import { Panel, PanelHeader, VBar } from "@/components/overlay/ui";
 import type { WidgetProps } from "./types";
-import { toneColor, useOverlayLook } from "@/components/overlay/look";
+import { SEMANTIC } from "@/components/overlay/look";
 import { TraceCanvas } from "@/components/overlay/TraceCanvas";
 
 const TRACE_LEN = 160;
@@ -20,7 +20,6 @@ function gearLabel(gear: number): string {
 }
 
 export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
-  const look = useOverlayLook();
   const tel = data.telemetry;
 
   // Buffers de trace (throttle/frein) + dots de blocage.
@@ -69,18 +68,6 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
   const shifting =
     content.shiftAnim !== false && Date.now() - shiftPulse.current < 220;
 
-  // Trace SVG.
-  const W = 240;
-  const H = 54;
-  const toPath = (arr: number[]) =>
-    arr
-      .map((v, i) => {
-        const x = (i / (TRACE_LEN - 1)) * W;
-        const y = H - Math.max(0, Math.min(1, v)) * H;
-        return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
-
   return (
     <Panel accent={accent} style={{ width: 420 }}>
       <PanelHeader accent={accent} icon={Zap} title={t("overlays.items.telemetry.title")} />
@@ -112,42 +99,23 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
         {/* Pédales */}
         {content.pedals !== false && (
           <div className="flex items-end gap-1.5">
-            <VBar value={tel?.throttle ?? 0} color={toneColor(look, "throttle", "#22c55e")} className="h-[70px]" />
-            <VBar value={tel?.brake ?? 0} color={toneColor(look, "brake", "#ef4444")} className="h-[70px]" />
+            <VBar value={tel?.throttle ?? 0} color={SEMANTIC.throttle} className="h-[70px]" />
+            <VBar value={tel?.brake ?? 0} color={SEMANTIC.brake} className="h-[70px]" />
           </div>
         )}
 
         {/* Trace */}
         {content.trace !== false && (
           <div className="flex flex-1 flex-col justify-center">
-            {look.style === "instrument" ? (
-              <TraceCanvas
-                throttle={thr.current}
-                brake={brk.current}
-                lock={lock.current}
-                length={TRACE_LEN}
-                height={H}
-                throttleColor={toneColor(look, "throttle", "#22c55e")}
-                brakeColor={toneColor(look, "brake", "#ef4444")}
-              />
-            ) : (
-            <svg width={W} height={H} className="w-full">
-              <rect x={0} y={0} width={W} height={H} fill="rgba(255,255,255,0.04)" rx={4} />
-              <path d={toPath(thr.current)} fill="none" stroke={toneColor(look, "throttle", "#22c55e")} strokeWidth={1.5} />
-              <path d={toPath(brk.current)} fill="none" stroke={toneColor(look, "brake", "#ef4444")} strokeWidth={1.5} />
-              {lock.current.map((on, i) =>
-                on ? (
-                  <circle
-                    key={i}
-                    cx={(i / (TRACE_LEN - 1)) * W}
-                    cy={H - Math.max(0, Math.min(1, brk.current[i])) * H}
-                    r={2}
-                    fill="#facc15"
-                  />
-                ) : null,
-              )}
-            </svg>
-            )}
+            <TraceCanvas
+              throttle={thr.current}
+              brake={brk.current}
+              lock={lock.current}
+              length={TRACE_LEN}
+              height={54}
+              throttleColor={SEMANTIC.throttle}
+              brakeColor={SEMANTIC.brake}
+            />
           </div>
         )}
       </div>
@@ -157,13 +125,13 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
         <div className="flex items-center justify-center gap-5 px-3 pb-2 font-mono text-[12px] tabular-nums">
           <span>
             <span className="mr-1 text-[9px] uppercase tracking-wide text-white/45">{t("overlays.elements.topSpeed")}</span>
-            <span style={{ color: toneColor(look, "throttle", "#4ade80") }}>
+            <span style={{ color: SEMANTIC.throttle }}>
               {maxRef.current > 0 ? unitNum("speed", maxRef.current) : "—"}
             </span>
           </span>
           <span>
             <span className="mr-1 text-[9px] uppercase tracking-wide text-white/45">{t("overlays.elements.minSpeed")}</span>
-            <span style={{ color: toneColor(look, "brake", "#f87171") }}>
+            <span style={{ color: SEMANTIC.brake }}>
               {Number.isFinite(minRef.current) ? unitNum("speed", minRef.current) : "—"}
             </span>
           </span>
@@ -180,7 +148,7 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
               style={{
                 width: `${Math.min(1, rpmPct) * 100}%`,
                 background: redline
-                  ? toneColor(look, "loss", "#ef4444")
+                  ? SEMANTIC.loss
                   : `linear-gradient(90deg, ${accent}, #eab308)`,
               }}
             />

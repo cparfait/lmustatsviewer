@@ -74,7 +74,7 @@ export function benchRaceContext(): string {
   return `${buildPostRaceContext(detail).text}\n\n## Telemetry by corner\n${corners.join("\n")}`;
 }
 
-function analysis(provider: AIProvider, mode: PostRaceMode): AIMessage[] {
+export function analysis(provider: AIProvider, mode: PostRaceMode): AIMessage[] {
   const context = capContext(benchRaceContext(), contextLimit(provider));
   return [
     { role: "system", content: systemPrompt("fr") },
@@ -140,7 +140,7 @@ async function send(p: AIProvider, model: string, key: string, messages: AIMessa
 }
 
 /** Clés lues une par une. Terminal : rien n'est affiché. Entrée redirigée : une ligne par service. */
-async function readKeys(targets: AIProvider[]): Promise<Map<string, string>> {
+export async function readKeys(targets: AIProvider[]): Promise<Map<string, string>> {
   const keys = new Map<string, string>();
   const need = targets.filter((p) => p.needsKey);
   const { stdin, stdout } = process;

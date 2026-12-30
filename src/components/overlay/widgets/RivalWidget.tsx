@@ -8,7 +8,7 @@ import { useRef } from "react";
 import { Swords } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { fmtLap, liveClassColor } from "@/components/overlay/format";
-import { toneColor, useOverlayLook } from "@/components/overlay/look";
+import { SEMANTIC } from "@/components/overlay/look";
 import type { LiveStanding } from "@/lib/api";
 import { catchLaps, rivalView } from "@/lib/overlayCalc";
 import type { WidgetProps } from "./types";
@@ -38,7 +38,6 @@ function Row({
   catchIn: number | null;
   t: WidgetProps["t"];
 }) {
-  const look = useOverlayLook();
   const color = car ? liveClassColor(car.vehicle_class) : null;
   return (
     <div className="py-1">
@@ -57,7 +56,7 @@ function Row({
       </div>
       {trend != null && (
         <div className="mt-0.5 flex items-center justify-end gap-2 font-mono text-[10px] tabular-nums">
-          <span style={{ color: trend < 0 ? toneColor(look, "gain", "#4ade80") : toneColor(look, "loss", "#f87171") }}>
+          <span style={{ color: trend < 0 ? SEMANTIC.gain : SEMANTIC.loss }}>
             {trend < 0 ? "▼" : "▲"} {Math.abs(trend).toFixed(2)} {t("overlays.elements.perLap")}
           </span>
           {catchIn != null && (

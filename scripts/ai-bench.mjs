@@ -3,6 +3,9 @@
 // (21 questions courtes, 7 par langue).
 // Usage : AI_BENCH_KEY=… npm run ai:bench -- <fournisseur> <modèle> [fr|en|es]
 //         npm run ai:bench -- free [google groq…]   (offres gratuites, clés demandées en saisie masquée)
+//         npm run ai:bench -- limits [groq cohere…]   (quotas gratuits et tokens par demande)
+//         npm run ai:bench -- long   (Groq : longue analyse, suite et relais entre modèles)
+//         npm run ai:bench -- paid   (IA payantes avant une sortie : prix, modèles retirés ou nouveaux, sans clé)
 
 import { build } from "esbuild";
 import { rmSync } from "node:fs";

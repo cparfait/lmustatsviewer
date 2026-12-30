@@ -104,6 +104,73 @@ export function standingsView(
   return { lines, splitAfter };
 }
 
+// ── Classement par classe ───────────────────────────────────────────────────
+
+export interface ClassGroup {
+  cls: string;
+  /** Voitures engagées dans la classe. */
+  total: number;
+  /** Classe du joueur. */
+  mine: boolean;
+  lines: StandingLine[];
+  splitAfter: number;
+}
+
+/**
+ * Partage `max` lignes entre les classes : chacune garde son leader, celle du joueur
+ * (`mine`, -1 sans joueur) prend au moins la moitié, les autres montent à trois, puis
+ * les lignes en trop vont à la classe du joueur et enfin aux autres.
+ */
+export function shareRows(sizes: number[], mine: number, max: number): number[] {
+  const out = sizes.map(() => 0);
+  let left = max;
+  const upTo = (i: number, n: number) => {
+    const add = Math.max(0, Math.min(Math.min(n, sizes[i]) - out[i], left));
+    out[i] += add;
+    left -= add;
+  };
+  const others = sizes.map((_, i) => i).filter((i) => i !== mine);
+  if (mine >= 0) upTo(mine, 1);
+  for (const i of others) upTo(i, 1);
+  if (mine >= 0) upTo(mine, Math.ceil(max / 2));
+  for (const n of [2, 3]) for (const i of others) upTo(i, n);
+  if (mine >= 0) upTo(mine, max);
+  for (let n = 4; left > 0 && n <= max; n++) for (const i of others) upTo(i, n);
+  return out;
+}
+
+/**
+ * Classement groupé par classe, dans l'ordre de la voiture la mieux placée. Les écarts
+ * partent du leader de la classe. Le joueur reste visible dans la sienne.
+ */
+export function classStandingsView(
+  standings: LiveStanding[],
+  opts: { max: number; classOnly: boolean; classNumbers: boolean },
+): ClassGroup[] {
+  const by = new Map<string, LiveStanding[]>();
+  for (const s of [...standings].sort((a, b) => a.position - b.position)) {
+    const list = by.get(s.vehicle_class);
+    if (list) list.push(s);
+    else by.set(s.vehicle_class, [s]);
+  }
+  const me = standings.find((s) => s.is_player);
+  let pools = [...by.entries()];
+  if (opts.classOnly && me) pools = pools.filter(([cls]) => cls === me.vehicle_class);
+  const mine = pools.findIndex(([cls]) => cls === me?.vehicle_class);
+  const rows = shareRows(pools.map(([, p]) => p.length), mine, Math.max(1, opts.max));
+  return pools
+    .map(([cls, pool], i) => ({
+      cls,
+      total: pool.length,
+      mine: i === mine,
+      // Peu de lignes : le leader, puis une fenêtre autour du joueur.
+      ...(rows[i] > 0
+        ? standingsView(pool, { max: rows[i], classOnly: false, classNumbers: opts.classNumbers, top: rows[i] >= 6 ? 3 : 1 })
+        : { lines: [], splitAfter: -1 }),
+    }))
+    .filter((g) => g.lines.length > 0);
+}
+
 // ── Relatif ─────────────────────────────────────────────────────────────────
 
 export interface RelativeLine {
@@ -155,6 +222,12 @@ export function relativeView(
   lines.sort((a, b) => a.gap - b.gap);
   const pi = lines.findIndex((l) => l.s === me);
   return lines.slice(Math.max(0, pi - side), pi + side + 1);
+}
+
+/** Vrai duel en piste : en course, même classe, même tour, moins d'une seconde, personne au stand. */
+export function isCloseDuel(line: RelativeLine, me: LiveStanding, race: boolean): boolean {
+  const { s, gap, lapDiff } = line;
+  return race && !s.is_player && s.vehicle_class === me.vehicle_class && lapDiff === 0 && Math.abs(gap) < 1 && !s.in_pits && !me.in_pits;
 }
 
 // ── Rival ───────────────────────────────────────────────────────────────────

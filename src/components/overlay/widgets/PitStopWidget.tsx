@@ -6,7 +6,7 @@
 
 import { Timer } from "lucide-react";
 import { Panel, PanelHeader, Stat } from "@/components/overlay/ui";
-import { toneColor, useOverlayLook } from "@/components/overlay/look";
+import { SEMANTIC } from "@/components/overlay/look";
 import { usePitLossSetting } from "@/components/overlay/usePitLossSetting";
 import { pitScreen, plannedStopSeconds } from "@/lib/lmuRest";
 import { litresFromText } from "@/lib/racePlan/stopTime";
@@ -20,8 +20,7 @@ export const LONG_STOP_S = 60;
 const SAMPLE = { stop: 34.5, lane: 23.8, after: 14.2, mins: 49, exitPos: 6, inLane: 2, stopped: 1 };
 
 export function PitStopWidget({ data, content, accent, t, sample }: WidgetProps) {
-  const look = useOverlayLook();
-  const bad = toneColor(look, "loss", "#f87171");
+  const bad = SEMANTIC.loss;
   const { lane } = usePitLossSetting(data, sample);
   const pit = pitScreen(data.rest);
   const stop = sample ? SAMPLE.stop : plannedStopSeconds(data.rest);

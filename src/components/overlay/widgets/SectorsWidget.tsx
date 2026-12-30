@@ -1,112 +1,119 @@
-/** Overlay Secteurs : temps par secteur (dernier vs meilleur) + tour complet & optimal. */
+/**
+ * Overlay Secteurs : en grand, le temps gagné ou perdu en ce moment sur son meilleur tour
+ * (delta roulant du jeu), puis les trois secteurs. Un secteur bouclé dans le tour en cours
+ * s'affiche tout de suite ; ceux du tour précédent sont atténués (`sectorCells`).
+ */
 
-import { Split } from "lucide-react";
-import { Panel, PanelHeader, RecordFlash } from "@/components/overlay/ui";
+import { Panel, RecordFlash } from "@/components/overlay/ui";
 import { fmtSec, fmtLap, fmtDelta } from "@/components/overlay/format";
+import { sectorCells } from "@/lib/overlayExtras";
 import type { WidgetProps } from "./types";
-import { toneColor, useOverlayLook, type OverlayLook } from "@/components/overlay/look";
+import { SEMANTIC } from "@/components/overlay/look";
 
-/** Couleur d'un temps selon l'écart au meilleur (vert = battu, rouge = perdu). */
-function deltaColor(last: number, best: number, look: OverlayLook): string {
-  if (!(last > 0) || !(best > 0)) return "rgba(255,255,255,0.85)";
-  const d = last - best;
-  if (d < -0.0005) return toneColor(look, "gain", "#22c55e"); // amélioré
-  if (d > 0.0005) return toneColor(look, "loss", "#f87171"); // perdu
-  return toneColor(look, "sessionBest", "#c4b5fd"); // égal au meilleur
+/** Vert = gagné, rouge = perdu, violet = égal à son meilleur, neutre = inconnu. */
+function deltaColor(d: number | null): string {
+  if (d == null) return "rgba(255,255,255,0.6)";
+  if (d < -0.0005) return SEMANTIC.gain;
+  return d > 0.0005 ? SEMANTIC.loss : SEMANTIC.sessionBest;
 }
 
-function Row({
-  label,
-  last,
-  best,
-  showDelta,
-  mono,
-  classBest,
-}: {
-  label: string;
-  last: number;
-  best: number;
-  showDelta: boolean;
-  /** Formatage : secteur (12.345) ou tour (M:SS.mmm). */
-  mono: (s: number) => string;
-  /** Ce temps est le meilleur de la classe (animations de record). */
-  classBest?: boolean;
-}) {
-  const look = useOverlayLook();
-  const color = deltaColor(last, best, look);
-  const record = last > 0 && best > 0 && Math.abs(last - best) < 0.0005 ? (classBest ? "sb" : "pb") : null;
-  return (
-    <div className="flex items-center gap-2 py-0.5">
-      <span className="w-[88px] shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-wide text-white/50">
-        {label}
-      </span>
-      <span className="flex-1">
-        <RecordFlash value={last} kind={record} className="font-mono text-[13px] tabular-nums" style={{ color }}>
-          {mono(last)}
-        </RecordFlash>
-      </span>
-      {showDelta && (
-        <span className="w-16 text-right font-mono text-[11px] tabular-nums" style={{ color }}>
-          {last > 0 && best > 0 ? fmtDelta(last - best) : ""}
-        </span>
-      )}
-    </div>
-  );
-}
+/** Pleine échelle de la barre, de chaque côté (s). */
+const BAR_S = 1;
 
 export function SectorsWidget({ data, content, accent, t }: WidgetProps) {
-  const look = useOverlayLook();
   const p = data.player;
-  const last = p?.last_sectors ?? [0, 0, 0];
   const best = p?.best_sectors ?? [0, 0, 0];
-  const showDelta = content.delta !== false;
   const me = data.standings.find((s) => s.is_player);
-  const classBestSector = [me?.is_class_best_s1, me?.is_class_best_s2, me?.is_class_best_s3];
+  const onTrack = !!p && !!me && !me.in_pits && !me.in_garage;
+  const cells = sectorCells(p, me?.current_sector ?? 1, onTrack);
+  const classBest = [me?.is_class_best_s1, me?.is_class_best_s2, me?.is_class_best_s3];
   const optimal = best.every((b) => b > 0) ? best[0] + best[1] + best[2] : 0;
+  const lastLap = p?.last_lap_time ?? 0;
+  const bestLap = p?.best_lap_time ?? 0;
+  const lapDelta = lastLap > 0 && bestLap > 0 ? lastLap - bestLap : null;
+  // Sans meilleur tour, ou aux stands, le jeu ne donne pas de delta.
+  const live = onTrack && bestLap > 0 && p ? p.lap_delta : null;
+  // Vert ou rouge seulement : à l'affichage, 0,000 n'est ni gagné ni perdu.
+  const liveColor = live == null || Math.abs(live) < 0.0005 ? "#fff" : live < 0 ? SEMANTIC.gain : SEMANTIC.loss;
+  const fill = Math.min(1, Math.abs(live ?? 0) / BAR_S) * 50;
 
   return (
     <Panel accent={accent} style={{ width: 320 }}>
-      <PanelHeader accent={accent} icon={Split} title={t("overlays.items.sectors.title")} />
-      <div className="px-3 py-1.5">
-        {[0, 1, 2].map((i) => (
-          <Row
-            key={i}
-            label={`S${i + 1}`}
-            last={last[i]}
-            best={best[i]}
-            showDelta={showDelta}
-            mono={fmtSec}
-            classBest={!!classBestSector[i]}
-          />
-        ))}
-        {(content.lap !== false || content.optimal !== false) && (
-          <div className="my-1 h-px bg-white/10" />
-        )}
-        {content.lap !== false && (
-          <Row
-            label={t("overlays.elements.lap")}
-            last={p?.last_lap_time ?? 0}
-            best={p?.best_lap_time ?? 0}
-            showDelta={showDelta}
-            mono={fmtLap}
-            classBest={!!me?.is_class_best_lap}
-          />
-        )}
-        {content.optimal !== false && (
-          <div className="flex items-center gap-2 py-0.5">
-            <span className="w-[88px] shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-wide text-white/50">
-              {t("overlays.elements.optimal")}
-            </span>
-            <span
-              className={`flex-1 font-mono text-[13px] tabular-nums ${look.style === "instrument" ? "" : "text-purple-300"}`}
-              style={look.style === "instrument" ? { color: toneColor(look, "sessionBest", "") } : undefined}
-            >
-              {fmtLap(optimal)}
-            </span>
-            {showDelta && <span className="w-16" />}
+      {content.liveDelta !== false && (
+        <div className="px-3 pb-2.5 pt-2 text-center leading-none">
+          <div className="text-[46px] font-bold tabular-nums" style={{ color: liveColor }}>
+            {live == null ? "—" : fmtDelta(live)}
           </div>
-        )}
+          {/* Vers la gauche = gagné, vers la droite = perdu. */}
+          <div className="relative my-2 h-2 bg-white/15">
+            <div
+              className="absolute inset-y-0"
+              style={{ background: liveColor, width: `${fill}%`, left: live != null && live < 0 ? `${50 - fill}%` : "50%" }}
+            />
+            <div className="absolute inset-y-[-2px] left-1/2 w-0.5 -translate-x-1/2 bg-white" />
+          </div>
+          <div className="text-[12px] text-white/70">{t("overlays.extras.vsBestLap")}</div>
+        </div>
+      )}
+      <div className="grid grid-cols-3 leading-none">
+        {cells.map((c, i) => {
+          const equal = c.delta != null && Math.abs(c.delta) < 0.0005;
+          const record = c.delta == null || c.delta > 0.0005 ? null : c.state === "last" && equal && classBest[i] ? "sb" : "pb";
+          const running = c.state === "running";
+          return (
+            <div
+              key={i}
+              className={`border-t-[3px] px-1 py-2 text-center ${i > 0 ? "border-l border-l-white/10" : ""}`}
+              style={{
+                borderTopColor: running ? "#fff" : deltaColor(c.delta),
+                background: running ? "rgba(255,255,255,0.14)" : undefined,
+              }}
+            >
+              <div style={{ opacity: c.state === "last" && onTrack ? 0.65 : 1 }}>
+                <div className="text-[12px] font-semibold text-white/75">S{i + 1}</div>
+                <RecordFlash value={running ? 0 : c.time} kind={record} className="mt-1.5 block text-[19px] font-semibold tabular-nums">
+                  {fmtSec(c.time)}
+                </RecordFlash>
+                {content.delta !== false && (
+                  <div className="mt-1.5 h-4 text-[16px] font-bold tabular-nums" style={{ color: deltaColor(c.delta) }}>
+                    {c.delta != null && fmtDelta(c.delta)}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
+      {(content.lap !== false || content.optimal !== false) && (
+        <div className="space-y-1.5 px-3 py-2 text-[14px] leading-none tabular-nums">
+          {content.lap !== false && (
+            <div className="flex items-baseline">
+              <span className="flex-1 text-[13px] text-white/75">{t("overlays.elements.lastLap")}</span>
+              <RecordFlash
+                value={lastLap}
+                kind={lapDelta != null && Math.abs(lapDelta) < 0.0005 ? (me?.is_class_best_lap ? "sb" : "pb") : null}
+                className="font-semibold"
+              >
+                {fmtLap(lastLap)}
+              </RecordFlash>
+              {content.delta !== false && (
+                <span className="w-[68px] text-right font-bold" style={{ color: deltaColor(lapDelta) }}>
+                  {lapDelta != null && fmtDelta(lapDelta)}
+                </span>
+              )}
+            </div>
+          )}
+          {content.optimal !== false && (
+            <div className="flex items-baseline">
+              <span className="flex-1 text-[13px] text-white/75">{t("overlays.elements.optimal")}</span>
+              <span className="font-semibold" style={{ color: SEMANTIC.sessionBest }}>
+                {fmtLap(optimal)}
+              </span>
+              {content.delta !== false && <span className="w-[68px]" />}
+            </div>
+          )}
+        </div>
+      )}
     </Panel>
   );
 }

@@ -113,12 +113,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "overlays",
             text: {
-              en: "Race control overlay: distance to your pit box, slow or stopped cars ahead, and wait or go when rejoining after an off. Same alerts as the engineer.",
-              fr: "Overlay Direction de course : distance jusqu'à ton stand, voitures lentes ou arrêtées devant, attendre ou repartir après une sortie. Les mêmes alertes que l'ingénieur.",
-              es: "Overlay Dirección de carrera: distancia hasta tu box, coches lentos o parados delante, esperar o salir tras una salida de pista. Las mismas alertas que el ingeniero.",
-              de: "Overlay Rennleitung: Abstand zur Box, langsame oder stehende Autos voraus, warten oder losfahren nach einem Ausritt. Dieselben Warnungen wie der Ingenieur.",
-              it: "Overlay Direzione gara: distanza dal box, auto lente o ferme davanti, aspettare o ripartire dopo un'uscita. Gli stessi avvisi dell'ingegnere.",
-              pt: "Overlay Direção de prova: distância até o seu box, carros lentos ou parados à frente, esperar ou sair após uma escapada. Os mesmos alertas do engenheiro.",
+              en: "Overlays: one new look. Standings by class and relative with number, brand, tyre, energy: tick what you want to see. Sectors: time gained or lost, live and large. Race control: distance to your box.",
+              fr: "Overlays : nouveau style. Classement par classe et relatif avec numéro, marque, gomme, énergie : coche ce que tu veux voir. Secteurs : temps gagné ou perdu en direct, en grand. Distance du stand.",
+              es: "Overlays: nuevo estilo. Clasificación por clase y relativo con número, marca, neumático, energía: marca lo que quieres ver. Sectores: tiempo ganado o perdido en directo, en grande. Distancia al box.",
+              de: "Overlays: neuer Stil. Rangliste nach Klasse und Relativ mit Nummer, Marke, Reifen, Energie: Wähle, was du siehst. Sektoren: Zeitgewinn oder -verlust live und groß. Abstand zur Box.",
+              it: "Overlay: nuovo stile. Classifica per classe e relativo con numero, marca, gomma, energia: spunta ciò che vuoi vedere. Settori: tempo guadagnato o perso in diretta, in grande. Distanza dal box.",
+              pt: "Overlays: novo estilo. Classificação por classe e relativo com número, marca, pneu, energia: marque o que quer ver. Setores: tempo ganho ou perdido ao vivo, em destaque. Distância do box.",
             },
           },
         ],
@@ -293,12 +293,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: figures, corners and causes not in your data are removed before you read or hear them. An empty analysis is asked again. “Stop” really stops. Free: Groq recommended.",
-              fr: "Coach IA : chiffres, virages et causes absents de tes données sont retirés avant affichage et lecture. Une analyse vide est redemandée. « Stop » arrête vraiment. Gratuit : Groq conseillé.",
-              es: "Coach IA: cifras, curvas y causas que no están en tus datos se quitan antes de mostrarlas o leerlas. Un análisis vacío se vuelve a pedir. «Stop» detiene de verdad. Gratis: Groq recomendado.",
-              de: "KI-Coach: Zahlen, Kurven und Ursachen, die nicht in deinen Daten stehen, werden vor Anzeige und Vorlesen entfernt. Leere Analyse: neue Anfrage. „Stopp“ stoppt. Gratis-Tipp: Groq.",
-              it: "Coach IA: cifre, curve e cause assenti dai tuoi dati sono tolte prima di mostrarle o leggerle. Un'analisi vuota viene richiesta di nuovo. «Stop» ferma davvero. Gratis: Groq consigliato.",
-              pt: "Coach IA: números, curvas e causas fora dos seus dados são removidos antes de mostrar ou ler. Uma análise vazia é pedida de novo. “Stop” para mesmo. Grátis: Groq recomendado.",
+              en: "AI Coach: turning it on now explains everything, with the cost per race length. Figures and corners not in your data are removed. Free: Groq recommended, its 3 models take turns. Paid models updated.",
+              fr: "Coach IA : l'activation explique tout, coût par durée de course compris. Chiffres et virages absents de tes données sont retirés. Gratuit : Groq conseillé, ses 3 modèles se relaient. Modèles à jour.",
+              es: "Coach IA: al activarlo se explica todo, con el coste por duración de carrera. Cifras y curvas que no están en tus datos se quitan. Gratis: Groq recomendado, sus 3 modelos se relevan. Modelos al día.",
+              de: "KI-Coach: Beim Aktivieren wird alles erklärt, mit Kosten je Renndauer. Zahlen und Kurven, die nicht in deinen Daten stehen, werden entfernt. Gratis-Tipp: Groq, 3 Modelle im Wechsel. Modelle aktuell.",
+              it: "Coach IA: all'attivazione spiega tutto, con il costo per durata di gara. Cifre e curve assenti dai tuoi dati sono tolte. Gratis: Groq consigliato, i suoi 3 modelli si alternano. Modelli aggiornati.",
+              pt: "Coach IA: ao ativar, tudo é explicado, com o custo por duração de corrida. Números e curvas fora dos seus dados são removidos. Grátis: Groq recomendado, seus 3 modelos se revezam. Modelos em dia.",
             },
           },
           {

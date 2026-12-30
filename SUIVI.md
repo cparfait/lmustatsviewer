@@ -178,6 +178,9 @@ Construire la **V3** de LMU Stats Viewer :
 | D-126 | OVHcloud et LLM7 retirés des fournisseurs gratuits (2026-12-30) | [D-126-retrait-ovhcloud-llm7.md](docs/decisions/D-126-retrait-ovhcloud-llm7.md) |
 | D-127 | Textes de l'IA vérifiés avant affichage, réflexion courte pour les analyses (2026-12-30) | [D-127-textes-ia-verifies.md](docs/decisions/D-127-textes-ia-verifies.md) |
 | D-128 | Fournisseurs gratuits triés après essai avec clés : Groq conseillé, Z.ai retiré (2026-12-30) | [D-128-tri-des-fournisseurs-gratuits.md](docs/decisions/D-128-tri-des-fournisseurs-gratuits.md) |
+| D-129 | Groq : demandes raccourcies à sa limite, relais entre ses trois modèles (2026-12-30) | [D-129-groq-taille-et-relais-entre-modeles.md](docs/decisions/D-129-groq-taille-et-relais-entre-modeles.md) |
+| D-130 | Overlays : un seul style, classement par classe et relatif refaits (2026-12-30) | [D-130-overlays-style-unique.md](docs/decisions/D-130-overlays-style-unique.md) |
+| D-131 | Modèles payants à jour, un modèle conseillé posé d'office et non le plus récent (2026-12-30) | [D-131-modeles-payants-conseilles.md](docs/decisions/D-131-modeles-payants-conseilles.md) |
 
 ---
 

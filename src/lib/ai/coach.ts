@@ -14,7 +14,8 @@ import { systemPrompt } from "./prompts/system";
 import { languageLock, radioSystemPrompt, usesRadioPrompt, voiceUserMessage } from "./prompts/radio";
 import { stripThinking, ThinkingStreamFilter } from "./thinking";
 import { FIGURES_NOTE, guardWritten, writtenSources, type WrittenFault } from "./writtenGuard";
-import { aiErrorKind, EMPTY, isPromptTooLong, isRefusalReason, REFUSED } from "./errorKind";
+import { fitInput } from "./context/budget";
+import { aiErrorKind, EMPTY, isPromptTooLong, isRefusalReason, isRequestTooLarge, REFUSED, tooLargeKeep } from "./errorKind";
 import { withFreeFallback, type AiTarget } from "./freeFallback";
 import { ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
 import { freeLimitsText } from "./providers/free";
@@ -89,8 +90,22 @@ export async function chat(
   const messages = opts?.units === "off" ? source : aiUnitMessages(source, opts?.units === "keep");
   if (noFallback) return chatOnce(provider, model, apiKey, messages, maxTokens, opts);
   return withFreeFallback({ provider, model, apiKey }, (tg) =>
-    chatOnce(tg.provider, tg.model, tg.apiKey, messages, maxTokens, opts),
+    withFit(tg.provider, (max) => chatOnce(tg.provider, tg.model, tg.apiKey, fitInput(messages, max), maxTokens, opts)),
   );
+}
+
+/**
+ * Appel avec la taille maximale du service. Le nombre de tokens est estimé d'après les
+ * caractères : si le service trouve encore la demande trop grosse, un seul essai plus court.
+ */
+export async function withFit<T>(provider: AIProvider, run: (max: number | undefined) => Promise<T>): Promise<T> {
+  const max = provider.maxInputChars;
+  try {
+    return await run(max);
+  } catch (e) {
+    if (!max || !isRequestTooLarge(errorMessage(e))) throw e;
+    return run(Math.floor(max * tooLargeKeep(errorMessage(e))));
+  }
 }
 
 /** Dernière vérification « modèle Ollama en mémoire » réussie, par modèle (ms). */
@@ -357,13 +372,18 @@ export async function converseStream(args: {
   // Rappel de langue en toute fin du dernier message du pilote (copie : l'historique
   // affiché et sauvegardé n'est pas touché). Le contexte joint est en anglais : sans ce
   // rappel lu en dernier, un petit modèle glisse vers l'anglais.
-  const tail = [...history];
-  const last = tail.length - 1;
-  if (last >= 0 && tail[last].role === "user") {
-    tail[last] = { ...tail[last], content: `${tail[last].content}\n\n${FIGURES_NOTE}\n\n${languageLock(lang)}` };
-  }
+  const reminder = `\n\n${FIGURES_NOTE}\n\n${languageLock(lang)}`;
   const system = resolveSystem(lang, systemOverride, args.vars ?? { pilote: args.driverName ?? "" }) + driverNameNote(args.driverName);
-  const messages = aiUnitMessages([{ role: "system", content: system }, ...tail]);
+  const whole = aiUnitMessages([{ role: "system", content: system }, ...history]);
+  // Réduite à la limite du service visé AVANT les rappels : la réduction peut retirer la
+  // dernière rubrique, jamais eux.
+  const messagesFor = (max: number | undefined): AIMessage[] => {
+    const fit = [...fitInput(whole, max && max - reminder.length)];
+    const last = fit.length - 1;
+    if (last > 0 && fit[last].role === "user") fit[last] = { ...fit[last], content: fit[last].content + reminder };
+    return fit;
+  };
+  const messages = messagesFor(undefined);
   // Limite gratuite atteinte avant le moindre texte : rejoué chez un autre
   // fournisseur gratuit configuré. Une coupure en cours de flux garde le texte reçu.
   // Chaque phrase est vérifiée contre ce que l'IA a reçu (dans les unités envoyées) avant
@@ -377,10 +397,10 @@ export async function converseStream(args: {
     shown = text;
   };
   let cut: string | null = null;
-  const full = await withFreeFallback({ provider, model, apiKey }, (tg) =>
+  const send = (tg: AiTarget, sent: AIMessage[]) =>
     streamOnce(
       tg,
-      messages,
+      sent,
       maxTokens,
       (chunk) => {
         raw += chunk;
@@ -392,8 +412,8 @@ export async function converseStream(args: {
         onTruncated?.(reason);
       },
       args.signal,
-    ),
-  );
+    );
+  const full = await withFreeFallback({ provider, model, apiKey }, (tg) => withFit(tg.provider, (max) => send(tg, messagesFor(max))));
   // Réponse coupée : la phrase inachevée n'est pas vérifiable, elle n'est pas montrée.
   const checked = guardWritten(full, src, cut != null);
   if (checked.faults.length) {

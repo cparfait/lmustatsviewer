@@ -10,6 +10,8 @@ import { getProvider, PROVIDERS } from "../providers";
 import { stripThinking } from "../thinking";
 import type { AIProvider } from "../types";
 import { benchFree } from "./free";
+import { benchLimits, benchLong } from "./limits";
+import { benchPaid } from "./paid";
 import { BENCH_CASES, BENCH_LANGS, benchContext, judge, type BenchCase, type BenchLang } from "./reference";
 
 const PARALLEL = 3;
@@ -44,11 +46,17 @@ async function ask(provider: AIProvider, model: string, key: string, c: BenchCas
 async function main(): Promise<number> {
   const [providerId, model, only] = process.argv.slice(2);
   if (providerId === "free") return benchFree(process.argv.slice(3));
+  if (providerId === "limits") return benchLimits(process.argv.slice(3));
+  if (providerId === "long") return benchLong();
+  if (providerId === "paid") return benchPaid();
   const provider = providerId ? getProvider(providerId) : undefined;
   const key = process.env.AI_BENCH_KEY ?? "";
   if (!provider || !model || (provider.needsKey && !key)) {
     console.error("Usage : AI_BENCH_KEY=… npm run ai:bench -- <fournisseur> <modèle> [fr|en|es]");
     console.error("     ou : npm run ai:bench -- free   (offres gratuites, clés demandées une par une)");
+    console.error("     ou : npm run ai:bench -- limits [fournisseur…]   (quotas gratuits et tokens par demande)");
+    console.error("     ou : npm run ai:bench -- long   (Groq : longue analyse, suite et relais entre modèles)");
+    console.error("     ou : npm run ai:bench -- paid   (IA payantes : prix changés, modèles retirés ou nouveaux, sans clé)");
     console.error(`Fournisseurs : ${PROVIDERS.map((p) => p.id).join(", ")}`);
     return 2;
   }

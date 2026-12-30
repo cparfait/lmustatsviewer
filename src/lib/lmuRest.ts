@@ -37,6 +37,30 @@ export function rivalState(
   return car.id != null ? (list.find((r) => r.slot_id === car.id && byName.includes(r)) ?? null) : null;
 }
 
+/** Réserve d'une voiture : énergie virtuelle, ou carburant pour une classe qui n'en a pas (LMP2). */
+export interface CarReserve {
+  pct: number;
+  fuel: boolean;
+}
+
+/** Réserve restante (%) : mémoire du jeu pour le joueur, pont REST pour les autres ; null si inconnue. */
+export function carReserve(
+  data: Pick<LiveData, "rest" | "extended" | "telemetry">,
+  car: { id?: number; driver: string; is_player: boolean },
+): CarReserve | null {
+  const clean = (pct: number, fuel: boolean): CarReserve | null =>
+    Number.isFinite(pct) && pct > 0 ? { pct: Math.min(100, Math.round(pct)), fuel } : null;
+  if (car.is_player) {
+    const ve = clean((data.extended?.virtual_energy ?? 0) * 100, false);
+    if (ve) return ve;
+    const tel = data.telemetry;
+    return tel && tel.fuel_capacity > 0 ? clean((tel.fuel / tel.fuel_capacity) * 100, true) : null;
+  }
+  const r = rivalState(data.rest, car);
+  if (!r) return null;
+  return r.energy_pct != null ? clean(r.energy_pct, false) : clean(r.fuel_pct ?? 0, true);
+}
+
 /** Tours que l'énergie restante permet encore, d'après le jeu, ou null si inconnu. */
 export function rivalEnergyLaps(r: RestRival | null): number | null {
   if (r?.energy_pct == null || !(r.energy_per_lap_pct != null && r.energy_per_lap_pct > 0)) return null;

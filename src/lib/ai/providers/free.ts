@@ -36,7 +36,10 @@ export const groqProvider = makeOpenAICompatProvider({
   chatEndpoint: "https://api.groq.com/openai/v1/chat/completions",
   modelsEndpoint: "https://api.groq.com/openai/v1/models",
   // Abaissé à la mi-décembre 2026 (30 req/min et 1 000 req/jour avant).
-  freeTier: { limits: "10 req/min · 100 req/jour · 8 000 tokens/min", recommended: true },
+  freeTier: { limits: "10 req/min · 100 req/jour · 8 000 tokens/min (par modèle)", recommended: true, perModelQuota: true },
+  // 7 000 tokens en entrée par minute (refus réel du 2026-12-30). Une demande de 19 219
+  // caractères en fait 6 674 ; marge gardée pour un texte plus dense en chiffres.
+  maxInputChars: 17_000,
   keyUrl: "https://console.groq.com/keys",
   fallbackModels: [
     { id: "openai/gpt-oss-120b", label: "gpt-oss-120b" },

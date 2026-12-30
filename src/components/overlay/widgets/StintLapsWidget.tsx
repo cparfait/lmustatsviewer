@@ -8,14 +8,13 @@ import { useEffect, useState } from "react";
 import { ListOrdered } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { fmtLap, fmtDelta } from "@/components/overlay/format";
-import { toneColor, useOverlayLook } from "@/components/overlay/look";
+import { SEMANTIC } from "@/components/overlay/look";
 import { OVERLAY_BY_ID } from "@/lib/overlays";
 import { stintStats, type StintLapsState } from "@/lib/stintLaps";
 import { trackStint as track } from "@/components/overlay/stintTracker";
 import type { WidgetProps } from "./types";
 
 export function StintLapsWidget({ data, content, accent, t, rows }: WidgetProps) {
-  const look = useOverlayLook();
   const [state, setState] = useState<StintLapsState>(() => track(data));
   useEffect(() => {
     setState(track(data));
@@ -43,7 +42,7 @@ export function StintLapsWidget({ data, content, accent, t, rows }: WidgetProps)
           const color = l.pit
             ? "rgba(255,255,255,0.4)"
             : isBest
-              ? toneColor(look, "sessionBest", "#c4b5fd")
+              ? SEMANTIC.sessionBest
               : "rgba(255,255,255,0.9)";
           return (
             <div key={l.lap} className="flex items-center gap-2 py-0.5">
@@ -61,7 +60,7 @@ export function StintLapsWidget({ data, content, accent, t, rows }: WidgetProps)
                 showDelta && (
                   <span
                     className="w-16 text-right font-mono text-[11px] tabular-nums"
-                    style={{ color: isBest ? color : toneColor(look, "loss", "#f87171") }}
+                    style={{ color: isBest ? color : SEMANTIC.loss }}
                   >
                     {l.time > 0 && best > 0 && !isBest ? fmtDelta(l.time - best) : ""}
                   </span>

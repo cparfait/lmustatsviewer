@@ -217,3 +217,51 @@ export function sampleLiveData(tick: number): LiveData {
     pit_lane_points: [],
   } as unknown as LiveData;
 }
+
+/** Numéro, modèle, gomme et réserve inventés de chaque voiture d'exemple (même ordre que `CARS`). */
+const EXTRAS: [no: number, model: string, compound: string, reserve: number][] = [
+  [51, "Ferrari 499P", "Medium", 64],
+  [8, "Toyota GR010", "Medium", 61],
+  [6, "Porsche 963", "Hard", 22],
+  [22, "Oreca 07", "Medium", 48],
+  [43, "Oreca 07", "Medium", 46],
+  [28, "Oreca 07", "Medium", 51],
+  [31, "BMW M4 LMGT3", "Hard", 8],
+  [95, "McLaren 720S LMGT3 Evo", "Medium", 49],
+];
+
+/**
+ * `sampleLiveData` avec ce qu'une vraie séance ajoute au classement et au relatif : numéros,
+ * marques, gommes et réserves. Réservé aux aperçus à l'écran.
+ */
+export function previewLiveData(tick: number): LiveData {
+  const d = sampleLiveData(tick);
+  const standings = d.standings.map((s, i) => {
+    const [no, model, compound] = EXTRAS[i];
+    return { ...s, vehicle_name: `${s.driver} #${no}`, vehicle_model: model, front_compound: compound, rear_compound: compound };
+  });
+  const rivals = d.standings.map((s, i) => ({
+    slot_id: s.id ?? null,
+    driver: s.driver,
+    fuel_pct: EXTRAS[i][3],
+    energy_pct: EXTRAS[i][3],
+  }));
+  // Secteurs qui donnent bien le tour, et tour en cours qui avance de secteur en secteur.
+  const p = d.player!;
+  const s2 = p.best_sectors[1];
+  const lap = p.current_lap_time;
+  const sector = lap < 81.9 ? 1 : lap < 122.3 ? 2 : 0;
+  const me = standings.find((s) => s.is_player)!;
+  me.current_sector = sector;
+  return {
+    ...d,
+    standings,
+    player: {
+      ...p,
+      last_sectors: [82.35, s2, 92.25],
+      best_sectors: [82.1, s2, 92],
+      cur_sectors: [sector !== 1 ? 81.9 : 0, sector === 0 ? 40.4 : 0],
+    },
+    rest: { reachable: true, rivals: { state: "fresh", data: rivals } },
+  } as unknown as LiveData;
+}

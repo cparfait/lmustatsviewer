@@ -201,6 +201,7 @@ pub fn run() {
             // Système
             commands::system::get_app_version,
             commands::system::installer_language,
+            commands::system::gpu_memory,
             commands::deep_link::deep_link_take,
             commands::system::ping,
             commands::system::check_plugin_installed,

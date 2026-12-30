@@ -6,9 +6,11 @@ import { cn } from "@/lib/utils";
 interface CarLogoProps {
   carName: string;
   className?: string;
+  /** Fond sur lequel le logo est posé, quand il ne suit pas le thème (overlays : toujours sombre). */
+  scheme?: "light" | "dark";
 }
 
-export function CarLogo({ carName, className = "h-5 w-auto object-contain opacity-90" }: CarLogoProps) {
+export function CarLogo({ carName, className = "h-5 w-auto object-contain opacity-90", scheme }: CarLogoProps) {
   // Table des marques pas encore chargée au premier rendu : on l'attend, puis on
   // affiche le logo (avant : chargement lancé pendant le rendu, et rien ne
   // redessinait le composant une fois la table arrivée).
@@ -29,7 +31,7 @@ export function CarLogo({ carName, className = "h-5 w-auto object-contain opacit
   const url = known ?? (loaded?.carName === carName ? loaded.url : null);
   if (!url) return null;
   // Logos du jeu : version pour fond clair quand le jeu en a une, sinon logo blanc inversé.
-  const { src, invert } = carLogoForScheme(url, colorScheme);
+  const { src, invert } = carLogoForScheme(url, scheme ?? colorScheme);
   return (
     <img
       src={src}

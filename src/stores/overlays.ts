@@ -150,10 +150,39 @@ function mergeOverlays(
   return out;
 }
 
+/**
+ * Réglages d'avant le style unique (D-130), reconnus à leur apparence (absente ou avec un
+ * `style`) : la gomme du classement et du relatif, alors coupée par défaut et enregistrée
+ * telle quelle, reprend le nouveau défaut. Une seule fois : l'apparence enregistrée ensuite
+ * n'a plus de `style`, un nouveau choix du pilote est donc respecté.
+ */
+export function upgradeStored(stored: Partial<OverlaysConfig>): Partial<OverlaysConfig> {
+  if (stored.look && !("style" in stored.look)) return stored;
+  const fix = (raw: Record<string, OverlaySettings> | undefined) => {
+    if (!raw) return raw;
+    const out = { ...raw };
+    for (const id of ["standings", "relative"]) {
+      const s = out[id];
+      if (!s?.content) continue;
+      const { compound: _old, ...content } = s.content;
+      out[id] = { ...s, content };
+    }
+    return out;
+  };
+  return {
+    ...stored,
+    overlays: fix(stored.overlays),
+    profiles: Object.fromEntries(
+      Object.entries(stored.profiles ?? {}).map(([name, p]) => [name, { ...p, overlays: fix(p.overlays) ?? p.overlays }]),
+    ),
+  };
+}
+
 /** Fusionne la config stockée avec les défauts (gère ajout d'overlays/éléments). */
-function merge(stored: Partial<OverlaysConfig> | null): OverlaysConfig {
+function merge(raw: Partial<OverlaysConfig> | null): OverlaysConfig {
   const base = defaults();
-  if (!stored) return base;
+  if (!raw) return base;
+  const stored = upgradeStored(raw);
   return {
     overlays: mergeOverlays(stored.overlays, base.overlays),
     highFps: stored.highFps ?? base.highFps,

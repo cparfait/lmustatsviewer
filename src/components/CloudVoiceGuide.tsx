@@ -6,14 +6,19 @@
  * Contenu 100 % i18n (`cloudGuide.*`).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BadgeEuro, Brain, CheckCircle2, ChevronLeft, ChevronRight, Gift, Hash, KeyRound, ListChecks, Mic, Radio, ShieldCheck, Siren, Sparkles, Zap, X } from "lucide-react";
+import { BadgeEuro, Brain, Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, ExternalLink, Gift, Hash, KeyRound, ListChecks, Mic, Radio, ShieldCheck, Siren, Sparkles, Zap, X } from "lucide-react";
+import { AiCostTable } from "@/components/AiCostTable";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalSpeechSlot } from "@/components/ui/modal";
+import { DEFAULT_LOCAL_MODEL, localModelAdvice, type LocalModelAdvice, OLLAMA_INSTALL_COMMAND, ollamaModelUrl, ollamaPullCommand } from "@/lib/ai/localModel";
+import { isTauri, system } from "@/lib/api";
+import { useFreeCoachProvider } from "@/lib/useCoachBilling";
+import { openExternal } from "@/lib/openExternal";
 import { cn } from "@/lib/utils";
 
-type GuideStep = { key: string; icon: React.ReactNode; points: number };
+type GuideStep = { key: string; icon: React.ReactNode; points: number; extra?: React.ReactNode; /** Remplace le titre et le texte de l'étape. */ title?: string; desc?: string; /** Remplace le texte de certains points (rang → texte). */ pointText?: Record<number, string>; /** Contenu ajouté sous un point (rang → rendu) ; `active` : l'étape est affichée. */ pointExtra?: Record<number, (active: boolean) => React.ReactNode> };
 
 const STEPS: GuideStep[] = [
   { key: "s1", icon: <Sparkles className="h-6 w-6" />, points: 4 },
@@ -35,9 +40,11 @@ const ENGINEER_STEPS: GuideStep[] = [
 /** Aide du Coach IA, ouverte quand on l'active ou par « Comment ça marche ? » (`coachGuide.*`). */
 const COACH_STEPS: GuideStep[] = [
   { key: "s1", icon: <Brain className="h-6 w-6" />, points: 3 },
-  { key: "s2", icon: <Gift className="h-6 w-6" />, points: 2 },
+  // Texte et liens du premier point : selon la carte graphique (`CoachGuide`).
+  { key: "s2", icon: <Gift className="h-6 w-6" />, points: 3 },
+  { key: "cost", icon: <BadgeEuro className="h-6 w-6" />, points: 2, extra: <AiCostTable /> },
   { key: "s3", icon: <KeyRound className="h-6 w-6" />, points: 3 },
-  { key: "s4", icon: <ShieldCheck className="h-6 w-6" />, points: 3 },
+  { key: "s4", icon: <ShieldCheck className="h-6 w-6" />, points: 4 },
 ];
 
 /*
@@ -66,8 +73,41 @@ function setGuideHidden(ns: string, hidden: boolean) {
   localStorage.setItem(HIDE_ON_ENABLE_KEY, JSON.stringify(hidden ? [...rest, ns] : rest));
 }
 
+/** Étape « Où faire tourner l'IA ? » : le modèle local conseillé pour la carte de CE PC. */
+function useWhereStep(base: GuideStep): GuideStep {
+  const { t } = useTranslation();
+  const [gpu, setGpu] = useState<{ name: string; bytes: number } | null>(null);
+  useEffect(() => {
+    if (!isTauri()) return;
+    let alive = true;
+    // Carte illisible : le conseil général reste affiché.
+    system.gpuMemory().then((g) => alive && setGpu(g)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const advice = gpu ? localModelAdvice(gpu.bytes) : null;
+  const model = advice?.model ?? DEFAULT_LOCAL_MODEL;
+  const key = !advice ? "s2P1" : advice.kind === "fits" ? "s2P1Fits" : advice.kind === "untested" ? "s2P1Untested" : "s2P1Online";
+  return {
+    ...base,
+    pointText: { 1: t(`coachGuide.${key}`, { gpu: gpu?.name, gb: advice?.gb, model }) },
+    // Carte trop juste : pas d'étapes pour une installation déconseillée.
+    pointExtra: advice?.kind === "online" ? undefined : { 1: (active) => <LocalSetup kind={advice?.kind} model={model} active={active} /> },
+  };
+}
+
 export function CoachGuide({ onClose }: { onClose: () => void }) {
-  return <StepGuide ns="coachGuide" steps={COACH_STEPS} onClose={onClose} hideOption />;
+  const { t } = useTranslation();
+  // Coach en local ou gratuit : l'étape des coûts le dit, et présente le tableau comme celui des IA payantes.
+  const free = useFreeCoachProvider();
+  const where = useWhereStep(COACH_STEPS[1]);
+  const steps = COACH_STEPS.map((x) =>
+    x.key === where.key ? where
+    : x.key === "cost" && free ? { ...x, points: 1, title: t("coachGuide.costTitleFree"), desc: t("coachGuide.costDescFree", { provider: free }) }
+    : x,
+  );
+  return <StepGuide ns="coachGuide" steps={steps} onClose={onClose} hideOption />;
 }
 
 export function CloudVoiceGuide({ onClose }: { onClose: () => void }) {
@@ -76,6 +116,82 @@ export function CloudVoiceGuide({ onClose }: { onClose: () => void }) {
 
 export function EngineerGuide({ onClose }: { onClose: () => void }) {
   return <StepGuide ns="engineerGuide" steps={ENGINEER_STEPS} onClose={onClose} hideOption />;
+}
+
+/** Commande à coller dans PowerShell, avec un bouton pour la copier. */
+function CommandLine({ text, active }: { text: string; active: boolean }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const codeRef = useRef<HTMLElement>(null);
+  const copy = () => {
+    // Copie refusée : la commande est sélectionnée, prête pour Ctrl+C.
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }).catch(() => {
+      if (codeRef.current) window.getSelection()?.selectAllChildren(codeRef.current);
+    });
+  };
+  return (
+    <div className="mt-1.5 flex items-center justify-between gap-2 rounded-md border border-border bg-background py-1 pl-2.5 pr-1.5" data-no-speech>
+      <code ref={codeRef} className="min-w-0 select-text break-words font-mono text-xs">{text}</code>
+      <button type="button" onClick={copy} tabIndex={active ? 0 : -1} className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs font-medium text-primary hover:bg-accent">
+        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+        {t(copied ? "coachGuide.copied" : "coachGuide.copy")}
+      </button>
+    </div>
+  );
+}
+
+const GUIDE_LINK = "ml-1 inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline";
+
+/** Installer l'IA locale en trois étapes : Ollama, le modèle conseillé, sa commande (demande de Cris). */
+function LocalSetup({ kind, model, active }: { kind?: LocalModelAdvice["kind"]; model: string; active: boolean }) {
+  const { t } = useTranslation();
+  // Étapes du guide empilées : un lien d'une étape cachée ne prend pas le clavier (`active`).
+  const link = (url: string, label: string) => (
+    <button type="button" onClick={() => openExternal(url)} tabIndex={active ? 0 : -1} className={GUIDE_LINK}>
+      <ExternalLink className="h-3 w-3" />
+      {label}
+    </button>
+  );
+  const steps = [
+    <>
+      {t("coachGuide.setup1")} {link("https://ollama.com/download", t("coachGuide.setupDownload"))}
+      <CommandLine text={OLLAMA_INSTALL_COMMAND} active={active} />
+    </>,
+    <>
+      {t(kind === "fits" ? "coachGuide.setup2" : kind === "untested" ? "coachGuide.setup2Try" : "coachGuide.setup2Any")}{" "}
+      <strong className="font-semibold text-foreground">{model}</strong> {link(ollamaModelUrl(model), t("coachGuide.setupModel"))}
+    </>,
+    <>
+      {t("coachGuide.setup3")}
+      <CommandLine text={ollamaPullCommand(model)} active={active} />
+    </>,
+  ];
+  return (
+    <ol className="mt-2.5 space-y-2.5">
+      {steps.map((body, i) => (
+        <li key={i} className="flex gap-2.5">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">{i + 1}</span>
+          <div className="min-w-0 flex-1 text-foreground/80 [&_button]:whitespace-nowrap">{body}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** « Titre\ntexte » : le titre en majuscules, seul sur sa ligne (demande de Cris). Sans saut de ligne : le texte seul. */
+function PointText({ text, children }: { text: string; children?: React.ReactNode }) {
+  const cut = text.indexOf("\n");
+  if (cut < 0) return <span>{text}</span>;
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="font-semibold uppercase tracking-wide">{text.slice(0, cut)}</p>
+      <p className="mt-0.5 text-foreground/80">{text.slice(cut + 1)}</p>
+      {children}
+    </div>
+  );
 }
 
 function StepGuide({
@@ -133,7 +249,7 @@ function StepGuide({
                       <p className="text-xs text-muted-foreground">
                         {t("tour.stepOf", { n: n + 1, total })}
                       </p>
-                      <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">{t(`${ns}.${x.key}Title`)}</h2>
+                      <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">{x.title ?? t(`${ns}.${x.key}Title`)}</h2>
                     </div>
                   </div>
                 </div>
@@ -172,7 +288,8 @@ function StepGuide({
                 aria-hidden={n !== step}
                 className={cn("space-y-3 px-5 pb-4 pt-4 [grid-area:1/1]", n !== step ? "invisible" : "animate-tour-step-in")}
               >
-                <p className="text-sm leading-relaxed text-foreground/80">{t(`${ns}.${x.key}Desc`)}</p>
+                <p className="text-sm leading-relaxed text-foreground/80">{x.desc ?? t(`${ns}.${x.key}Desc`)}</p>
+                {x.extra}
                 <ul className="space-y-1.5">
                   {Array.from({ length: x.points }, (_, i) => (
                     <li
@@ -180,7 +297,7 @@ function StepGuide({
                       className="flex items-start gap-2.5 rounded-lg border border-border/50 bg-muted/40 px-3 py-2 text-[13px] leading-snug"
                     >
                       <CheckCircle2 className="mt-px h-4 w-4 shrink-0 text-primary" />
-                      <span>{t(`${ns}.${x.key}P${i + 1}`)}</span>
+                      <PointText text={x.pointText?.[i + 1] ?? t(`${ns}.${x.key}P${i + 1}`)}>{x.pointExtra?.[i + 1]?.(n === step)}</PointText>
                     </li>
                   ))}
                 </ul>

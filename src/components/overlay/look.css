@@ -1,116 +1,227 @@
-/*
- * Apparence des overlays (voir look.ts). Le style Classique n'est touché par aucune
- * règle de ce fichier : seules les classes ov-instrument, ov-font-display et
- * ov-texture modifient le rendu.
- */
+/* Apparence des overlays (voir look.ts). */
 
-/* ── Police d'affichage : chiffres à chasse fixe, sans police « machine à écrire » ── */
-.ov-font-display {
+/* Chiffres à chasse fixe dans une police de Windows : les temps ne bougent pas en défilant. */
+.ov-root {
   font-family: "Bahnschrift", "DIN Alternate", "Barlow Condensed", "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
 }
-.ov-font-display .font-mono {
+.ov-root .font-mono {
   font-family: inherit;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
 }
 
-/* ── Densité des lignes de classement (style Instrument) ── */
-.ov-density-compact { --ov-row-h: 20px; }
-.ov-density-normal { --ov-row-h: 23px; }
-.ov-density-cosy { --ov-row-h: 27px; }
+/* ── Hauteur des lignes du classement et du relatif ── */
+.ov-density-compact { --ov-row-h: 23px; }
+.ov-density-normal { --ov-row-h: 26px; }
+.ov-density-cosy { --ov-row-h: 30px; }
 
-/* ── Panneau « Instrument » : angles presque vifs, filets de relief, bande d'accent ── */
-.ov-instrument .ov-panel {
-  border-radius: 3px !important;
-  backdrop-filter: none !important;
-  /* Opacité réglée : fond seulement (--ov-bg-alpha), le texte reste net. */
-  background: linear-gradient(
-    180deg,
-    rgba(20, 22, 27, calc(0.94 * var(--ov-bg-alpha, 1))) 0%,
-    rgba(11, 12, 15, calc(0.94 * var(--ov-bg-alpha, 1))) 100%
-  ) !important;
-  border-color: rgba(255, 255, 255, 0.07) !important;
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, calc(0.5 * var(--ov-bg-alpha, 1))),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.6) !important;
-  position: relative;
+/* ── Panneau : l'opacité réglée (--ov-bg-alpha) ne touche que le fond, jamais le texte ── */
+.ov-panel {
   overflow: hidden;
+  border-radius: 4px;
+  color: #fff;
+  background: rgba(13, 16, 21, calc(0.9 * var(--ov-bg-alpha, 1)));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, calc(0.4 * var(--ov-bg-alpha, 1)));
 }
-.ov-instrument .ov-panel-header {
+
+/* ── Classement et relatif : une voiture par ligne (rowParts.tsx) ──
+   --ov-c = couleur de la classe. */
+.ov-lines {
+  line-height: 1;
+  font-size: 14px;
+}
+.ov-lines-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 10px 8px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.ov-lines-top b {
+  font-size: 24px;
+  font-weight: 600;
+  color: #fff;
+}
+.ov-lines-top span:last-child { margin-left: auto; }
+.ov-band {
+  display: flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 10px 0 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+  border-left: 4px solid var(--ov-c);
+  background: color-mix(in srgb, var(--ov-c) 20%, transparent);
+}
+.ov-band b {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+.ov-band span { margin-left: auto; }
+.ov-row {
+  display: flex;
+  align-items: center;
+  height: var(--ov-row-h, 26px);
+  padding: 0 10px 0 6px;
+  white-space: nowrap;
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+}
+.ov-relative .ov-row { height: calc(var(--ov-row-h, 26px) + 2px); }
+.ov-band + .ov-row,
+.ov-row:first-child { border-top: 0; }
+.ov-row > * { flex: none; }
+.ov-row-me {
+  background: rgba(255, 255, 255, 0.17);
+  border-top-color: transparent;
+}
+.ov-pos {
+  min-width: 25px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+/* Le numéro porte la couleur de la classe ; sans numéro, une barre la garde. */
+.ov-plate {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 18px;
+  margin-right: 7px;
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0b0e12;
+  background: var(--ov-c);
+}
+.ov-stripe {
+  width: 4px;
+  height: 16px;
+  margin: 0 9px 0 3px;
+  border-radius: 1px;
+  background: var(--ov-c);
+}
+.ov-plate-gap { width: 38px; }
+.ov-plate-gap .ov-stripe { display: block; }
+.ov-logo {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 19px;
+  margin-right: 8px;
+}
+.ov-row > .ov-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+.ov-row-me > .ov-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.ov-chip {
+  margin-right: 7px;
+  padding: 3px 5px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #14171b;
+  background: #ffc53d;
+}
+.ov-chip-penalty { color: #fff; background: #d93636; }
+.ov-note {
+  margin-right: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ov-tyre {
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  margin-right: 9px;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ov-tyre-mixed { padding: 0 3px; }
+.ov-energy {
   position: relative;
-  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0));
+  width: 35px;
+  margin-right: 9px;
+  text-align: right;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
 }
-/* Bande d'accent verticale à gauche du titre. */
-.ov-instrument .ov-panel-header::before {
-  content: "";
+.ov-energy small {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.ov-energy i {
   position: absolute;
   left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 3px;
-  background: var(--ov-accent, #888);
+  right: 0;
+  bottom: -5px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.17);
 }
-.ov-instrument .ov-panel-title {
-  letter-spacing: 0.14em !important;
-}
-
-/* ── Texture fibrée (option) : trame croisée façon carbone ──
-   Légère sur tout le panneau, plus marquée en tête (fondu vers le bas). */
-.ov-instrument.ov-texture .ov-panel {
-  background:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, calc(0.035 * var(--ov-bg-alpha, 1))) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(-45deg, rgba(0, 0, 0, calc(0.3 * var(--ov-bg-alpha, 1))) 0 2px, transparent 2px 6px),
-    linear-gradient(
-      180deg,
-      rgba(22, 24, 30, calc(0.95 * var(--ov-bg-alpha, 1))) 0%,
-      rgba(11, 12, 15, calc(0.95 * var(--ov-bg-alpha, 1))) 100%
-    ) !important;
-}
-.ov-instrument.ov-texture .ov-panel-header::after {
+.ov-energy i::before {
   content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.09) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.45) 0 2px, transparent 2px 6px);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 100%);
-  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.35) 100%);
+  display: block;
+  width: var(--ov-pct);
+  height: 100%;
+  background: currentColor;
 }
-/* Le titre et l'icône restent au-dessus de la trame. */
-.ov-instrument.ov-texture .ov-panel-header > * {
-  position: relative;
-  z-index: 1;
+/* Carburant (pas d'énergie virtuelle) : barre en pointillé, pour ne pas confondre. */
+.ov-energy-fuel i::before {
+  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px);
 }
-
-/* ── Lignes de classement : teinte de classe en biais, filets de relief, densité ── */
-.ov-instrument .ov-row {
-  height: var(--ov-row-h, 23px);
-  border-bottom: 0 !important;
-  background:
-    linear-gradient(104deg, color-mix(in srgb, var(--ov-row-class, transparent) 42%, transparent) 0, transparent 72px),
-    rgba(255, 255, 255, 0.015);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.55);
+.ov-time {
+  width: 63px;
+  text-align: right;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.76);
 }
-.ov-instrument .ov-row.ov-row-me {
-  background:
-    linear-gradient(104deg, color-mix(in srgb, var(--ov-row-class, transparent) 42%, transparent) 0, transparent 72px),
-    linear-gradient(90deg, color-mix(in srgb, var(--ov-accent, #fff) 26%, transparent), color-mix(in srgb, var(--ov-accent, #fff) 8%, transparent)) !important;
+.ov-gap {
+  width: 58px;
+  text-align: right;
+  font-weight: 600;
 }
-.ov-instrument .ov-row > td {
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  vertical-align: middle;
+.ov-relative .ov-gap {
+  width: 56px;
+  margin-left: 4px;
+  padding: 3px 6px;
+  border-radius: 2px;
+  font-size: 17px;
 }
-/* La pastille de classe devient inutile : la ligne est déjà teintée. */
-.ov-instrument .ov-row .ov-class-chip {
-  opacity: 0;
+/* Duel : même classe, moins d'une seconde. */
+.ov-relative .ov-gap-close { color: #14171b; background: #fff; }
+.ov-mark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  color: #ffc53d;
+}
+.ov-mark::before,
+.ov-mark::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed currentColor;
+}
+.ov-split {
+  height: 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 5px;
+  color: rgba(255, 255, 255, 0.45);
 }
 
 /* ── Animations de record (option) ── */
@@ -123,7 +234,7 @@
   animation: ov-rec-text 2.8s ease-out both;
 }
 .ov-rec-pb { --ov-rec-color: #3ee07a; --ov-rec-bg: rgba(18, 92, 44, 0.85); }
-.ov-rec-sb { --ov-rec-color: #b86bff; --ov-rec-bg: rgba(70, 24, 110, 0.85); }
+.ov-rec-sb { --ov-rec-color: #cf9bff; --ov-rec-bg: rgba(70, 24, 110, 0.85); }
 .ov-rec-pb::before,
 .ov-rec-sb::before {
   content: "";

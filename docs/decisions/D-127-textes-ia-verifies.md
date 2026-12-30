@@ -26,7 +26,7 @@ Banc du jour, course fictive, prompts de l'app (étude : `docs/analyses/ETUDE-MO
 ## Limites
 
 - Une interprétation fausse **sans chiffre, sans nom et hors des causes surveillées** n'est pas détectée. Un nombre en toutes lettres (« deux secondes ») non plus.
-- Un vrai chiffre attribué à la mauvaise chose n'est vu que pour les secteurs et les tours.
+- Un vrai chiffre attribué à la mauvaise chose n'est vu que pour les secteurs et les tours. Exemple réel (DeepSeek) : les secteurs du pilote présentés comme ceux de la classe.
 - En allemand, un nom propre inventé n'est reconnu que près du mot « Kurve » ou s'il figure dans notre liste de virages.
 - Un calcul juste dont les deux chiffres ne sont pas cités est retiré : on préfère perdre une phrase.
 

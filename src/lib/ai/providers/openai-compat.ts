@@ -82,6 +82,8 @@ interface OpenAICompatConfig {
   thinkingOff?: Record<string, unknown>;
   /** Sortie maximale acceptée par le modèle : un plafond plus haut serait refusé (Cohere). */
   maxOutput?: (model: string) => number;
+  /** Taille maximale d'une demande, en caractères (cf. `AIProvider.maxInputChars`). */
+  maxInputChars?: number;
   /**
    * Clé facultative : le fournisseur répond sans clé (offre gratuite anonyme) ;
    * `Authorization` n'est envoyé que si l'utilisateur en a saisi une.
@@ -91,6 +93,8 @@ interface OpenAICompatConfig {
   freeTier?: FreeTierInfo;
   /** Page de création de la clé API. */
   keyUrl?: string;
+  /** Modèle arrêté par l'éditeur (cf. `AIProvider.isRetiredModel`). */
+  isRetiredModel?: (id: string) => boolean;
   /**
    * Filtre sur la fiche BRUTE de `/models` (champs propres au fournisseur :
    * palier gratuit, type de modèle…), appliqué avant l'exclusion non-chat.
@@ -105,6 +109,8 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
     needsKey: !cfg.keyOptional,
     ...(cfg.freeTier ? { freeTier: cfg.freeTier } : {}),
     ...(cfg.keyUrl ? { keyUrl: cfg.keyUrl } : {}),
+    ...(cfg.maxInputChars ? { maxInputChars: cfg.maxInputChars } : {}),
+    ...(cfg.isRetiredModel ? { isRetiredModel: cfg.isRetiredModel } : {}),
 
     chatUrl: () => cfg.chatEndpoint,
     streamChatUrl: () => cfg.chatEndpoint,
@@ -233,10 +239,13 @@ export const openaiProvider = makeOpenAICompatProvider({
   // vient de l'API ; ceci n'est que le repli hors-ligne).
   modelFilter: (id) => /^(gpt-|o\d|chatgpt)/i.test(id),
   fallbackModels: [
-    { id: "gpt-5-mini", label: "gpt-5-mini" },
-    { id: "gpt-5.2", label: "gpt-5.2" },
-    { id: "gpt-5.5", label: "gpt-5.5" },
+    // Le premier est posé d'office : 21/21 à la radio, le moins cher (étude du 2026-12-30).
+    { id: "gpt-6-luna", label: "GPT-6 Luna" },
+    { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
+    { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
   ],
+  // Arrêté le 2026-12-11 (page « deprecations » d'OpenAI).
+  isRetiredModel: (id) => /^gpt-5-mini(-2025-08-07)?$/i.test(id.trim()),
   docsUrl: "https://platform.openai.com/docs/models",
   maxTokensField: "max_completion_tokens",
 });
@@ -247,9 +256,13 @@ export const deepseekProvider = makeOpenAICompatProvider({
   chatEndpoint: "https://api.deepseek.com/chat/completions",
   modelsEndpoint: "https://api.deepseek.com/models",
   fallbackModels: [
-    { id: "deepseek-chat", label: "deepseek-chat (V3)" },
-    { id: "deepseek-reasoner", label: "deepseek-reasoner (R1)" },
+    { id: "deepseek-flash", label: "DeepSeek V4.1 Flash" },
+    { id: "deepseek-v4-pro", label: "DeepSeek V4 Pro" },
   ],
+  // Arrêt annoncé pour le 2026-07-24 (journal de l'API DeepSeek).
+  isRetiredModel: (id) => /^deepseek-(chat|reasoner)$/i.test(id.trim()),
+  // Ces modèles réfléchissent par défaut, `deepseek-chat` non : coupé sur les appels courts.
+  thinkingOff: { thinking: { type: "disabled" } },
   docsUrl: "https://api-docs.deepseek.com/quick_start/pricing",
 });
 
@@ -263,8 +276,11 @@ export const mistralProvider = makeOpenAICompatProvider({
   chatEndpoint: "https://api.mistral.ai/v1/chat/completions",
   modelsEndpoint: "https://api.mistral.ai/v1/models",
   fallbackModels: [
-    { id: "mistral-large-latest", label: "Mistral Large" },
-    { id: "mistral-medium-latest", label: "Mistral Medium" },
+    // Le premier est posé d'office : 21/21 à la radio (étude du 2026-12-30). Medium 3.5 s'arrête
+    // le 2027-04-30, Large 4 le remplace.
+    { id: "mistral-5-flash", label: "Mistral 5 Flash" },
+    { id: "mistral-5-nano", label: "Mistral 5 Nano" },
+    { id: "mistral-large-4-0", label: "Mistral Large 4" },
   ],
   docsUrl: "https://docs.mistral.ai/getting-started/models/models_overview/",
 });

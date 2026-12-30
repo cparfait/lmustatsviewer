@@ -423,6 +423,53 @@ fn read_lmu_steam_ids(shm: &mut shm::ShmReader) -> HashMap<i32, (u64, String)> {
     out
 }
 
+/// Modèle de chaque voiture (`mID` → `mVehicleModel`) depuis le bloc télémétrie de la
+/// mémoire native LMU (`LMUVehicleTelemetry`, une entrée par voiture). Un texte vide ou
+/// sans aucune lettre (offset déplacé par une mise à jour du jeu) est ignoré.
+fn vehicle_models_from(vehicles: &[u8]) -> HashMap<i32, String> {
+    vehicles
+        .chunks_exact(LMU_VEH_STRIDE)
+        .filter_map(|v| {
+            let id = i32::from_le_bytes([v[0], v[1], v[2], v[3]]);
+            let model = c_bytes(&v[LMU_OFF_VEHICLE_MODEL..LMU_OFF_VEHICLE_MODEL + 30]);
+            let readable = model.chars().all(|c| !c.is_control() && c != char::REPLACEMENT_CHARACTER)
+                && model.chars().any(|c| c.is_alphabetic());
+            readable.then_some((id, model))
+        })
+        .collect()
+}
+
+/// Le modèle ne change pas en roulant : relu toutes les 5 s seulement (jusqu'à 196 Ko).
+const MODELS_REFRESH: Duration = Duration::from_secs(5);
+
+#[derive(Default)]
+struct VehicleModels {
+    by_id: HashMap<i32, String>,
+    read_at: Option<Instant>,
+}
+
+impl VehicleModels {
+    fn refresh(&mut self, shm: &mut shm::ShmReader) {
+        if self.read_at.is_some_and(|t| t.elapsed() < MODELS_REFRESH) {
+            return;
+        }
+        self.read_at = Some(Instant::now());
+        if shm.region_len(LMU_DATA_MAP).is_none_or(|l| l < LMU_DATA_SIZE) {
+            self.by_id.clear();
+            return;
+        }
+        let Some(head) = shm.read_range(LMU_DATA_MAP, LMU_TELEM_BASE, LMU_TELEMINFO_OFF - LMU_TELEM_BASE) else { return };
+        let n = (head[0] as usize).min(LMU_VEH_SCORING_MAX);
+        if n == 0 {
+            self.by_id.clear();
+            return;
+        }
+        if let Some(block) = shm.read_range(LMU_DATA_MAP, LMU_TELEMINFO_OFF, n * LMU_VEH_STRIDE) {
+            self.by_id = vehicle_models_from(&block);
+        }
+    }
+}
+
 /// Taille du flux d'événements (`scoringStreamSize`, u64) : juste avant `vehScoringInfo`.
 const LMU_STREAM_SIZE_OFF: usize = LMU_SCORING_BASE + 552;
 /// Flux texte (64 Ko) : juste après `vehScoringInfo[104]`.
@@ -1117,6 +1164,17 @@ pub struct LivePlayer {
     /// rF2 `mPitLapDist` : emplacement du stand du joueur (m sur le tour, 0 inconnu).
     #[serde(default)]
     pub pit_lap_dist: f32,
+    /// Secteurs 1 et 2 déjà bouclés dans le tour en cours (s) ; 0 = pas encore.
+    #[serde(default)]
+    pub cur_sectors: [f32; 2],
+}
+
+/// Secteurs 1 et 2 du tour en cours d'après rF2 : `mCurSector2` cumule le secteur 1, et
+/// `mSector` vaut 1, 2 puis 0 (secteur 3). Une valeur restée du tour d'avant est ignorée.
+fn current_sectors(sector: u8, cur1: f64, cur2: f64) -> [f32; 2] {
+    let s1 = if sector != 1 && cur1 > 0.0 { cur1 } else { 0.0 };
+    let s2 = if sector == 0 && s1 > 0.0 && cur2 > s1 { cur2 - s1 } else { 0.0 };
+    [s1 as f32, s2 as f32]
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1189,6 +1247,10 @@ pub struct LiveStanding {
     pub front_compound: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub rear_compound: String,
+    /// Modèle de la voiture (`mVehicleModel` de la mémoire native) ; "" si le jeu ne le
+    /// donne pas. `vehicle_name` est un nom d'équipe : il ne dit pas la marque.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub vehicle_model: String,
 }
 
 /// Emplacement de la zone des stands lu dans le jeu (type `watch/trackmap`).
@@ -2060,6 +2122,8 @@ struct PollState {
     shm: shm::ShmReader,
     /// Flux d'événements de `LMU_Data` : dernier contenu lu et lignes déjà rendues.
     stream: StreamState,
+    /// Modèle de chaque voiture (logo de marque des overlays).
+    models: VehicleModels,
 }
 
 impl PollState {
@@ -2107,6 +2171,7 @@ impl PollState {
             sectors_saved: 0,
             shm: shm::ShmReader::new(),
             stream: StreamState::default(),
+            models: VehicleModels::default(),
         }
     }
 
@@ -2567,6 +2632,12 @@ fn extract_frame(state: &mut PollState) -> LiveData {
     let (lmu_elec, lmu_state) = read_lmu_electronics(&mut state.shm);
     let lmu_paths = read_lmu_paths(&mut state.shm);
     let steam_ids = read_lmu_steam_ids(&mut state.shm);
+    // Disposition non reconnue par la lecture ci-dessus : aucun modèle plutôt qu'un faux.
+    if matches!(lmu_state, LmuDataState::Ok) {
+        state.models.refresh(&mut state.shm);
+    } else {
+        state.models.by_id.clear();
+    }
     let game_events = read_lmu_stream(&mut state.shm, &mut state.stream);
 
     let scor_info: ScoringInfo =
@@ -2927,6 +2998,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             finish_status: p.m_finish_status,
             count_lap_flag: p.m_count_lap_flag,
             pit_lap_dist: p.m_pit_lap_dist,
+            cur_sectors: current_sectors(p.m_sector, p.m_cur_sector1, p.m_cur_sector2),
         }
     });
 
@@ -3178,6 +3250,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 .unwrap_or_default(),
             front_compound: pedals_by_id.get(&v.m_id).map(|p| p.2.clone()).unwrap_or_default(),
             rear_compound: pedals_by_id.get(&v.m_id).map(|p| p.3.clone()).unwrap_or_default(),
+            vehicle_model: state.models.by_id.get(&{ v.m_id }).cloned().unwrap_or_default(),
         });
     }
 
@@ -4279,6 +4352,28 @@ mod tests {
         assert_eq!(LMU_OFF_WHEELS + 4 * LMU_WHEEL_STRIDE, LMU_VEH_STRIDE);
         assert_eq!(LMU_OFF_WHEELS, LMU_OFF_VEHICLE_CLASS + 2 + 20);
         assert!(LMU_WHEEL_COMPOUND_TYPE < LMU_WHEEL_STRIDE);
+    }
+
+    #[test]
+    fn current_lap_sectors() {
+        assert_eq!(current_sectors(1, 30.0, 70.0), [0.0, 0.0], "secteur 1 : reste du tour d'avant ignoré");
+        assert_eq!(current_sectors(2, 30.0, 70.0), [30.0, 0.0]);
+        assert_eq!(current_sectors(0, 30.0, 70.5), [30.0, 40.5]);
+        assert_eq!(current_sectors(0, -1.0, -1.0), [0.0, 0.0], "non chronométré");
+    }
+
+    #[test]
+    fn vehicle_models_are_read_per_car() {
+        let car = |id: i32, model: &[u8]| {
+            let mut v = vec![0u8; LMU_VEH_STRIDE];
+            v[0..4].copy_from_slice(&id.to_le_bytes());
+            v[LMU_OFF_VEHICLE_MODEL..LMU_OFF_VEHICLE_MODEL + model.len()].copy_from_slice(model);
+            v
+        };
+        let block = [car(7, b"Porsche 963"), car(12, b""), car(3, b"\x01\x02\xff"), car(9, b"42")].concat();
+        let m = vehicle_models_from(&block);
+        assert_eq!(m.get(&7).map(String::as_str), Some("Porsche 963"));
+        assert_eq!(m.len(), 1, "vide ou illisible = inconnu : {m:?}");
     }
 
     #[test]

@@ -16,6 +16,7 @@ interface CostNoticeState {
   open: boolean;
   kind: CostKind;
   provider: string;
+  providerId: string;
   resolve: ((ok: boolean) => void) | null;
   answer: (ok: boolean) => void;
 }
@@ -24,6 +25,7 @@ export const useCostNoticeStore = create<CostNoticeState>((set, get) => ({
   open: false,
   kind: "coach",
   provider: "",
+  providerId: "",
   resolve: null,
   answer: (ok) => {
     get().resolve?.(ok);
@@ -31,15 +33,16 @@ export const useCostNoticeStore = create<CostNoticeState>((set, get) => ({
   },
 }));
 
-function ask(kind: CostKind, provider: string): Promise<boolean> {
+function ask(kind: CostKind, provider: string, providerId: string): Promise<boolean> {
   // Une fenêtre déjà ouverte : la précédente demande est annulée.
   useCostNoticeStore.getState().resolve?.(false);
-  return new Promise((resolve) => useCostNoticeStore.setState({ open: true, kind, provider, resolve }));
+  return new Promise((resolve) => useCostNoticeStore.setState({ open: true, kind, provider, providerId, resolve }));
 }
 
-/** Fournisseur du Coach IA facturé à l'usage (clé obligatoire). */
+/** Fournisseur du Coach IA facturé à l'usage : clé obligatoire, et pas une offre entièrement gratuite (Groq…). */
 export function coachProviderIsPaid(id: string): boolean {
-  return getProvider(id)?.needsKey === true;
+  const p = getProvider(id);
+  return p?.needsKey === true && !(p.freeTier && !p.freeTier.partial);
 }
 
 /** Vrai si on peut continuer : fournisseur gratuit/local, ou joueur prévenu qui accepte. */
@@ -49,12 +52,12 @@ export async function confirmCoachCost(providerId: string): Promise<boolean> {
   const st = useAppStore.getState();
   const configured = st.aiProviderList.includes(providerId) || st.aiCustomProviders.some((d) => d.id === providerId);
   if (!configured || !coachProviderIsPaid(providerId)) return true;
-  return ask("coach", getProvider(providerId)?.name ?? providerId);
+  return ask("coach", getProvider(providerId)?.name ?? providerId, providerId);
 }
 
 /** Idem pour la voix IA en ligne (le serveur local ne coûte rien). */
 export async function confirmVoiceCost(providerId: CloudVoiceProviderId): Promise<boolean> {
   const p = getCloudVoiceProvider(providerId);
   if (p.local) return true;
-  return ask("voice", p.name);
+  return ask("voice", p.name, providerId);
 }

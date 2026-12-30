@@ -154,6 +154,59 @@ export async function withBusyRelay<T>(origin: AiTarget, run: (target: AiTarget)
   }
 }
 
+/** Modèles au quota gratuit épuisé (`fournisseur|modèle` → heure où il se libère). */
+const quotaUntil = new Map<string, number>();
+
+/** Attente annoncée par un refus de quota (« try again in 7m12.5s »), en ms ; 1 min à défaut, 1 h au plus. */
+export function quotaWaitMs(message: string): number {
+  const m = /try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(ms|s))?/i.exec(message);
+  const ms = m ? (Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60) * 1000 + Number(m[3] ?? 0) * (m[4] === "ms" ? 1 : 1000) : 0;
+  return ms > 0 ? Math.min(ms, 3_600_000) : 60_000;
+}
+
+/**
+ * Quota propre à chaque modèle (`perModelQuota`, Groq) : limite atteinte sur le modèle
+ * choisi, la demande passe à un autre modèle connu du même service, même clé. Le modèle
+ * épuisé est mis de côté le temps annoncé, puis repris. Aucun modèle libre : l'erreur de
+ * limite est rendue, et `withFreeFallback` passe à un autre service. Coupé avec le réglage
+ * « Bascule », comme les autres relais de quota.
+ */
+export async function withModelQuota<T>(origin: AiTarget, run: (target: AiTarget) => Promise<T>): Promise<T> {
+  const p = origin.provider;
+  if (!p.freeTier?.perModelQuota || source?.().enabled === false) return run(origin);
+  const id = (model: string) => `${p.id}|${model}`;
+  const freeAt = (model: string) => quotaUntil.get(id(model)) ?? 0;
+  const now = Date.now();
+  const models = [origin.model, ...p.fallbackModels.map((m) => m.id).filter((m) => m !== origin.model)];
+  // Modèles libres d'abord, puis les épuisés, celui qui se libère le plus tôt en tête.
+  const order = [...models.filter((m) => freeAt(m) <= now), ...models.filter((m) => freeAt(m) > now).sort((a, b) => freeAt(a) - freeAt(b))];
+  let limit: unknown;
+  let other: unknown;
+  let warn = false;
+  for (const model of order) {
+    try {
+      const res = await run({ ...origin, model });
+      quotaUntil.delete(id(model));
+      if (warn && model !== origin.model) notifyFreeFallback({ ...p, name: `${p.name} (${origin.model})` }, { ...origin, model });
+      return res;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (isFreeLimitError(msg, p, model)) {
+        // Prévenu une fois par mise de côté du modèle choisi, pas à chaque question.
+        if (model === origin.model && freeAt(model) <= now) warn = true;
+        quotaUntil.set(id(model), Date.now() + quotaWaitMs(msg));
+        limit ??= e;
+      } else if (model === origin.model) {
+        throw limit ?? e;
+      } else {
+        console.warn(`[ai] ${model} a échoué en relais de ${origin.model} :`, e);
+        other ??= e;
+      }
+    }
+  }
+  throw limit ?? other;
+}
+
 /**
  * Exécute `run` sur la cible d'origine, puis, si la limite gratuite est
  * atteinte, sur chaque autre fournisseur gratuit configuré jusqu'au premier
@@ -163,7 +216,7 @@ export async function withFreeFallback<T>(
   origin: AiTarget,
   attempt: (target: AiTarget) => Promise<T>,
 ): Promise<T> {
-  const run = (target: AiTarget) => withBusyRelay(target, attempt);
+  const run = (target: AiTarget) => withModelQuota(target, (tg) => withBusyRelay(tg, attempt));
   try {
     return await run(origin);
   } catch (e) {

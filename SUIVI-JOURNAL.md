@@ -3,6 +3,83 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (IA payantes, coûts) — Tableau des coûts juste chez Mistral et DeepSeek, et daté
+
+- 📋 Demandes de Cris : « Corrige le tableau », puis « mets une date pour le tableau car les prix changent vite ».
+- ✅ Mistral en direct : coût mesuré × 2,5 (même rapport en entrée, en sortie et en cache). Par OpenRouter : inchangé.
+- ✅ DeepSeek : `deepseek-flash` est reconnu, et le tableau dit les heures où le prix double, à l'heure du PC. Vrai aussi par OpenRouter.
+- ✅ Date des prix en tête du tableau (`COST_DATE`), 10 langues. La mettre à jour fait partie de l'étape « IA payantes revues » de `RELEASE.md`.
+- ✅ Contrôles : `npm test` 41 571, `test:regressions` 0 réponse changée, typage et style propres ; tableau vu dans un navigateur, pas dans l'app installée.
+
+**Prochaine étape** : relire le tableau dans l'app installée, puis commiter avec le travail sur les coûts du Coach IA.
+
+### 2026-12-30 (overlays, nouveau style) — Un seul style, classement, relatif et secteurs refaits (D-130)
+
+- 📋 Demandes de Cris : maquette acceptée, nouveau style pour tout le monde, ancien style retiré, choix de ce qui s'affiche ; puis widget Secteurs « pas très lisible », avec le gain ou la perte en direct, en grand.
+- ✅ Classement par classe et relatif : numéro sur fond de classe, logo, gomme, énergie. Chaque information se coche dans les réglages du widget. Textes en 10 langues.
+- ✅ Secteurs : delta en direct en grand, secteurs du tour en cours affichés dès qu'ils sont bouclés.
+- ✅ Nouveau côté Rust : modèle de chaque voiture et secteurs du tour en cours, lus dans la mémoire du jeu.
+- ✅ Réglages déjà enregistrés gardés ; la gomme est recochée une seule fois.
+- ⚠️ Classement plus haut qu'avant (416 px au lieu de 302 pour 12 voitures) : il peut recouvrir un widget placé dessous.
+- ✅ Contrôles : `npm test` 41 561, `cargo test` 534, `test:regressions` 0 réponse changée, typage propre, rendu des 27 widgets regardé avec des données d'exemple.
+- ⏳ Rien de commité, pas essayé en jeu. À vérifier en course en ligne : marques et énergie des adversaires.
+
+**Prochaine étape** : essai en jeu, surtout en ligne, puis réglage des tailles si besoin.
+
+### 2026-12-30 (IA payantes) — Modèles à jour, modèle conseillé posé d'office
+
+- 📋 Demande de Cris : « Mets-les à jour » (D-131). Vérifié sur les pages officielles d'OpenAI, DeepSeek, Google et Mistral.
+- ✅ Listes de secours : GPT-6 Luna, 6.1 Terra et 6.2 Sol ; Mistral 5 Flash, 5 Nano et Large 4 ; DeepSeek Flash et V4 Pro ; Gemini Helium à la place de 3.6 Flash. Anthropic était à jour.
+- ✅ **Défaut corrigé** : sans modèle choisi, l'app prenait le plus récent, chez OpenAI parfois à 40 $ / 200 $ par million de tokens. Elle prend le premier de nos modèles conseillés. Un modèle déjà choisi n'est pas touché.
+- ✅ DeepSeek : réflexion coupée à la radio (ses modèles actuels réfléchissent par défaut). `gpt-5-mini`, `deepseek-chat` et `deepseek-reasoner` signalés retirés.
+- ⚠️ `costEstimate.ts` (non touché) : prix d'OpenRouter. Chez Mistral, Mistral 5 Flash et 5 Nano coûtent 2,5 fois plus ; DeepSeek double en heures pleines ; Gemini 3.8 Flash double le 2027-01-01.
+- ✅ Contrôles : `npm test` 41 561, `test:regressions` 0 réponse changée, typage et style propres. Un premier passage avait 7 échecs dans la voix d'accueil, machine chargée ; aucun au second.
+- ⏳ Aucun appel réel avec une clé OpenAI, Mistral ou DeepSeek. Rien de commité.
+
+**Prochaine étape** : corriger le coût affiché chez Mistral et DeepSeek en direct (fait, entrée au-dessus).
+
+### 2026-12-30 (IA gratuite, Groq) — Demandes raccourcies, relais entre modèles, contrôle des IA payantes
+
+- 📋 Demandes de Cris : « Fais les deux » (D-129) ; puis vérifier les IA payantes à chaque mise à jour de l'app.
+- ✅ Groq : demande réduite à 17 000 caractères à l'envoi (`fitInput`), pour lui seul. Consignes et dernière question jamais retirées.
+- ✅ Groq : quota atteint sur un modèle, les deux autres répondent, même clé (`withModelQuota`). Suit le réglage « Bascule ».
+- ✅ `npm run ai:bench -- paid` (sans clé) : prix changés, modèles retirés ou nouveaux. Étape obligatoire de `RELEASE.md` §A.6.
+- ⚠️ Premier passage : `gemini-3.6-flash` finit le 2027-01-28 chez OpenRouter (aucune date chez Google) ; listes d'OpenAI, Mistral et DeepSeek anciennes. Corrigé dans l'entrée au-dessus.
+- ✅ Essai réel avec la clé de Cris (`npm run ai:bench -- long`) : longue analyse, suite et question radio réussies d'affilée, avec les trois modèles de Groq.
+- ✅ Corrigé après l'essai : une demande refusée de peu (7 158 tokens pour 7 000) perdait un tiers. Elle ne perd plus que le nécessaire, d'après les chiffres du refus. Testé hors ligne.
+- ✅ Contrôles : `npm test` 41 491, `test:regressions` 0 réponse changée, typage et style propres.
+- ⏳ Rien de commité ; pas essayé dans l'app installée.
+
+**Prochaine étape** : mettre à jour les modèles payants connus, si Cris est d'accord.
+
+### 2026-12-30 (overlays, étude visuelle) — Analyse seulement, aucun code changé
+
+- 📋 Demande de Cris : analyser les overlays du marché, « certains sont magnifiques ».
+- ✅ Étude privée : `docs/prive/analyses/ETUDE-OVERLAYS-VISUEL-2026-12-30.md`. Nos widgets rendus avec les données d'exemple, dans les deux styles.
+- ✅ Constat : données au niveau, écart visuel. 60 textes sur 114 à 10 px ou moins, pas de bandeau par classe, une couleur de titre par widget.
+- ✅ Déjà dans l'app mais absents des overlays : logos de marque, numéro de course, énergie des rivaux (`lmu_rest.rs`), images de volants.
+- ⏳ Rien essayé en jeu. À vérifier : énergie des rivaux remplie en course en ligne.
+
+- ✅ Demande de Cris : « Fais la maquette ». `docs/prive/maquette-overlays-lignes.html`, hors git : classement et relatif, aujourd'hui et proposition côte à côte, vrais logos et couleurs de l'app, pilotes inventés.
+- ✅ Proposition : numéro sur fond de la couleur de classe, bandeau par classe, logo, gomme, énergie (carburant en LMP2), écart sur fond blanc sous 1 s dans la classe, rien sous 11 px.
+- ⚠️ Classement proposé plus haut : 416 px au lieu de 302 pour 12 voitures (380 en lignes serrées). Relatif : même hauteur.
+
+**Prochaine étape** : avis de Cris sur la maquette, puis codage dans les widgets existants.
+
+### 2026-12-30 (IA gratuite, limites) — Temps de jeu par offre gratuite
+
+- 📋 Demande de Cris : combien de temps de jeu avec les offres gratuites, hors Google.
+- ✅ `npm run ai:bench -- limits [service…]` : tokens de chaque demande et quotas lus dans les en-têtes. Peu gourmand, 1 à 2 minutes.
+- ✅ Mesuré avec les clés de Cris : question radio 2 000 tokens, remarque 1 400, choix du sujet 640, analyse complète 6 700 en entrée.
+- ✅ Hypothèse : 15 questions à l'IA et 8 remarques par heure, soit 23 à 38 demandes (une question peut en faire deux).
+  - **Groq** : 100 demandes par jour confirmées sur le compte, 200 000 tokens par jour d'après sa doc, par modèle. Environ 2 h 30 à 4 h par jour, analyse comprise.
+  - **Cohere** : 1 000 demandes par mois et 20 par minute, confirmées. Environ 26 à 43 h par mois.
+  - **NVIDIA** : aucun quota annoncé ; refus après 11 demandes en 1 s, bien au-delà du rythme de l'app. Limite du jour inconnue.
+  - **Kilo** : 30 demandes en 10 s acceptées ; analyse complète sans réponse en 1 min, deux fois.
+- ⚠️ **Défaut trouvé chez Groq, le conseillé** : 7 000 tokens en entrée par minute. Une longue analyse (jusqu'à 11 000 tokens, calculé) et une question écrite à la suite d'une analyse (environ 8 000) dépassent. Pas encore corrigé.
+
+**Prochaine étape** : plafond de contexte propre à Groq, et relais entre ses trois modèles (un quota chacun).
+
 ### 2026-12-30 (IA gratuite, tri) — Groq conseillé, Z.ai retiré, Cohere, NVIDIA et Google corrigés
 
 - 📋 Demande de Cris : « Fais les six » (tri proposé après l'essai avec ses clés, D-128).
@@ -14,6 +91,21 @@
 - ⏳ Passage de Google à Flash-Lite : testé hors ligne seulement. Justesse des analyses non relue.
 
 **Prochaine étape** : regarder une analyse Groq dans l'app installée, puis relire sa justesse.
+
+### 2026-12-30 (Coach IA, activation) — Explication complète et coûts approximatifs
+
+- 📋 Demande de Cris : « il faut une explication qd on active le coach ia pour bien expliquer tout. Et donner des couts approximatifs ».
+- ✅ Guide existant du Coach IA (ouvert à l'activation et par « Comment ça marche ? ») : nouvelle étape « Combien ça coûte », avec trois gammes de prix pour 1 h, 6 h et 24 h. Offre gratuite en ligne, carte graphique conseillée et limite de fiabilité ajoutées. 10 langues.
+- ✅ Même tableau dans l'avertissement avant un fournisseur payant. Le modèle du pilote est mis en avant s'il a été mesuré ; sinon l'app le dit et ne donne aucun montant (`lib/ai/costEstimate.ts`).
+- ✅ Retour de Cris (« le titre est faux si on configure en local ») : l'avertissement nomme le fournisseur payant, et en local ou gratuit l'étape des coûts s'intitule « Prix des IA payantes » et dit d'abord « tu ne paies rien » (`useCoachBilling.ts`).
+- ✅ Corrigé : Groq, NVIDIA et les autres offres entièrement gratuites avec clé n'affichent plus « Ce service est payant ».
+- ✅ Retour de Cris (texte peu clair, gratuits à mettre après le local) : page « Où faire tourner l'IA ? » réécrite, dans l'ordre PC, en ligne gratuit, en ligne payant. Titres en majuscules seuls sur leur ligne, trois étapes numérotées pour l'IA locale (installer Ollama, modèle conseillé, commande `ollama pull` à copier), les quatre fournisseurs gratuits cités (un test vérifie la liste). Le modèle local proposé dépend de la carte graphique lue par l'app (`gpu_memory`, DXGI ; seuils dans `src/lib/ai/localModel.ts`) : 24 Go `gemma4:12b`, 16 Go `gemma4:e4b`, 12 Go « pas vérifié », moins : en ligne. Reste à mesurer : jeu et modèle ouverts ensemble.
+- ✅ Second passage OpenRouter lancé par Cris (0,10 $) : 6 des 8 modèles à l'analyse vide répondent. Coûts de l'app, étude et calculateur refaits ; DeepSeek, Mistral 5 et Kimi ajoutés aux modèles mesurés.
+- ⚠️ DeepSeek conseille les slicks sur piste humide (3 langues sur 3). Sonnet analyse plus finement que GPT-6 Luna, pour environ 30 fois le prix.
+- ℹ️ Montants fixes, relevés le 30/12/2026 sur OpenRouter : à refaire quand les prix ou les prompts changent.
+- ✅ Modèle Ollama changé pendant que le Coach IA est allumé : l'ancien est retiré de la mémoire tout de suite (avant : jusqu'à 2 h avec le nouveau). Même code que pour le Coach IA coupé (`useCoachVoice.ts`, `ollamaModelsLeft`).
+
+**Prochaine étape** : regarder une analyse dans l'app installée, puis mesurer les images par seconde avec `gemma4:e4b`.
 
 ### 2026-12-30 (Coach IA fiable) — Rien d'inventé à l'écrit, analyse vide corrigée, étude des modèles
 

@@ -60,6 +60,42 @@ pub fn installer_language() -> Option<String> {
     None
 }
 
+/// Carte graphique du PC : nom et mémoire vidéo dédiée, en octets.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct GpuMemory {
+    pub name: String,
+    pub bytes: u64,
+}
+
+/// Carte graphique qui a le plus de mémoire dédiée, pour conseiller un modèle local du
+/// Coach IA. DXGI ne liste que les cartes présentes (le registre garde les anciennes).
+/// `None` si rien n'est lisible : l'app garde alors son conseil général.
+#[tauri::command]
+pub fn gpu_memory() -> Option<GpuMemory> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
+        let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1() }.ok()?;
+        let mut best: Option<GpuMemory> = None;
+        for i in 0.. {
+            let Ok(adapter) = (unsafe { factory.EnumAdapters1(i) }) else { break };
+            let Ok(desc) = (unsafe { adapter.GetDesc1() }) else { continue };
+            if desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 {
+                continue;
+            }
+            let bytes = desc.DedicatedVideoMemory as u64;
+            if bytes > best.as_ref().map_or(0, |b| b.bytes) {
+                let end = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+                let name = String::from_utf16_lossy(&desc.Description[..end]).trim().to_string();
+                best = Some(GpuMemory { name, bytes });
+            }
+        }
+        best
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 /// Echo simple pour tester le bridge IPC depuis le frontend.
 #[tauri::command]
 pub fn ping(message: String) -> String {
@@ -145,6 +181,20 @@ pub fn install_plugin(lmu_path: String, app: tauri::AppHandle) -> Result<(), App
     std::fs::copy(&src, &dst)
         .map_err(|e| AppError::Internal(format!("copie du plugin échouée : {e}")))?;
     Ok(())
+}
+
+#[cfg(all(test, windows))]
+mod gpu_memory_tests {
+    /// Lecture réelle : ne plante pas, et une carte trouvée a un nom et une taille plausible.
+    #[test]
+    fn reads_the_graphics_card() {
+        let gpu = super::gpu_memory();
+        println!("{gpu:?}");
+        if let Some(g) = gpu {
+            assert!(!g.name.is_empty());
+            assert!(g.bytes < 1 << 40);
+        }
+    }
 }
 
 #[cfg(test)]

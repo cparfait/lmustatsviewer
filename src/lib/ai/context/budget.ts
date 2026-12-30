@@ -12,7 +12,7 @@
  * transcription vidéo. En dernier recours seulement, début et fin sont gardés.
  */
 
-import type { AIProvider } from "../types";
+import type { AIMessage, AIProvider } from "../types";
 
 /** ~6 000 jetons : laisse la place au prompt système et à la réponse (modèle local). */
 export const CONTEXT_MAX_CHARS = 24_000;
@@ -73,4 +73,37 @@ export function capContext(text: string, max = CONTEXT_MAX_CHARS): string {
     `\n\n… (${rest.length - max} characters left out here: context too long for the model) …\n\n`,
     rest.slice(-tail),
   ].join("");
+}
+
+const sizeOf = (messages: readonly AIMessage[]) => messages.reduce((n, m) => n + m.content.length, 0);
+
+/**
+ * Fait tenir une demande entière dans la limite d'un service (`maxInputChars`). Dans l'ordre :
+ * les données jointes perdent leurs rubriques les moins utiles, puis les vieux échanges du fil
+ * partent, puis les données sont réduites encore. Les consignes (message système) et la
+ * dernière question ne sont jamais retirées.
+ */
+export function fitInput(messages: AIMessage[], max: number | undefined): AIMessage[] {
+  if (!max || sizeOf(messages) <= max) return messages;
+  const out = [...messages];
+  // Message qui porte les données : le plus long du pilote (le premier du fil, ou le dernier en direct).
+  const data = out.reduce((best, m, i) => (m.role === "user" && (best < 0 || m.content.length > out[best].content.length) ? i : best), -1);
+  if (data < 0) return messages;
+  const content = messages[data].content;
+  let at = data;
+  const shrink = (floor: number) => {
+    const room = Math.max(floor, max - (sizeOf(out) - out[at].content.length));
+    // 200 : place des mentions ajoutées par `capContext` quand il coupe.
+    out[at] = { ...out[at], content: capContext(content, Math.max(200, room - 200)) };
+  };
+  shrink(Math.floor(max * 0.45));
+  // Paires réponse + question : l'alternance des rôles reste valable.
+  while (sizeOf(out) > max) {
+    const i = out.findIndex((m, k) => m.role === "assistant" && k + 1 < out.length - 1 && k + 1 !== at);
+    if (i < 0) break;
+    out.splice(i, 2);
+    if (i < at) at -= 2;
+  }
+  shrink(0);
+  return out;
 }

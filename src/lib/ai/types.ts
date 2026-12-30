@@ -74,6 +74,11 @@ export interface FreeTierInfo {
    * l'avaient déjà ajouté ; offre mixte (Z.ai) : il reste proposé pour ses modèles payants.
    */
   dropped?: boolean;
+  /**
+   * Chaque modèle a son propre quota gratuit (Groq) : limite atteinte sur l'un, les autres
+   * modèles connus (`fallbackModels`) répondent encore, avec la même clé (cf. `withModelQuota`).
+   */
+  perModelQuota?: boolean;
   /** Choix gratuit conseillé (étiquette « Conseillé »), d'après nos essais avec clé. */
   recommended?: boolean;
   /** Hébergé dans l'Union européenne. */
@@ -141,6 +146,12 @@ export interface AIProvider {
    * dépassé), ou `null` (cf. `withBusyRelay`). Jamais un modèle plus cher.
    */
   busyModel?(model: string): string | null;
+
+  /**
+   * Taille maximale d'une demande, consignes comprises (caractères) : au-delà, le service la
+   * refuse. Réduite à l'envoi (`fitInput`), donc pour ce service seulement.
+   */
+  maxInputChars?: number;
 
   /** URL complète de l'appel chat (Google y intègre le modèle + la clé). */
   chatUrl(model: string, apiKey: string): string;

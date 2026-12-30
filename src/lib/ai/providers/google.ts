@@ -180,7 +180,8 @@ export const googleProvider: AIProvider = {
   // juillet 2026). La liste réelle vient de `/models` dès que la clé est saisie.
   fallbackModels: [
     { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
-    { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
+    // Successeur conseillé par Google pour les Flash 3.6 et 3.8 (2026-12-18).
+    { id: "gemini-helium", label: "Gemini Helium" },
     { id: FLASH_LITE, label: "Gemini 3.5 Flash Lite" },
   ],
   // Gemini 3.8 Flash saturé (503 ou plus de 2 min) sur deux clés le 2026-12-30, alors que

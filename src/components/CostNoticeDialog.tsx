@@ -1,20 +1,24 @@
 /**
  * Avertissement avant d'activer un service en ligne payant (Coach IA ou voix IA). Même
  * habillage que la proposition de voix locale et la visite guidée : bandeau coloré avec
- * icône, sur-titre et titre, une phrase, trois repères, puis Annuler / J'ai compris.
+ * icône, sur-titre et titre, une phrase, trois repères (et, pour le coach, le coût approximatif
+ * par durée de séance), puis Annuler / J'ai compris.
  * Ouverte par `confirmCoachCost` / `confirmVoiceCost` (`useCostNotice`).
  */
 import { useTranslation } from "react-i18next";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Coins, KeyRound, Laptop, Receipt, X, Zap } from "lucide-react";
+import { AiCostTable } from "@/components/AiCostTable";
 import { Button } from "@/components/ui/button";
 import { useCostNoticeStore } from "@/lib/useCostNotice";
+import { cn } from "@/lib/utils";
 
 export function CostNoticeDialog() {
   const { t } = useTranslation();
   const open = useCostNoticeStore((s) => s.open);
   const kind = useCostNoticeStore((s) => s.kind);
   const provider = useCostNoticeStore((s) => s.provider);
+  const providerId = useCostNoticeStore((s) => s.providerId);
   const answer = useCostNoticeStore((s) => s.answer);
   const k = (key: string) => `config.costNotice.${kind}.${key}`;
 
@@ -30,7 +34,7 @@ export function CostNoticeDialog() {
         <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm" />
         {/* Centrage par le conteneur : l'animation d'apparition remplace `transform`. */}
         <DialogPrimitive.Content className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center p-4 outline-none">
-          <div className="animate-tour-pop-in pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.85)] ring-2 ring-primary">
+          <div className={cn("animate-tour-pop-in pointer-events-auto w-full overflow-hidden rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.85)] ring-2 ring-primary", kind === "coach" ? "max-w-xl" : "max-w-md")}>
             {/* ── Bandeau : icône, sur-titre, titre, fermer ── */}
             <div className="relative overflow-hidden border-b border-border bg-muted px-5 pb-3.5 pt-4 text-foreground">
               <div className="relative flex items-start gap-3">
@@ -40,7 +44,8 @@ export function CostNoticeDialog() {
                 <div className="min-w-0 flex-1 pt-0">
                   <p className="text-xs text-muted-foreground">{t(k("eyebrow"))}</p>
                   <DialogPrimitive.Title className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">
-                    {t("config.costNotice.title")}
+                    {/* Le coach nomme le fournisseur : « ce service » laissait croire que le coach local est payant aussi. */}
+                    {kind === "coach" ? t("config.costNotice.coach.title", { provider }) : t("config.costNotice.title")}
                   </DialogPrimitive.Title>
                 </div>
                 <button
@@ -68,6 +73,7 @@ export function CostNoticeDialog() {
                   </li>
                 ))}
               </ul>
+              {kind === "coach" && <AiCostTable providerId={providerId} />}
               {kind === "voice" && (
                 <div className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed">
                   <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />

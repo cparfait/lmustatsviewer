@@ -1,8 +1,8 @@
 /**
  * Briques visuelles communes aux widgets d'overlay.
  *
- * Esthétique : panneaux sombres translucides, liseré/glow d'accent,
- * chiffres en mono. Réutilise les couleurs d'accent du registre par overlay.
+ * Panneaux sombres et neutres (look.css) : la couleur d'accent d'un widget ne sert plus
+ * qu'à son icône de titre et à ses propres repères, jamais à un cadre.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -11,41 +11,23 @@ import { useOverlayLook } from "./look";
 
 /** Panneau de base d'un widget. */
 export function Panel({
-  accent,
   className,
   style,
   children,
 }: {
-  accent: string;
+  accent?: string;
   className?: string;
   style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "ov-panel rounded-xl border text-white shadow-2xl",
-        className,
-      )}
-      style={{
-        // Opacité réglée (`--ov-bg-alpha`, 0 à 1) appliquée au fond, au flou et à
-        // l'ombre seulement : le texte et les graphes restent à pleine opacité.
-        background:
-          "linear-gradient(180deg, rgba(15,18,24,calc(0.92 * var(--ov-bg-alpha, 1))) 0%, rgba(10,12,16,calc(0.92 * var(--ov-bg-alpha, 1))) 100%)",
-        backdropFilter: "blur(calc(12px * var(--ov-bg-alpha, 1)))",
-        borderColor: `${accent}55`,
-        boxShadow: `0 8px 30px rgba(0,0,0,calc(0.45 * var(--ov-bg-alpha, 1))), inset 0 0 0 1px ${accent}22`,
-        // Couleur d'accent lue par le style « Instrument » (look.css).
-        ["--ov-accent" as string]: accent,
-        ...style,
-      }}
-    >
+    <div className={cn("ov-panel", className)} style={style}>
       {children}
     </div>
   );
 }
 
-/** En-tête de widget (icône + titre, liseré d'accent). */
+/** En-tête de widget (icône à la couleur du widget + titre neutre). */
 export function PanelHeader({
   accent,
   icon: Icon,
@@ -56,17 +38,11 @@ export function PanelHeader({
   title: string;
 }) {
   return (
-    <div
-      className="ov-panel-header flex items-center gap-2 border-b px-3 py-1.5"
-      style={{ borderColor: `${accent}33` }}
-    >
-      <Icon className="h-3.5 w-3.5" />
-      <span
-        className="ov-panel-title text-[11px] font-bold uppercase tracking-wider"
-        style={{ color: accent }}
-      >
-        {title}
+    <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
+      <span style={{ color: accent }}>
+        <Icon className="h-3.5 w-3.5" />
       </span>
+      <span className="text-[13px] font-semibold text-white/75">{title}</span>
     </div>
   );
 }

@@ -47,6 +47,8 @@ function sortByRecency(models: ModelInfo[]): ModelInfo[] {
  * (OpenRouter) : un modèle gratuit, car le plus récent y est souvent payant.
  * Offre gratuite : le plus récent parmi ceux que nous connaissons (`fallbackModels`), car
  * ces catalogues mêlent des modèles de code, de traduction ou d'appel d'outils.
+ * Fournisseur payant : le premier de nos modèles connus qui est dans la liste. Le plus récent
+ * peut être le plus cher (OpenAI, 2026-12-30 : 40 $ / 200 $ par million de tokens).
  */
 export function defaultModel(provider: AIProvider, models: ModelInfo[]): string {
   const ft = provider.freeTier;
@@ -54,6 +56,10 @@ export function defaultModel(provider: AIProvider, models: ModelInfo[]): string 
   if (ft && !ft.partial) {
     const known = sortByRecency(models).find((m) => provider.fallbackModels.some((k) => k.id === m.id));
     if (known) return known.id;
+  }
+  if (!ft) {
+    const advised = provider.fallbackModels.find((k) => models.some((m) => m.id === k.id));
+    if (advised) return advised.id;
   }
   return (models.find((m) => !provider.isRetiredModel?.(m.id)) ?? models[0])?.id ?? "";
 }

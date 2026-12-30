@@ -19,6 +19,22 @@ export function isPromptTooLong(msg: string): boolean {
   return /prompt too long/i.test(msg);
 }
 
+/** Demande plus grosse que la limite du service (Groq : 413 « Request too large »). */
+export function isRequestTooLarge(msg: string): boolean {
+  return /HTTP 413|request too large/i.test(msg);
+}
+
+/**
+ * Part de la demande à garder après un refus pour sa taille. Groq donne les deux chiffres
+ * (« Limit 7000, Requested 7158 ») : on retire juste ce qu'il faut, avec 5 % de marge. Sans
+ * chiffres, 65 %.
+ */
+export function tooLargeKeep(msg: string): number {
+  const m = /Limit (\d+), Requested (\d+)/i.exec(msg);
+  const share = m ? (Number(m[1]) / Number(m[2])) * 0.95 : 0;
+  return share > 0 && share < 1 ? share : 0.65;
+}
+
 /** Classe le message brut du proxy (`HTTP 404: …`, erreur réseau…). */
 export function aiErrorKind(msg: string): { kind: AiErrorKind; code?: string } {
   if (msg.includes(REFUSED)) return { kind: "refusal" };

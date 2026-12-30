@@ -265,6 +265,17 @@ utilisateurs voient la mise à jour au prochain lancement. Rien à héberger à 
     `braking-guide-data.ts` à l'aveugle) ;
   - **awesome-free-llm-apis** : fournisseurs retirés ou ajoutés, et modèles de repli de
     `providers/free.ts` encore au catalogue (appel réel sans clé pour OVHcloud, Kilo, LLM7).
+- [ ] **IA payantes revues** (demande de Cris, 2026-12-30 : elles évoluent vite, à **chaque** mise à jour) :
+  `npm run ai:bench -- paid` (sans clé, gratuit). Puis, avec les pages officielles des éditeurs :
+  - **modèle retiré ou bientôt retiré** : le remplacer dans `fallbackModels` (`providers/`), et dans
+    `busyModel` s'il y est ;
+  - une date de fin ou un prix du catalogue est celui d'OpenRouter : **l'éditeur fait foi**
+    (Mistral 5 Flash : 2,5 fois plus cher chez Mistral le 2026-12-30) ;
+  - **prix changé** : refaire le coût affiché (`costEstimate.ts`), puis `PAID_PRICES`, `DIRECT_FACTOR` (écart
+    de prix chez l'éditeur) et les heures pleines de DeepSeek ;
+  - **`COST_DATE`** à la date du relevé, même si aucun prix n'a changé : elle est affichée en tête du tableau ;
+  - **nouveau modèle** utile au coach : mesurer coût et justesse avant de le conseiller ;
+  - remettre `PAID_CHECKED` à la date du jour et noter le résultat dans `SUIVI-JOURNAL.md`.
 - [ ] `version.json` bumpé (SemVer).
 - [ ] Commit + `git tag vX.Y.Z` + `git push` du commit **et** du tag.
 - [ ] Workflow *Release* vert (Actions).

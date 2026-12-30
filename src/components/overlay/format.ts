@@ -9,7 +9,7 @@
 import type { LiveData } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { liveClassColor } from "@/lib/staticData";
-import { computeStrategy } from "@/lib/strategy";
+import { computeStrategy, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
 import { playerClassPosition } from "@/lib/livePosition";
 
 /** Étiquettes de position des roues, localisées (ordre rF2 : FL, FR, RL, RR). */
@@ -30,6 +30,27 @@ export function fmtLap(s: number): string {
   const m = Math.floor(totalMs / 60000);
   const sec = (totalMs % 60000) / 1000;
   return `${m}:${sec.toFixed(3).padStart(6, "0")}`;
+}
+
+/** Durée « 1:42:08 » ou « 12:05 ». */
+function fmtClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/** Temps restant (course au temps) ou tours restants (course aux tours) ; null sinon. */
+export function remaining(data: LiveData, t: Tr): string | null {
+  const sc = data.session;
+  if (!sc) return null;
+  if (sc.end_et > 0 && sc.end_et > sc.session_time) return fmtClock(sc.end_et - sc.session_time);
+  if (sc.max_laps > 0 && sc.max_laps < 1000 && data.player) {
+    // Tours de retard compris : la course finit quand le leader boucle le dernier (audit L-10).
+    return t("overlays.elements.lapsCount", { count: Math.max(0, raceLapsLeft(sc, data.player.total_laps, lapsBehindLeader(data)) ?? 0) });
+  }
+  return null;
 }
 
 /** Écart signé « +1.234 » / « -0.456 ». */

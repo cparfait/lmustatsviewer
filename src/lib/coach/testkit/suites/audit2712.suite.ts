@@ -4,7 +4,7 @@
  */
 import { section, ok, eq } from "../assert";
 import { sampleLiveData } from "@/components/overlay/sampleData";
-import { ollamaModelsUsed, ollamaUnloadBody } from "@/lib/ai/providers/ollama";
+import { ollamaModelsLeft, ollamaModelsUsed, ollamaUnloadBody } from "@/lib/ai/providers/ollama";
 import { ProximitySpotter, playerOnTrack } from "@/lib/engineer/proximity";
 import { RejoinWatch, type RejoinCar } from "@/lib/engineer/rejoin";
 import { route } from "@/lib/engineer/router";
@@ -304,4 +304,11 @@ export async function run(): Promise<void> {
   eq(ollamaModelsUsed({ ...st, aiVoiceModel: "b" }), ["a", "b"], "et celui de la voix");
   eq(ollamaModelsUsed({ ...st, aiVoiceProvider: "openai", aiVoiceModel: "b" }), ["a"], "voix chez un autre fournisseur");
   eq(ollamaModelsUsed({ ...st, aiProvider: "openai" }), [], "coach en ligne : rien à libérer");
+  // Changement de modèle (30/12) : l'ancien est retiré, celui qui sert encore reste.
+  eq(ollamaModelsLeft(["gemma4:12b"], ["gemma4:e4b"]), ["gemma4:12b"], "modèle changé : l'ancien est retiré");
+  eq(ollamaModelsLeft(["a", "b"], ["b"]), ["a"], "l'autre modèle, encore utilisé, reste");
+  eq(ollamaModelsLeft(["a"], ["a", "b"]), [], "modèle de course ajouté : rien à retirer");
+  eq(ollamaModelsLeft(["a"], []), ["a"], "coach coupé ou passé en ligne : tout est retiré");
+  eq(ollamaModelsLeft(["a"], ["a:latest"]), [], "« a » et « a:latest » : le même modèle");
+  eq(ollamaModelsLeft(["a:latest"], ["a"]), [], "dans l'autre sens aussi");
 }

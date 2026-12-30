@@ -8,6 +8,7 @@
 import { section, ok, eq } from "../assert";
 import { PROVIDERS, getProvider } from "@/lib/ai/providers";
 import {
+  DROPPED_FREE_PROVIDERS,
   FREE_LIST_URL,
   FREE_SECTION_PROVIDERS,
   cardInFreeSection,
@@ -60,6 +61,13 @@ export async function run(): Promise<void> {
   for (const id of ["mistral", "huggingface", "ollama-cloud"]) {
     ok(!!getProvider(id) && !getProvider(id)?.freeTier, `${id} : proposé, plus marqué gratuit`);
     ok(!isFreeListProvider(id) && !cardInFreeSection(id, []), `${id} : liste classique`);
+  }
+  // OVHcloud et LLM7 (D-126) : plus proposés, encore connus des pilotes qui les ont.
+  eq(DROPPED_FREE_PROVIDERS.map((p) => p.id), ["ovhcloud", "llm7"], "fournisseurs retirés");
+  for (const p of DROPPED_FREE_PROVIDERS) {
+    ok(p.freeTier?.dropped === true && getProvider(p.id) === p, `${p.id} : retiré, carte existante gardée`);
+    ok(!FREE_SECTION_PROVIDERS.includes(p) && isFreeListProvider(p.id), `${p.id} : absent des deux menus d'ajout`);
+    eq(freeFallbackModel(p), null, `${p.id} : plus jamais pris en relais`);
   }
   eq(freeLimitsText({ limits: "" }, t), "config.aiFreeLimitsUnpublished", "limites non publiées : dit en clair");
   // Bascule : le modèle de relais fait partie des modèles connus du fournisseur.
@@ -186,8 +194,14 @@ export async function run(): Promise<void> {
   ok(openrouterProvider.fallbackModels.some((m) => m.id === "openrouter/free"), "OpenRouter : routeur gratuit en repli");
 
   section("ai.free.erreur");
-  const rate = friendlyError(new Error("HTTP 429: too many"), t, ovhcloudProvider);
-  ok(rate.startsWith("coach.errRateFree") && rate.includes("OVHcloud"), "429 gratuit → limite rappelée");
+  const rate = friendlyError(new Error("HTTP 429: too many"), t, kiloProvider);
+  ok(rate.startsWith("coach.errRateFree") && rate.includes("Kilo"), "429 gratuit → limite rappelée");
+  // Refus réel d'OVHcloud sans clé (2026-12-30).
+  const tooLong = 'HTTP 400: {"message":"Prompt too long, max size allowed for unauthenticated users is 1000 characters"}';
+  for (const m of [tooLong, "HTTP 429: too many"]) {
+    ok(friendlyError(new Error(m), t, ovhcloudProvider).startsWith("coach.errFreeDropped"), `OVHcloud retiré, message clair : ${m.slice(0, 8)}`);
+  }
+  ok(!friendlyError(new Error(tooLong), t, openaiProvider).startsWith("coach.errFreeDropped"), "autre fournisseur : inchangé");
   eq(friendlyError(new Error("HTTP 429: too many"), t, openaiProvider), "coach.errRate", "429 payant inchangé");
   eq(friendlyError(new Error("HTTP 429: too many"), t), "coach.errRate", "sans fournisseur : inchangé");
   eq(friendlyError(new Error("HTTP 401: bad"), t, ovhcloudProvider), "coach.errKey", "401 gratuit : clé");
@@ -254,12 +268,14 @@ export async function run(): Promise<void> {
   const fromLlm7 = freeFallbackTargets("llm7", src);
   eq(
     fromLlm7.map((x) => `${x.provider.id}|${x.model}|${x.apiKey}`),
-    ["openrouter|openrouter/free|r", "ovhcloud|Meta-Llama-3_3-70B-Instruct|", "kilo|kilo-auto/free|"],
-    "cibles : gratuites, configurées, clé facturée retirée, Groq sans clé écarté",
+    ["openrouter|openrouter/free|r", "kilo|kilo-auto/free|"],
+    "cibles : gratuites, configurées, OVHcloud retiré, Groq sans clé écarté",
   );
   ok(!freeFallbackTargets("kilo", src).some((x) => x.provider.id === "kilo"), "jamais le fournisseur d'origine");
   eq(freeFallbackTargets("llm7", { ...src, enabled: false }).length, 0, "réglage coupé : aucune bascule");
-  ok(isFreeLimitError("HTTP 429: x", ovhcloudProvider, "m"), "429 gratuit = limite");
+  ok(isFreeLimitError("HTTP 429: x", kiloProvider, "m"), "429 gratuit = limite");
+  ok(isFreeLimitError(tooLong, ovhcloudProvider, "m"), "OVHcloud retiré : demande trop longue → relais");
+  ok(!isFreeLimitError(tooLong, kiloProvider, "m"), "demande trop longue ailleurs : pas de bascule");
   ok(isFreeLimitError("HTTP 402: x", openrouterProvider, "openrouter/free"), "402 sur modèle :free = limite");
   ok(!isFreeLimitError("HTTP 429: x", openrouterProvider, "anthropic/claude-x"), "OpenRouter, modèle payant : pas de bascule");
   ok(isFreeLimitError("HTTP 429: x", zai, "glm-4.7-flash"), "Z.ai, modèle Flash = limite");
@@ -271,21 +287,19 @@ export async function run(): Promise<void> {
   // Réglage affiché seulement si un relais existe vraiment (section gratuite).
   const relay = (configured: string[], keys: Record<string, string> = {}) =>
     freeRelayPossible({ configured, keys });
-  ok(!relay(["ovhcloud"]), "un seul fournisseur gratuit : pas de relais");
+  ok(!relay(["kilo"]), "un seul fournisseur gratuit : pas de relais");
   ok(!relay(["google", "mistral"], { google: "g", mistral: "m" }), "offres mixtes seules : pas de relais");
   ok(!relay(["huggingface", "ovhcloud"], { huggingface: "h" }), "Hugging Face (payant) → pas de départ de bascule");
-  eq(
-    freeFallbackTargets("kilo", { enabled: true, configured: ["llm7"], keys: { llm7: "paid" } }).map((x) => `${x.provider.id}|${x.model}|${x.apiKey}`),
-    ["llm7|gpt-oss:20b|"],
-    "LLM7 : clé facturée jamais envoyée par la bascule",
-  );
-  ok(relay(["zai", "ovhcloud"], { zai: "z" }), "Z.ai (modèle Flash) → OVHcloud : relais possible");
-  ok(!relay(["zai", "ovhcloud"]), "Z.ai sans clé : inutilisable, pas de relais");
-  ok(!relay(["ovhcloud", "groq"]), "Groq sans clé : pas de relais");
-  ok(relay(["ovhcloud", "kilo"]), "OVHcloud ↔ Kilo : relais possible");
+  eq(freeFallbackTargets("kilo", { enabled: true, configured: ["llm7", "ovhcloud"], keys: { llm7: "paid" } }), [], "fournisseurs retirés : jamais appelés par la bascule");
+  ok(relay(["zai", "kilo"], { zai: "z" }), "Z.ai (modèle gratuit) → Kilo : relais possible");
+  ok(!relay(["zai", "kilo"]), "Z.ai sans clé : inutilisable, pas de relais");
+  ok(!relay(["kilo", "groq"]), "Groq sans clé : pas de relais");
+  ok(relay(["kilo", "groq"], { groq: "q" }), "Kilo ↔ Groq : relais possible");
+  ok(!relay(["ovhcloud", "llm7"]), "fournisseurs retirés entre eux : pas de relais");
+  ok(relay(["ovhcloud", "kilo"]), "OVHcloud déjà ajouté → Kilo : relais possible");
 
   section("ai.free.section");
-  ok(isFreeListProvider("ovhcloud") && isFreeListProvider("cohere"), "liste gratuite : OVHcloud, Cohere…");
+  ok(isFreeListProvider("ovhcloud") && isFreeListProvider("cohere"), "liste gratuite : OVHcloud (retiré), Cohere…");
   ok(
     !isFreeListProvider("openrouter") && !isFreeListProvider("google") && !isFreeListProvider("zai"),
     "OpenRouter, Google, Z.ai : section classique",

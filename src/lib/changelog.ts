@@ -293,12 +293,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: it knows the current race at every question, and “Stop” really stops the request. Free providers updated: current limits, and no paid model picked by default.",
-              fr: "Coach IA : il connaît la course du moment à chaque question et « Stop » arrête vraiment la requête. Fournisseurs gratuits à jour : limites actuelles, aucun modèle payant choisi d'office.",
-              es: "Coach IA: conoce la carrera actual en cada pregunta y «Stop» detiene de verdad la petición. Proveedores gratuitos al día: límites actuales y ningún modelo de pago elegido por defecto.",
-              de: "KI-Coach: Er kennt bei jeder Frage das aktuelle Rennen, „Stopp“ beendet die Anfrage wirklich. Gratis-Anbieter aktualisiert: aktuelle Limits, kein kostenpflichtiges Modell als Vorgabe.",
-              it: "Coach IA: conosce la gara attuale a ogni domanda e «Stop» ferma davvero la richiesta. Fornitori gratuiti aggiornati: limiti attuali e nessun modello a pagamento scelto in automatico.",
-              pt: "Coach IA: conhece a corrida atual a cada pergunta e “Stop” para mesmo o pedido. Provedores gratuitos atualizados: limites atuais e nenhum modelo pago escolhido por padrão.",
+              en: "AI Coach: it knows the current race at every question, and “Stop” really stops the request. Free providers updated: OVHcloud and LLM7 removed, no paid model by default.",
+              fr: "Coach IA : il connaît la course du moment à chaque question et « Stop » arrête vraiment la requête. Fournisseurs gratuits à jour : OVHcloud et LLM7 retirés, aucun modèle payant d'office.",
+              es: "Coach IA: conoce la carrera actual en cada pregunta y «Stop» detiene de verdad la petición. Proveedores gratuitos al día: OVHcloud y LLM7 retirados, ningún modelo de pago por defecto.",
+              de: "KI-Coach: Er kennt bei jeder Frage das aktuelle Rennen, „Stopp“ beendet die Anfrage wirklich. Gratis-Anbieter: OVHcloud und LLM7 entfernt, kein kostenpflichtiges Modell als Vorgabe.",
+              it: "Coach IA: conosce la gara attuale a ogni domanda e «Stop» ferma davvero la richiesta. Fornitori gratuiti: OVHcloud e LLM7 rimossi, nessun modello a pagamento in automatico.",
+              pt: "Coach IA: conhece a corrida atual a cada pergunta e “Stop” para mesmo o pedido. Provedores gratuitos: OVHcloud e LLM7 removidos, nenhum modelo pago por padrão.",
             },
           },
           {

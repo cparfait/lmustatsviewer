@@ -3722,7 +3722,7 @@ export default {
     aiFreeSectionGithub: "Ver la lista en GitHub",
     aiFreeHowTitle: "Cómo funciona",
     aiFreeHowLabels: "«Gratis»: todo es gratuito dentro de los límites indicados. «Modelos gratis»: solo algunos modelos lo son, los demás se cobran (igual que Google y OpenRouter, en la lista de arriba, y Z.ai, disponible en las dos listas).",
-    aiFreeHowKeys: "Sin clave: solo Kilo, para probar. Si no, crea una clave gratuita en su web con el enlace «Obtener una clave API».",
+    aiFreeHowKeys: "Sin clave: solo Kilo, para probar. Si no, crea una clave gratuita en la web del proveedor con el enlace «Obtener una clave API».",
     aiFreeHowLimits: "Los límites son estrictos (unas pocas peticiones por minuto o por día) y las respuestas a veces lentas: perfecto para el análisis tras la carrera, menos para el coach de voz en carrera.",
     aiFreeHowFallback: "Cambio automático: si se alcanza el límite, la petición pasa a otro de tus proveedores gratuitos, siempre en un modelo gratuito. Añade al menos dos. Google nunca sirve de relevo; OpenRouter y Z.ai, si los añades, sirven con su modelo gratuito, y solo activan el cambio en uno de sus modelos gratuitos.",
     aiFreeHowPrivacy: "Privacidad: algunos planes gratuitos registran las peticiones o las usan para entrenar; se indica al añadir el proveedor.",

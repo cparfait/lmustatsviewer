@@ -123,3 +123,4 @@
 | D-123 | Perte au stand : médiane des derniers vrais arrêts, sec et pluie à part (2026-12-30) | [D-123-perte-au-stand-mediane.md](D-123-perte-au-stand-mediane.md) |
 | D-124 | Base : journal vidé à la fermeture et copie chaque semaine (2026-12-30) | [D-124-copie-hebdomadaire-de-la-base.md](D-124-copie-hebdomadaire-de-la-base.md) |
 | D-125 | Fournisseurs IA gratuits : revue du 30/12 et modèle par défaut (2026-12-30) | [D-125-revue-des-fournisseurs-gratuits.md](D-125-revue-des-fournisseurs-gratuits.md) |
+| D-126 | OVHcloud et LLM7 retirés des fournisseurs gratuits (2026-12-30) | [D-126-retrait-ovhcloud-llm7.md](D-126-retrait-ovhcloud-llm7.md) |

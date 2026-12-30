@@ -3721,7 +3721,7 @@ export default {
     aiFreeSectionGithub: "See the list on GitHub",
     aiFreeHowTitle: "How it works",
     aiFreeHowLabels: "“Free”: everything is free within the stated limits. “Free models”: only some models are, the others are billed (Google and OpenRouter, in the list above, work the same way, as does Z.ai, offered in both lists).",
-    aiFreeHowKeys: "No key needed: only Kilo, just to try it. Otherwise, create a free key on its site with the “Get an API key” link.",
+    aiFreeHowKeys: "No key needed: only Kilo, just to try it. Otherwise, create a free key on the provider's site with the “Get an API key” link.",
     aiFreeHowLimits: "Limits are tight (a few requests per minute or per day) and answers can be slow: great for post-race analysis, less so for the in-race voice coach.",
     aiFreeHowFallback: "Switching: when the limit is reached, the request moves to another of your free providers, always on a free model. Add at least two. Google is never used as a relay; OpenRouter and Z.ai, if added, are used with their free model, and only trigger switching on one of their free models.",
     aiFreeHowPrivacy: "Privacy: some free tiers log requests or use them for training; this is shown when you add the provider.",

@@ -3873,7 +3873,7 @@ export default {
     aiFreeSectionGithub: "Lijst op GitHub bekijken",
     aiFreeHowTitle: "Hoe het werkt",
     aiFreeHowLabels: "“Gratis”: alles is gratis binnen de vermelde limieten. “Gratis modellen”: slechts enkele modellen zijn gratis, de andere worden gefactureerd (Google en OpenRouter, in de lijst hierboven, werken op dezelfde manier, net als Z.ai, dat in beide lijsten staat).",
-    aiFreeHowKeys: "Zonder sleutel: alleen Kilo, om te proberen. Anders maak je op zijn site een gratis sleutel aan via de link “Een API-sleutel aanvragen”.",
+    aiFreeHowKeys: "Zonder sleutel: alleen Kilo, om te proberen. Anders maak je op de site van de provider een gratis sleutel aan via de link “Een API-sleutel aanvragen”.",
     aiFreeHowLimits: "De limieten zijn krap (een paar verzoeken per minuut of per dag) en antwoorden kunnen traag zijn: prima voor analyse na de race, minder voor de stemcoach tijdens de race.",
     aiFreeHowFallback: "Overschakelen: als de limiet is bereikt, gaat het verzoek naar een andere van je gratis providers, altijd op een gratis model. Voeg er minstens twee toe. Google wordt nooit als doorgeefluik gebruikt; OpenRouter en Z.ai worden, indien toegevoegd, met hun gratis model gebruikt en laten alleen bij een van hun gratis modellen het overschakelen in werking treden.",
     aiFreeHowPrivacy: "Privacy: sommige gratis niveaus loggen verzoeken of gebruiken ze om te trainen; dit wordt getoond als je de provider toevoegt.",

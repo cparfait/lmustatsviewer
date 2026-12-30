@@ -3,6 +3,17 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (IA gratuite, suite) — OVHcloud et LLM7 retirés
+
+- 📋 Demande de Cris : les fournisseurs gratuits sont-ils encore pertinents ? Puis : « Retire-les ».
+- ✅ Essais à la taille d'une vraie analyse : OVHcloud refuse au-delà de 1 000 caractères sans clé, LLM7 est toujours à sec, Kilo est irrégulier (D-126).
+- ✅ Les deux ne sont plus proposés ni utilisés en relais. Carte existante gardée, avec un message clair sans clé.
+- ✅ Textes en 10 langues : Kilo « pour essayer », réponses irrégulières.
+- ℹ️ Anciens tests changés exprès (`freeai`) : OVHcloud et LLM7 n'y sont plus des relais, et leur erreur 429 a son propre message.
+- ⚠️ Les offres avec clé gratuite (Google, Groq, Cohere, NVIDIA, Z.ai) n'ont jamais été essayées. Groq limite à 8 000 tokens par minute, soit à peu près une analyse. Conditions de Google pour l'Europe à lire avant de le conseiller.
+
+**Prochaine étape** : Cris essaie une clé gratuite Google, puis choisit parmi les propositions Ollama.
+
 ### 2026-12-30 (débrief, suite) — Arrêts comparés à ceux de la classe
 
 - 📋 Demande de Cris : « Code les arrêts ».

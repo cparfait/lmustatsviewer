@@ -33,6 +33,7 @@ import {
   FREE_LIST_URL,
   FREE_SECTION_PROVIDERS,
   cardInFreeSection,
+  freeLimitsText,
   isFreeListProvider,
 } from "@/lib/ai/providers/free";
 import { freeRelayPossible } from "@/lib/ai/freeFallback";
@@ -83,11 +84,18 @@ function FreeTierNote({ provider }: { provider: AIProvider }) {
   const { t } = useTranslation();
   const ft = provider.freeTier;
   if (!ft) return null;
+  if (ft.dropped) {
+    return (
+      <p className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+        {t("config.aiFreeDropped")}
+      </p>
+    );
+  }
   const lines = [
-    t("config.aiFreeLimits", { limits: ft.limits }),
+    t("config.aiFreeLimits", { limits: freeLimitsText(ft, t) }),
     ft.partial ? t("config.aiFreePartial") : null,
-    ft.noKey ? t("config.aiFreeNoKey") : t("config.aiFreeKeyNeeded"),
-    ft.keyBills ? t("config.aiFreeKeyBills") : null,
+    // Clé facturée : « une clé relève les limites » serait faux.
+    ft.keyBills ? t("config.aiFreeKeyBills") : t(ft.noKey ? "config.aiFreeNoKey" : "config.aiFreeKeyNeeded"),
     ft.eu ? t("config.aiFreeEu") : null,
     ft.mayTrain ? t("config.aiFreeMayTrain") : null,
     ft.mayLog ? t("config.aiFreeMayLog") : null,
@@ -126,7 +134,7 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
   const ft = provider?.freeTier;
   const paidInUse =
     !!ft?.partial && !!ft.isFreeModel && modelsInUse !== "" && !modelsInUse.split("\n").some((m) => ft.isFreeModel?.(m));
-  const showFree = !!ft && !paidInUse;
+  const showFree = !!ft && !paidInUse && !ft.dropped;
 
   useEffect(() => {
     let alive = true;
@@ -185,9 +193,12 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
           {id === ollamaProvider.id && ollamaPort !== OLLAMA_DEFAULT_PORT && (
             <div className="truncate text-[11px] text-muted-foreground">localhost:{ollamaPort}</div>
           )}
+          {ft?.dropped && !apiKey && (
+            <div className="text-[11px] leading-snug text-amber-700 dark:text-amber-400">{t("config.aiFreeDropped")}</div>
+          )}
           {showFree && provider.freeTier && (
             <div className="truncate text-[11px] text-muted-foreground">
-              {provider.freeTier.limits}
+              {freeLimitsText(provider.freeTier, t)}
               {provider.freeTier.noKey && !apiKey ? ` · ${t("config.aiFreeNoKeyShort")}` : ""}
             </div>
           )}

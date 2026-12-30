@@ -227,7 +227,6 @@ export const deepseekProvider = makeOpenAICompatProvider({
 export const mistralProvider = makeOpenAICompatProvider({
   id: "mistral",
   name: "Mistral",
-  freeTier: { limits: "≈ 1 req/s · crédits mensuels", mayTrain: true, eu: true, partial: true },
   keyUrl: "https://console.mistral.ai/api-keys",
   chatEndpoint: "https://api.mistral.ai/v1/chat/completions",
   modelsEndpoint: "https://api.mistral.ai/v1/models",

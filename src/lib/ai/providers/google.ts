@@ -76,7 +76,8 @@ export const googleProvider: AIProvider = {
   // requêtes de l'offre gratuite ne servent pas à améliorer les produits Google.
   // Offre mixte : gratuite sur une clé sans facturation, payante sinon → jamais
   // prise par la bascule automatique (pas de modèle sûrement gratuit).
-  freeTier: { limits: "15 req/min · 1 500 req/jour (Flash)", partial: true },
+  // Google ne publie plus ses limites par modèle (à lire dans AI Studio).
+  freeTier: { limits: "", partial: true },
   keyUrl: "https://aistudio.google.com/app/apikey",
 
   // La clé passe par l'en-tête `x-goog-api-key` et NON par l'URL. En paramètre
@@ -175,7 +176,7 @@ export const googleProvider: AIProvider = {
   // un 404 « no longer available to new users » pour les clés créées après
   // juillet 2026). La liste réelle vient de `/models` dès que la clé est saisie.
   fallbackModels: [
-    { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash" },
+    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
     { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite" },
   ],

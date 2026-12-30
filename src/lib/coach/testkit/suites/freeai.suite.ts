@@ -11,6 +11,7 @@ import {
   FREE_LIST_URL,
   FREE_SECTION_PROVIDERS,
   cardInFreeSection,
+  freeLimitsText,
   FREE_PROVIDERS,
   isFreeListProvider,
   kiloProvider,
@@ -30,7 +31,7 @@ import {
   setOllamaThink,
 } from "@/lib/ai/providers/ollama";
 import { friendlyError } from "@/lib/ai/coach";
-import { fetchModels } from "@/lib/ai/models";
+import { defaultModel, fetchModels } from "@/lib/ai/models";
 import { ai, config } from "@/lib/api";
 import { missingPermission, permissionLabel } from "@/lib/cloudVoiceProviders";
 import {
@@ -48,13 +49,24 @@ export async function run(): Promise<void> {
   section("ai.free.catalogue");
   for (const p of FREE_PROVIDERS) {
     ok(PROVIDERS.includes(p), `${p.id} est dans la liste des fournisseurs`);
-    ok(!!p.freeTier?.limits, `${p.id} : limites renseignées`);
+    ok(!!p.freeTier && freeLimitsText(p.freeTier, t) !== "", `${p.id} : limites renseignées, ou dites non publiées`);
     ok(/^[a-z0-9-]+$/.test(p.id), `${p.id} : id accepté par le stockage chiffré des clés`);
     ok(p.fallbackModels.length > 0, `${p.id} : liste de repli hors-ligne`);
   }
   eq(new Set(PROVIDERS.map((p) => p.id)).size, PROVIDERS.length, "ids uniques");
   ok(getProvider("openai")?.freeTier === undefined, "OpenAI n'est pas marqué gratuit");
-  ok(!!getProvider("google")?.freeTier && !!getProvider("mistral")?.freeTier, "Google et Mistral marqués gratuits");
+  ok(!!getProvider("google")?.freeTier, "Google marqué gratuit");
+  // Revue du 2026-12-30 (D-125) : plus d'accès API gratuit, mais toujours proposés.
+  for (const id of ["mistral", "huggingface", "ollama-cloud"]) {
+    ok(!!getProvider(id) && !getProvider(id)?.freeTier, `${id} : proposé, plus marqué gratuit`);
+    ok(!isFreeListProvider(id) && !cardInFreeSection(id, []), `${id} : liste classique`);
+  }
+  eq(freeLimitsText({ limits: "" }, t), "config.aiFreeLimitsUnpublished", "limites non publiées : dit en clair");
+  // Bascule : le modèle de relais fait partie des modèles connus du fournisseur.
+  for (const p of PROVIDERS) {
+    const relay = freeFallbackModel(p);
+    if (relay) ok(p.fallbackModels.some((m) => m.id === relay), `${p.id} : modèle de relais dans sa liste de repli`);
+  }
 
   section("ai.ollama");
   eq(PROVIDERS[0].id, "ollama", "Ollama en tête du catalogue");
@@ -196,12 +208,37 @@ export async function run(): Promise<void> {
   );
 
   section("ai.free.offre-mixte");
-  for (const id of ["openrouter", "google", "mistral", "huggingface", "zai"]) {
+  for (const id of ["openrouter", "google", "zai"]) {
     ok(getProvider(id)?.freeTier?.partial === true, `${id} : offre mixte (« Modèles gratuits »)`);
   }
   for (const id of ["ovhcloud", "kilo", "llm7", "groq"]) {
     ok(!getProvider(id)?.freeTier?.partial, `${id} : entièrement gratuit`);
   }
+
+  // GLM-5.3-Flash et GLM-4.7-FlashX sont facturés : « Flash » ne veut pas dire gratuit.
+  for (const id of ["glm-4.7-flash", "glm-4.5-flash", "glm-4.6v-flash"]) ok(zai.freeTier?.isFreeModel?.(id) === true, `Z.ai ${id} : gratuit`);
+  for (const id of ["glm-5.3-flash", "glm-4.7-flashx", "glm-4.6v-flashx", "glm-5.4"]) {
+    ok(zai.freeTier?.isFreeModel?.(id) === false, `Z.ai ${id} : payant`);
+  }
+  // Premier modèle posé d'office : jamais un modèle payant chez une offre mixte.
+  const listed = (...ids: string[]) => ids.map((id) => ({ id, label: id }));
+  eq(defaultModel(zai, listed("glm-5.4", "glm-5.3-flash")), "glm-4.7-flash", "Z.ai : modèle gratuit par défaut");
+  eq(defaultModel(openrouterProvider, listed("anthropic/claude-x", "x/y:free")), "openrouter/free", "OpenRouter : routeur gratuit par défaut");
+  eq(defaultModel(ovhcloudProvider, listed("Qwen3.8-27B", "gpt-oss-120b")), "Qwen3.8-27B", "OVHcloud : le plus récent, inchangé");
+  // Catalogues réels du 2026-12-30 : le premier de la liste est un modèle de code ou de traduction.
+  eq(defaultModel(getProvider("nvidia")!, listed("bigcode/starcoder2-15b", "nvidia/nemotron-3-ultra-550b-a55b")), "nvidia/nemotron-3-ultra-550b-a55b", "NVIDIA : pas un modèle de code");
+  eq(
+    defaultModel(ovhcloudProvider, [
+      { id: "Olala-v1.0-translate", label: "", createdAt: 9 },
+      { id: "gpt-oss-120b", label: "", createdAt: 2 },
+      { id: "Qwen3.8-27B", label: "", createdAt: 5 },
+    ]),
+    "Qwen3.8-27B",
+    "OVHcloud : le plus récent des modèles connus",
+  );
+  eq(defaultModel(kiloProvider, listed("scaledown/toolcall:free", "x/y:free")), "scaledown/toolcall:free", "aucun modèle connu : le premier, comme avant");
+  eq(defaultModel(getProvider("google")!, listed("gemini-2.5-flash", "gemini-3.8-flash")), "gemini-3.8-flash", "Google : modèle retiré sauté, inchangé");
+  eq(defaultModel(openaiProvider, []), "", "liste vide : aucun modèle");
 
   section("ai.free.bascule");
   eq(freeFallbackModel(openrouterProvider), "openrouter/free", "OpenRouter : bascule sur le routeur gratuit");
@@ -236,9 +273,11 @@ export async function run(): Promise<void> {
     freeRelayPossible({ configured, keys });
   ok(!relay(["ovhcloud"]), "un seul fournisseur gratuit : pas de relais");
   ok(!relay(["google", "mistral"], { google: "g", mistral: "m" }), "offres mixtes seules : pas de relais");
-  ok(
-    !relay(["huggingface", "ovhcloud"], { huggingface: "h" }),
-    "Hugging Face (offre mixte indistinguable) → pas de départ de bascule",
+  ok(!relay(["huggingface", "ovhcloud"], { huggingface: "h" }), "Hugging Face (payant) → pas de départ de bascule");
+  eq(
+    freeFallbackTargets("kilo", { enabled: true, configured: ["llm7"], keys: { llm7: "paid" } }).map((x) => `${x.provider.id}|${x.model}|${x.apiKey}`),
+    ["llm7|gpt-oss:20b|"],
+    "LLM7 : clé facturée jamais envoyée par la bascule",
   );
   ok(relay(["zai", "ovhcloud"], { zai: "z" }), "Z.ai (modèle Flash) → OVHcloud : relais possible");
   ok(!relay(["zai", "ovhcloud"]), "Z.ai sans clé : inutilisable, pas de relais");

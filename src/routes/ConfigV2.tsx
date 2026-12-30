@@ -144,6 +144,7 @@ import { testConnection, chat, friendlyError } from "@/lib/ai/coach";
 import { markProviderTested } from "@/lib/ai/providerTested";
 import { systemPrompt } from "@/lib/ai/prompts/system";
 import { findOllamaModel } from "@/lib/ai/providers/ollama";
+import { defaultModel } from "@/lib/ai/models";
 import { AiModelPicker } from "@/components/AiModelPicker";
 import { AiProvidersPanel } from "@/components/AiProvidersPanel";
 import { ProviderTabs } from "@/components/ProviderIcon";
@@ -682,8 +683,7 @@ export function ConfigV2() {
     // Les catalogues des autres fournisseurs peuvent être incomplets : garder
     // les saisies libres, sauf les identifiants connus d'un autre fournisseur.
     if (current && (aiModels.some((m) => m.id === current) || !isForeignModel(current, aiProviderDef.id))) return;
-    const seed = aiModels.find((m) => !aiProviderDef.isRetiredModel?.(m.id)) ?? aiModels[0];
-    const next = seed?.id ?? "";
+    const next = defaultModel(aiProviderDef, aiModels);
     if (next !== current) void state.setAIModel(next);
   }, [aiModels, aiProviderDef]);
 

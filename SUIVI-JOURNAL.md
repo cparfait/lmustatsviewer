@@ -3,6 +3,54 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (débrief, suite) — Arrêts comparés à ceux de la classe
+
+- 📋 Demande de Cris : « Code les arrêts ».
+- ✅ `src/lib/debrief/stopCompare.ts` (module pur) : perte de chaque arrêt du joueur face à la médiane des arrêts semblables de sa classe. Semblable : essence ajoutée ou pneus changés, même service, plein à 10 % du réservoir près, arrêt isolé, perte plausible (8 à 120 s), classe au rythme normal, au moins 3 autres voitures (une valeur par voiture). Sous 2 s d'écart : « dans la moyenne ».
+- ✅ Affiché sous la ligne « Arrêts » du débrief (10 langues, explication au survol) et donné à l'analyse IA. `tyreChanged` quitte `sessionStints.ts` pour ce module (une seule définition).
+- ⚠️ **Rien ne s'affiche sur les courses actuelles de Cris** : 86 courses (2 090 essais, chaque pilote pris à son tour comme joueur), 0 arrêt comparable. Ce sont des sprints de 10 à 20 min : drive-through et réparations. Comparer quand même aurait affiché des écarts de 100 s et plus sans rapport avec la qualité de l'arrêt.
+- ⚠️ Seuils posés sans vraie course à ravitaillement, à revoir avec la première. Limite : une réparation ou une pénalité faite pendant un ravitaillement n'est pas connue du fichier (dit au survol et à l'IA).
+- ✅ Tests : suite `stopCompare.suite.ts` ; rendu vérifié hors de l'app avec une course fictive. Changelog 1.2.2, même ligne d'après-course.
+- ✅ `npm test` 41300 / 0, typage et lint sans erreur. Comparaison avec le dernier commit : 84390 essais, aucune réponse changée ; 5 anciens tests `ai.free` en écart, déjà notés comme voulus.
+
+**Prochaine étape** : après une course avec ravitaillement, relire la ligne et ajuster les seuils (10 % de plein, 2 s).
+
+### 2026-12-30 (débrief) — Places gagnées ou perdues : départ, stands, piste
+
+- 📋 Demande de Cris : « Code les places ».
+- ✅ `src/lib/debrief/placeSplit.ts` (module pur) : chaque voiture de la classe est suivie face au joueur, de la grille au classement, et chaque changement de côté reçoit une seule cause : départ (jusqu'à la fin du tour 1), voie des stands (la sienne ou celle du rival, drive-through compris), piste, abandon du rival, classement final. La somme redonne exactement les places depuis la grille.
+- ✅ Affiché sous le résultat dans le débrief (`SessionDebrief.tsx`, 10 langues, explication au survol) et donné à l'analyse IA (`debriefContextText`). « Abandons » et « classement final » n'apparaissent que s'ils comptent.
+- ✅ Rien d'affiché si la répartition ne peut pas être exacte : grille ou classement incomplet, deux voitures au même nom, tour 1 sans heure, joueur non classé.
+- ✅ Mesuré sur la base réelle (copie, 86 courses) : 52 courses terminées, 52 sommes exactes ; les 34 autres ne sont pas finies. Les fortes pertes « stands » sans arrêt compté regardées une à une sont des passages par la voie des stands.
+- ⚠️ Limite : un dépassement en piste pendant le tour d'entrée ou de sortie de l'une des deux voitures est compté « stands ».
+- ✅ Tests : suite `placeSplit.suite.ts` ; changelog 1.2.2, fusionné avec la ligne d'après-course (22 lignes atteintes).
+- ✅ `npm test` 41282 / 0, typage et lint sans erreur. Comparaison avec le dernier commit : 81906 essais, aucune réponse changée ; 10 anciens tests en écart, tous déjà notés comme voulus dans les entrées du jour (IA gratuite, « pas de pneus », `pitLoss`), aucun sur le débrief.
+- ⏳ Rendu vérifié hors de l'app (page rendue avec de vraies courses, quatre cas) ; pas encore regardé dans l'app installée.
+
+**Prochaine étape** : ouvrir une course dans l'app et relire la ligne ; ensuite, durée d'arrêt comparée aux voitures proches.
+
+### 2026-12-30 (IA gratuite) — Fournisseurs gratuits mis à jour, Ollama à l'étude
+
+- 📋 Demande de Cris : repenser l'aide à l'utilisation d'Ollama (propositions d'abord), et mettre à jour les fournisseurs gratuits d'après le projet source.
+- ✅ **Fournisseurs** (D-125) : Hugging Face et Mistral ne sont plus marqués gratuits ; limites Groq à jour ; « limites non publiées » pour Google, NVIDIA et LLM7 ; modèles disparus retirés (Kilo, LLM7).
+- 🔴 **Corrigé** : tout modèle Z.ai « Flash » passait pour gratuit, alors que GLM-5.3-Flash est facturé.
+- 🔴 **Corrigé** : à l'ajout, l'app prenait le modèle le plus récent du catalogue, donc un modèle payant chez OpenRouter et un modèle de code chez NVIDIA.
+- ✅ Appels réels sans clé : OVHcloud (Qwen 3.8, DeepSeek 4.1) et Kilo (routeur, Super VL, Lightning) répondent. LLM7 : 429 à chaque essai. OVHcloud, Llama 3.3 (modèle de bascule) et gpt-oss-120b : 429 aussi.
+- ✅ `npm test`, typage et lint OK. Comparaison avec le dernier commit : aucune réponse changée ; 5 anciens tests `ai.free` en écart, voulus (ci-dessous). Les 5 autres écarts viennent des changements de l'autre session.
+- ℹ️ Anciens tests changés exprès (`freeai`) : Hugging Face et Mistral « offre mixte », et limites chiffrées exigées pour tous.
+- ℹ️ Changelog 1.2.2 : ligne « Coach IA » réécrite pour rester à 22 lignes ; le setup complet en toutes langues et le modèle local gardé prêt n'y figurent plus.
+- ⏳ Pas essayé : clés Groq, NVIDIA, Z.ai, Cohere ; écran dans la fenêtre de l'app. Limites en français dans toutes les langues, comme avant.
+
+**Prochaine étape** : Cris choisit parmi les propositions Ollama (installation guidée, modèle conseillé selon la carte, essai en un clic).
+
+### 2026-12-30 (veille) — Étude d'un outil tiers, sans modification de code
+
+- 📋 Demande de Cris : analyser un outil qu'il vient d'installer. Lecture seule ; rien essayé en jeu, aucun code modifié, aucun test à lancer.
+- ✅ Rapport local dans `docs/prive/analyses/` (hors git), daté du jour, avec l'état des dix idées de l'étude du 16/12 : 1 à 5 faites, 8 en partie, 6, 7, 9 et 10 ouvertes.
+- ⏳ Idées retenues, non commencées : places gagnées ou perdues au départ / aux stands / en piste dans le débrief, durée d'arrêt comparée aux voitures proches, annonces revérifiées au moment de parler, coach qui s'allège quand le pilote progresse.
+
+**Prochaine étape** : Cris choisit s'il veut les places départ / stands / piste au débrief (le plus petit des quatre).
+
 ### 2026-12-30 (fin des corrections de l'audit) — Ingénieur, calculs, coach, base, tests, code mort
 
 - 📋 Demande de Cris : « Corrige tout », sauf les deux points faits par l'autre session (D-120, sortie des stands). Tous les défauts restants de `docs/audits/AUDIT-2026-12-28.md` sont traités. Les améliorations du §9 ne sont pas faites.

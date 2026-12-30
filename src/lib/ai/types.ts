@@ -57,7 +57,10 @@ export interface ModelInfo {
  * ordres de grandeur, jamais comme une garantie.
  */
 export interface FreeTierInfo {
-  /** Limites indicatives, non traduites (« 30 req/min · 1 000 req/jour »). */
+  /**
+   * Limites indicatives, non traduites (« 30 req/min · 1 000 req/jour »). Vide : le
+   * fournisseur ne les publie pas (affiché traduit, cf. `freeLimitsText`).
+   */
   limits: string;
   /** Utilisable sans compte ni clé ; une clé gratuite relève seulement les limites. */
   noKey?: boolean;
@@ -65,17 +68,22 @@ export interface FreeTierInfo {
   mayTrain?: boolean;
   /** Les requêtes gratuites peuvent être journalisées par le fournisseur ou l'hébergeur. */
   mayLog?: boolean;
+  /**
+   * L'accès sans clé ne suffit plus à une analyse (D-126) : retiré du menu d'ajout et de la
+   * bascule. Le fournisseur reste connu pour les pilotes qui l'avaient déjà ajouté.
+   */
+  dropped?: boolean;
   /** Hébergé dans l'Union européenne. */
   eu?: boolean;
   /** Offre gratuite réservée à un usage non commercial. */
   nonCommercial?: boolean;
   /**
    * Offre MIXTE : seuls certains modèles (ou un quota) sont gratuits, le reste
-   * est facturé (OpenRouter, Google, Mistral…). Étiquette « Modèles gratuits »
-   * au lieu de « Gratuit ».
+   * est facturé (OpenRouter, Google, Z.ai). Étiquette « Modèles gratuits »
+   * au lieu de « Gratuit ». Le modèle par défaut est alors `fallbackModel` (cf. `defaultModel`).
    */
   partial?: boolean;
-  /** Avec une clé, l'usage est facturé (OVHcloud) : la bascule n'envoie pas la clé. */
+  /** Avec une clé, l'usage est facturé (OVHcloud, LLM7) : la bascule n'envoie pas la clé. */
   keyBills?: boolean;
   /**
    * Modèle sûrement gratuit utilisé par la bascule automatique. Obligatoire pour

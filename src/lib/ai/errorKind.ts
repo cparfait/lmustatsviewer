@@ -14,6 +14,11 @@ export function isRefusalReason(reason: string): boolean {
   return /refusal|content_filter|safety|blocklist|prohibited|recitation|spii|bloqu/i.test(reason);
 }
 
+/** Demande refusée car trop longue (OVHcloud sans clé : 1 000 caractères au plus). */
+export function isPromptTooLong(msg: string): boolean {
+  return /prompt too long/i.test(msg);
+}
+
 /** Classe le message brut du proxy (`HTTP 404: …`, erreur réseau…). */
 export function aiErrorKind(msg: string): { kind: AiErrorKind; code?: string } {
   if (msg.includes(REFUSED)) return { kind: "refusal" };

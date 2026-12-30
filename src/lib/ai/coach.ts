@@ -13,9 +13,10 @@ import type { AIMessage, AIProvider, ChatOptions, StreamChunk } from "./types";
 import { systemPrompt } from "./prompts/system";
 import { languageLock, radioSystemPrompt, usesRadioPrompt, voiceUserMessage } from "./prompts/radio";
 import { stripThinking, ThinkingStreamFilter } from "./thinking";
-import { aiErrorKind, EMPTY, isRefusalReason, REFUSED } from "./errorKind";
+import { aiErrorKind, EMPTY, isPromptTooLong, isRefusalReason, REFUSED } from "./errorKind";
 import { withFreeFallback, type AiTarget } from "./freeFallback";
 import { ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
+import { freeLimitsText } from "./providers/free";
 import { aiUnitMessages } from "./aiUnits";
 import { PIT_ORDER_AI_PROMPT } from "@/lib/engineer/pitRequest";
 
@@ -32,8 +33,11 @@ export function friendlyError(e: unknown, t: Tr, provider?: AIProvider, model?: 
   const msg = errorMessage(e);
   const { kind, code } = aiErrorKind(msg);
   const ft = provider?.freeTier;
+  if (provider && ft?.dropped && (kind === "rate" || kind === "quota" || isPromptTooLong(msg))) {
+    return t("coach.errFreeDropped", { name: provider.name });
+  }
   if ((kind === "rate" || kind === "quota") && provider && ft) {
-    const vars = { name: provider.name, limits: ft.limits };
+    const vars = { name: provider.name, limits: freeLimitsText(ft, t) };
     if (!ft.partial) return t("coach.errRateFree", vars);
     const free = model && ft.isFreeModel ? ft.isFreeModel(model) : undefined;
     if (free === true) return t("coach.errRateFree", vars);

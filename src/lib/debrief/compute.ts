@@ -19,6 +19,8 @@ import { computeRegularity } from "@/lib/regularity";
 import { isContactOf, isPenaltyOf } from "@/lib/streamEvents";
 import { computeSafety, type SafetyScore } from "./safety";
 import { contactCost, type ContactCost } from "./contactCost";
+import { PLACE_CAUSES, placeSplit, type PlaceSplit } from "./placeSplit";
+import { compareStops, STOP_DELTA_MIN_S, type StopCompare } from "./stopCompare";
 
 export type DebriefStatus = "finished" | "dnf" | "dq" | "unknown";
 
@@ -76,6 +78,8 @@ export interface Debrief {
   gridClassPos: number | null;
   /** > 0 = gagnées ; null sans grille fiable. */
   placesGained: number | null;
+  /** Les mêmes places par cause (départ, stands, piste…), null si la répartition n'est pas exacte. */
+  placeSplit: PlaceSplit | null;
   bestLap: number | null;
   optimalLap: number | null;
   classBestLap: number | null;
@@ -99,6 +103,8 @@ export interface Debrief {
   pitLossS: number | null;
   /** Une perte par bloc d'arrêts dans la bande plausible (s), pour regrouper plusieurs courses. */
   stopLossesS: number[];
+  /** Arrêts face aux arrêts semblables de la classe ([] = rien de comparable). */
+  stopCompare: StopCompare[];
   trackLimits: number;
   penalties: number;
   contacts: number;
@@ -416,6 +422,10 @@ export function computeDebrief(detail: SessionDetail): Debrief | null {
     overallPos: pos(me.position),
     gridClassPos,
     placesGained,
+    placeSplit:
+      placesGained != null
+        ? placeSplit({ me, classRows, laps: detail.laps, isOut: (r) => ["dnf", "dq"].includes(statusOf(r.finish_status)) })
+        : null,
     bestLap: me.best_lap && me.best_lap > 0 ? me.best_lap : null,
     optimalLap: me.optimal_lap && me.optimal_lap > 0 ? me.optimal_lap : null,
     classBestLap: classBest?.best_lap ?? null,
@@ -434,6 +444,9 @@ export function computeDebrief(detail: SessionDetail): Debrief | null {
     lastStintLaps: wear.laps,
     pitLossS: me.pitstops > 0 ? pitLoss(myLaps) : null,
     stopLossesS: me.pitstops > 0 ? blockStopLosses(myLaps) : [],
+    stopCompare: isRace
+      ? compareStops({ me, classRows, laps: detail.laps, losses: stopLosses, clean: cleanLaps, band: PIT_LOSS_BAND })
+      : [],
     trackLimits: ev.limits,
     penalties: ev.penalties,
     contacts: ev.contacts,
@@ -465,6 +478,14 @@ export function defectFamilies(d: Debrief): DefectFact[] {
   return out;
 }
 
+const PLACE_CAUSE_EN: Record<keyof PlaceSplit, string> = {
+  start: "start and lap 1",
+  pit: "pit lane, own or rival visits (drive-throughs included)",
+  track: "on track",
+  out: "rivals retired",
+  flag: "final classification",
+};
+
 const t3 = (s: number | null) => (s == null ? "N/A" : s.toFixed(3));
 function lapTime(s: number | null): string {
   if (s == null) return "N/A";
@@ -484,11 +505,19 @@ export function debriefContextText(d: Debrief): string {
       : `Result: ${d.status}`;
   L.push(res);
   if (d.placesGained != null) L.push(`Class places from the grid: ${d.placesGained > 0 ? "+" : ""}${d.placesGained} (started P${d.gridClassPos})`);
+  if (d.placeSplit && PLACE_CAUSES.some((c) => d.placeSplit![c] !== 0))
+    L.push(
+      `Where those places came from (net, adds up to the total): ${PLACE_CAUSES.map((c) => `${PLACE_CAUSE_EN[c]} ${d.placeSplit![c] > 0 ? "+" : ""}${d.placeSplit![c]}`).join(" · ")}`,
+    );
   if (d.isRace)
     L.push(
       `Pit stops: ${d.stops}` +
         (d.topClassStops != null ? ` · class front-runners (top ${d.topClassCount}) made a median of ${d.topClassStops}` : "") +
         (d.pitLossS != null ? ` · measured time lost per stop ≈ ${d.pitLossS.toFixed(1)} s` : ""),
+    );
+  for (const s of d.stopCompare)
+    L.push(
+      `Stop on lap ${s.lap}: ${s.lossS.toFixed(1)} s lost, class median for the same service ${s.refS.toFixed(1)} s over ${s.cars} cars (${s.deltaS > 0 ? "+" : ""}${s.deltaS.toFixed(1)} s${Math.abs(s.deltaS) < STOP_DELTA_MIN_S ? ", within normal variation" : ""}; repairs or penalties inside the stop are not known)`,
     );
   if (d.bestLap != null)
     L.push(

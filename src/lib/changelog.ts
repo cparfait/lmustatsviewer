@@ -156,12 +156,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI race analysis: the whole race is read, with a table per stint. An answer about a corner shows its speed curve. New knowledge: LMP3, GTE (no ABS) and six more tracks.",
-              fr: "Analyse IA d'après-course : toute la course est lue, avec un tableau par relais. Une réponse sur un virage montre sa courbe de vitesse. Nouvelles fiches : LMP3, GTE (sans ABS) et six circuits.",
-              es: "Análisis IA tras la carrera: se lee toda la carrera, con una tabla por relevo. Una respuesta sobre una curva muestra su velocidad. Fichas nuevas: LMP3, GTE (sin ABS) y seis circuitos.",
-              de: "KI-Rennanalyse: Das ganze Rennen wird gelesen, mit einer Tabelle pro Stint. Eine Antwort zu einer Kurve zeigt deren Tempoverlauf. Neue Karten: LMP3, GTE (ohne ABS) und sechs Strecken.",
-              it: "Analisi IA dopo gara: legge tutta la gara, con una tabella per stint. Una risposta su una curva ne mostra la velocità. Nuove schede: LMP3, GTE (senza ABS) e sei circuiti.",
-              pt: "Análise IA pós-corrida: a corrida inteira é lida, com uma tabela por stint. Uma resposta sobre uma curva mostra a velocidade. Fichas novas: LMP3, GTE (sem ABS) e seis pistas.",
+              en: "After the race: places gained or lost at the start, in the pits and on track, stops compared with your class. The AI reads every stint and shows corner speed. New: LMP3, GTE, six tracks.",
+              fr: "Après la course : places gagnées ou perdues au départ, aux stands, en piste, et arrêts comparés à ta classe. L'IA lit chaque relais et montre la vitesse en virage. Fiches LMP3, GTE, 6 circuits.",
+              es: "Tras la carrera: puestos ganados o perdidos en salida, boxes y pista, y paradas frente a tu clase. La IA lee cada relevo y muestra la velocidad en curva. Fichas LMP3, GTE, 6 circuitos.",
+              de: "Nach dem Rennen: Plätze gewonnen oder verloren bei Start, Box und Strecke, Stopps im Klassenvergleich. Die KI liest jeden Stint und zeigt das Kurventempo. Neu: LMP3, GTE, 6 Strecken.",
+              it: "Dopo la gara: posizioni guadagnate o perse in partenza, ai box e in pista, soste rispetto alla tua classe. L'IA legge ogni stint e mostra la velocità in curva. Schede LMP3, GTE, 6 circuiti.",
+              pt: "Após a corrida: posições ganhas ou perdidas na largada, nos boxes e na pista, paradas frente à sua classe. A IA lê cada stint e mostra a velocidade em curva. Fichas LMP3, GTE, 6 pistas.",
             },
           },
           {
@@ -293,12 +293,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: it knows the current race at every question, “Stop” really stops the request, and full setups are understood in every language. A local model (Ollama) stays ready during your session.",
-              fr: "Coach IA : il connaît la course du moment à chaque question, « Stop » arrête vraiment la requête, et un setup complet se demande dans toutes les langues. Un modèle local (Ollama) reste prêt.",
-              es: "Coach IA: conoce la carrera actual en cada pregunta, «Stop» detiene de verdad la petición, y se puede pedir un setup completo en todos los idiomas. Un modelo local (Ollama) sigue listo.",
-              de: "KI-Coach: Er kennt bei jeder Frage das aktuelle Rennen, „Stopp“ beendet die Anfrage wirklich, und ein komplettes Setup geht in jeder Sprache. Ein lokales Modell (Ollama) bleibt bereit.",
-              it: "Coach IA: conosce la gara attuale a ogni domanda, «Stop» ferma davvero la richiesta, e un assetto completo si chiede in ogni lingua. Un modello locale (Ollama) resta pronto.",
-              pt: "Coach IA: conhece a corrida atual a cada pergunta, “Stop” para mesmo o pedido, e dá para pedir um setup completo em qualquer idioma. Um modelo local (Ollama) fica pronto.",
+              en: "AI Coach: it knows the current race at every question, and “Stop” really stops the request. Free providers updated: current limits, and no paid model picked by default.",
+              fr: "Coach IA : il connaît la course du moment à chaque question et « Stop » arrête vraiment la requête. Fournisseurs gratuits à jour : limites actuelles, aucun modèle payant choisi d'office.",
+              es: "Coach IA: conoce la carrera actual en cada pregunta y «Stop» detiene de verdad la petición. Proveedores gratuitos al día: límites actuales y ningún modelo de pago elegido por defecto.",
+              de: "KI-Coach: Er kennt bei jeder Frage das aktuelle Rennen, „Stopp“ beendet die Anfrage wirklich. Gratis-Anbieter aktualisiert: aktuelle Limits, kein kostenpflichtiges Modell als Vorgabe.",
+              it: "Coach IA: conosce la gara attuale a ogni domanda e «Stop» ferma davvero la richiesta. Fornitori gratuiti aggiornati: limiti attuali e nessun modello a pagamento scelto in automatico.",
+              pt: "Coach IA: conhece a corrida atual a cada pergunta e “Stop” para mesmo o pedido. Provedores gratuitos atualizados: limites atuais e nenhum modelo pago escolhido por padrão.",
             },
           },
           {

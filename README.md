@@ -78,7 +78,7 @@ Toutes les classes de Le Mans Ultimate sont supportées :
 - Comparaison inter-sessions, race pace, analyse assistée — le Coach IA exploite toutes ces données
 
 ### 🤖 Coach IA (clé personnelle — BYO-key)
-- **Fournisseurs au choix** : OpenAI, Anthropic (Claude), Google (Gemini), DeepSeek, Mistral, **Ollama (local, gratuit)**, plus les offres gratuites (OVHcloud, Groq, NVIDIA NIM, Z.ai, Hugging Face, Cohere, Kilo, LLM7, Ollama Cloud) avec **bascule automatique** entre offres gratuites quand un quota tombe — liste de modèles dynamique, test de connexion, **coût estimé** par conversation
+- **Fournisseurs au choix** : OpenAI, Anthropic (Claude), Google (Gemini), DeepSeek, Mistral, **Ollama (local, gratuit)**, Hugging Face, Ollama Cloud, plus les offres gratuites (Groq, NVIDIA NIM, Z.ai, Cohere, Kilo) avec **bascule automatique** entre offres gratuites quand un quota tombe — liste de modèles dynamique, test de connexion, **coût estimé** par conversation
 - **Analyse post-course** (rapide ou complète) ancrée sur vos données réelles : résultat, tours, secteurs, stratégie carburant, setup `.svm` lié, référence de classe et référence communautaire ohne_speed
 - **Analyse télémétrie** : virages, métriques par phase, électronique (ABS / TC / engine map / brake bias)
 - **Coach en course** : snapshot live + verdict carburant calculé en code, et **question vocale push-to-talk** (`Alt+C`) avec réponse courte façon radio

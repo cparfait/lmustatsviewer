@@ -5,7 +5,7 @@ import { googleProvider } from "./google";
 import { ollamaProvider } from "./ollama";
 import { anthropicProvider } from "./anthropic";
 import { getCustomProviders } from "./custom";
-import { FREE_PROVIDERS, ollamaCloudProvider, zaiProvider } from "./free";
+import { DROPPED_FREE_PROVIDERS, FREE_PROVIDERS, huggingfaceProvider, ollamaCloudProvider, zaiProvider } from "./free";
 import {
   openaiProvider,
   deepseekProvider,
@@ -27,12 +27,15 @@ export const PROVIDERS: AIProvider[] = [
   openrouterProvider,
   deepseekProvider,
   mistralProvider,
-  // Offre mixte (seuls les modèles GLM « Flash » sont gratuits) : avec les classiques.
+  // Offre mixte (seuls trois modèles GLM sont gratuits) : avec les classiques.
   zaiProvider,
   ...FREE_PROVIDERS,
-  // Plus d'offre gratuite (retiré de `FREE_PROVIDERS`), id conservé : en fin de
+  // Plus d'offre gratuite (retirés de `FREE_PROVIDERS`), ids conservés : en fin de
   // liste pour ne pas décaler les autres.
+  huggingfaceProvider,
   ollamaCloudProvider,
+  // Retirés de l'ajout, connus pour les pilotes qui les ont déjà (D-126).
+  ...DROPPED_FREE_PROVIDERS,
 ];
 
 /** Intégrés + customs, pour les menus de sélection. */

@@ -92,6 +92,8 @@ import { run as runAudit2812 } from "./suites/audit2812.suite";
 import { run as runFixes2912 } from "./suites/fixes2912.suite";
 import { run as runAuditCoach3012 } from "./suites/auditCoach3012.suite";
 import { run as runAuditCalc3012 } from "./suites/auditCalc3012.suite";
+import { run as runPlaceSplit } from "./suites/placeSplit.suite";
+import { run as runStopCompare } from "./suites/stopCompare.suite";
 import { run as runUi } from "./suites/ui.suite";
 
 runPure();
@@ -161,6 +163,8 @@ runDutchOrders();
 runSlavicAi();
 runDutchAi();
 runSlavicCounts();
+runPlaceSplit();
+runStopCompare();
 void (async () => {
   // Avant `runVoice` : son faux contexte audio reste en place après lui.
   await runAudit2712();

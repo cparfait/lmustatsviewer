@@ -21,7 +21,7 @@
 import i18next from "i18next";
 import { toast } from "@/stores/dialogs";
 import { PROVIDERS, getProvider } from "./providers";
-import { aiErrorKind } from "./errorKind";
+import { aiErrorKind, isPromptTooLong } from "./errorKind";
 import type { AIProvider } from "./types";
 
 export interface AiTarget {
@@ -54,6 +54,8 @@ export function isFreeLimitError(message: string, provider: AIProvider, model: s
   const ft = provider.freeTier;
   if (!ft) return false;
   if (ft.partial && !ft.isFreeModel?.(model)) return false;
+  // Fournisseur retiré (D-126) : sa demande trop longue passe aussi au relais.
+  if (ft.dropped && isPromptTooLong(message)) return true;
   const { kind } = aiErrorKind(message);
   return kind === "rate" || kind === "quota";
 }
@@ -66,7 +68,7 @@ function canStartFallback(p: AIProvider): boolean {
 /** Modèle sûrement gratuit pour la bascule, ou `null` (fournisseur exclu). */
 export function freeFallbackModel(p: AIProvider): string | null {
   const ft = p.freeTier;
-  if (!ft) return null;
+  if (!ft || ft.dropped) return null;
   if (ft.fallbackModel) return ft.fallbackModel;
   if (ft.partial) return null;
   return p.fallbackModels[0]?.id ?? null;

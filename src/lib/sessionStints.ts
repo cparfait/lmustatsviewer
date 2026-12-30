@@ -17,6 +17,7 @@
 
 import type { LapRow, ResultRow } from "@/lib/api";
 import { cleanLaps, PIT_LOSS_BAND, stopLosses } from "@/lib/debrief/compute";
+import { tyreChanged } from "@/lib/debrief/stopCompare";
 import { analyzeStint } from "@/lib/insights/degradation";
 import { meanFuelUse, usableFuelUse } from "@/lib/utils";
 
@@ -84,10 +85,6 @@ function median(xs: number[]): number | null {
 }
 
 const hasWear = (l: LapRow) => l.twfl != null && l.twfr != null && l.twrl != null && l.twrr != null;
-/** Gomme qui remonte d'au moins 1 % sur une roue d'un tour au suivant : pneu changé. */
-const TYRE_RISE = 0.01;
-const tyreChanged = (a: LapRow, b: LapRow) =>
-  (["twfl", "twfr", "twrl", "twrr"] as const).some((k) => (b[k] ?? 0) - (a[k] ?? 0) >= TYRE_RISE - 1e-9);
 const avgWear = (l: LapRow) => ((l.twfl ?? 0) + (l.twfr ?? 0) + (l.twrl ?? 0) + (l.twrr ?? 0)) / 4;
 
 /**

@@ -13,6 +13,8 @@ import { consistencyDots, progression, GREEN_S, YELLOW_S } from "@/lib/consisten
 import { FLAG_CONSISTENCY_DOTS, FLAG_EVIDENCE_CARDS, FLAG_BEST_SESSION, useConfigFlag } from "@/lib/configFlag";
 import { sessionTypeLabel } from "@/lib/sessionLabels";
 import { loadRecurring } from "@/lib/debrief/load";
+import { PLACE_CAUSES } from "@/lib/debrief/placeSplit";
+import { STOP_DELTA_MIN_S } from "@/lib/debrief/stopCompare";
 import { MIN_RACES, type RecurringDefect } from "@/lib/debrief/recurring";
 import { TITLE_PANEL } from "@/lib/titles";
 
@@ -119,11 +121,46 @@ export function SessionDebrief({
                 </span>
               )}
             </li>
+            {d.placeSplit && PLACE_CAUSES.some((c) => d.placeSplit![c] !== 0) && (
+              <li className="py-1.5" title={t("debrief.placeSplitHint")}>
+                {t("debrief.placeSplit")}{" "}
+                {/* Départ, stands et piste toujours (un 0 est mesuré) ; le reste seulement s'il compte. */}
+                {PLACE_CAUSES.filter((c) => d.placeSplit![c] !== 0 || (c !== "out" && c !== "flag")).map((c, i) => {
+                  const n = d.placeSplit![c];
+                  return (
+                    <span key={c}>
+                      {i > 0 && <span className="text-muted-foreground"> · </span>}
+                      {t(`debrief.placeCause_${c}`)}{" "}
+                      <span className={cn("font-mono tabular-nums", n > 0 ? "text-emerald-600" : n < 0 ? "text-amber-600" : "text-muted-foreground")}>
+                        {n > 0 ? `+${n}` : n}
+                      </span>
+                    </span>
+                  );
+                })}
+              </li>
+            )}
             {d.isRace && (
               <li className="py-1.5">
                 {t("debrief.stops", { n: d.stops })}
                 {d.topClassStops != null && <span className="text-muted-foreground"> · {t("debrief.topStops", { n: d.topClassStops })}</span>}
                 {d.pitLossS != null && <span className="text-muted-foreground"> · {t("debrief.pitLoss", { s: d.pitLossS.toFixed(1) })}</span>}
+              </li>
+            )}
+            {d.stopCompare.length > 0 && (
+              <li className="py-1.5" title={t("debrief.stopCompareHint")}>
+                {t("debrief.stopCompare")}{" "}
+                {d.stopCompare.map((s, i) => {
+                  const same = Math.abs(s.deltaS) < STOP_DELTA_MIN_S;
+                  return (
+                    <span key={s.lap}>
+                      {i > 0 && <span className="text-muted-foreground"> · </span>}
+                      {t("debrief.stopCompareLap", { lap: s.lap })}{" "}
+                      <span className={cn(same ? "text-muted-foreground" : "font-mono tabular-nums", !same && (s.deltaS > 0 ? "text-amber-600" : "text-emerald-600"))}>
+                        {same ? t("debrief.stopCompareSame") : `${s.deltaS > 0 ? "+" : ""}${s.deltaS.toFixed(1)} s`}
+                      </span>
+                    </span>
+                  );
+                })}
               </li>
             )}
             {d.bestLap != null && (

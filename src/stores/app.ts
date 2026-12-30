@@ -372,7 +372,7 @@ interface AppState {
   aiProvider: string;
   /**
    * Fournisseurs intégrés CONFIGURÉS par l'utilisateur (ids de `PROVIDERS`,
-   * façon deepseek-harness : on « ajoute » un fournisseur avec sa clé, il
+   * une carte par fournisseur : on « ajoute » un fournisseur avec sa clé, il
    * apparaît en carte et devient sélectionnable). Les customs sont à part
    * (`aiCustomProviders`).
    */
@@ -862,7 +862,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     setOllamaPort(aiOllamaPort);
     const aiOllamaThink = cfg.ai_ollama_think === "1";
     setOllamaThink(aiOllamaThink);
-    // Liste des fournisseurs intégrés configurés (cartes façon harness).
+    // Liste des fournisseurs intégrés configurés (une carte chacun).
     let aiProviderList: string[] = (() => {
       try {
         const parsed = JSON.parse(cfg.ai_provider_list || "[]");

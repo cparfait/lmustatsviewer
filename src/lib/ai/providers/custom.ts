@@ -2,8 +2,7 @@
  * Fournisseurs personnalisés : n'importe quels services compatibles OpenAI,
  * ajoutés par l'utilisateur avec un nom et une URL de base (Groq, xAI,
  * Together, LM Studio, vLLM, passerelle d'entreprise…). Gestion en cartes dans
- * la page Config, plusieurs entrées possibles — inspiré du gestionnaire de
- * fournisseurs de deepseek-harness.
+ * la page Config, plusieurs entrées possibles.
  *
  * Les définitions vivent dans la config (`ai_custom_providers`, JSON) et la clé
  * API de chacun est chiffrée côté Rust (`ai_set_provider_key`). Le store les

@@ -2485,7 +2485,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                 <div id="cfg-ai" className="scroll-mt-20" />
                 {aiCoachEnabled && (
                   <>
-                    {/* Cartes des fournisseurs configurés (clé par carte), façon harness. */}
+                    {/* Cartes des fournisseurs configurés (clé par carte). */}
                     <AiProvidersPanel />
 
                     {/* Modèle et test : fournisseur en service, modèle, puis les deux essais dans le

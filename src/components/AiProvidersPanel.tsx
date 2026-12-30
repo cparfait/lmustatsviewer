@@ -1,5 +1,5 @@
 /**
- * Panneau des fournisseurs IA, façon deepseek-harness (Settings → Models) :
+ * Panneau des fournisseurs IA, en cartes :
  * chaque fournisseur CONFIGURÉ est une carte nommée avec pastille d'état,
  * clé API propre (chiffrée côté Rust) et suppression. Deux boutons d'ajout :
  *  - « Ajouter un fournisseur » : catalogue des intégrés (OpenAI, Google…) et,

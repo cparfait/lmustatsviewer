@@ -22,6 +22,8 @@ export interface CornerAnalysis extends Corner {
   refMinSpeed: number | null;
   /** Écart de vitesse à l'apex vs référence (km/h ; négatif = plus lent). */
   speedDelta: number | null;
+  /** Début du segment du virage : l'approche, un peu avant le freinage (`approachStart`). */
+  segStart: number;
   /** Temps perdu/gagné sur le segment du virage vs réf. (s ; positif = perdu). */
   timeLost: number | null;
   /** Décomposition du temps perdu par phase (s, signés) ; `null` sans réf./canaux. */
@@ -59,6 +61,32 @@ export function clampFocusCount(v: number | null | undefined): number {
   return Math.max(FOCUS_COUNT_MIN, Math.min(FOCUS_COUNT_MAX, Math.round(v)));
 }
 
+/** Ralentissement franc : 0,5 km/h par tranche de 10 m (une pente ou un plateau n'y suffit pas). */
+const SLOWING_KMH = 0.5;
+const SLOWING_M = 10;
+
+/** Remonte le tour depuis `from` tant que cette trace ralentit vers le virage. */
+function slowingSince(speed: number[], dist: number[], from: number, floor: number): number {
+  let j = from;
+  for (;;) {
+    let k = j - 1;
+    while (k > floor && dist[j] - dist[k] < SLOWING_M) k--;
+    if (k < floor || !(speed[k] - speed[j] >= (SLOWING_KMH * (dist[j] - dist[k])) / SLOWING_M)) return j;
+    if (k === j) return j;
+    j = k;
+  }
+}
+
+/**
+ * Début de l'approche d'un virage : là où le pilote lève, ou là où la référence freine déjà, si
+ * c'est avant son point de freinage. Un lever de pied, ou un freinage plus tardif que la
+ * référence, comptait sinon en « sortie » du virage précédent. Jamais avant la corde précédente.
+ */
+function approachStart(brakeIdx: number, prevApex: number, speed: number[], refSpeed: number[], dist: number[]): number {
+  const floor = Math.min(brakeIdx, prevApex + 1);
+  return Math.min(slowingSince(speed, dist, brakeIdx, floor), slowingSince(refSpeed, dist, brakeIdx, floor));
+}
+
 export function analyzeLap(
   corners: Corner[],
   rawSpeed: number[],
@@ -81,16 +109,25 @@ export function analyzeLap(
     }
   }
 
+  const starts = corners.map((c, i) =>
+    hasRef && refSpeed ? approachStart(c.brakeIdx, i > 0 ? corners[i - 1].apexIdx : -1, rawSpeed, refSpeed, dist) : c.brakeIdx,
+  );
+  // De la ligne à la première approche : c'est encore la ligne droite du dernier virage. Ce
+  // temps n'était compté nulle part.
+  const lapStart = hasRef && delta && starts.length ? (delta[starts[0]] ?? 0) - (delta[0] ?? 0) : 0;
+
   const analyzed: CornerAnalysis[] = corners.map((c, i) => {
-    // Segment du virage : du point de freinage à celui du virage suivant (ou fin).
-    const startIdx = c.brakeIdx;
-    const endIdx = i + 1 < corners.length ? corners[i + 1].brakeIdx : n - 1;
+    // Segment du virage : de son approche à celle du virage suivant (ou fin du tour).
+    const startIdx = starts[i];
+    const isLast = i + 1 === corners.length;
+    const endIdx = isLast ? n - 1 : starts[i + 1];
+    const wrap = isLast ? lapStart : 0;
 
     let timeLost: number | null = null;
     let refMinSpeed: number | null = null;
     let speedDelta: number | null = null;
     if (hasRef && delta && refSpeed) {
-      timeLost = (delta[endIdx] ?? 0) - (delta[startIdx] ?? 0);
+      timeLost = (delta[endIdx] ?? 0) - (delta[startIdx] ?? 0) + wrap;
       let rmin = Infinity;
       for (let k = startIdx; k <= endIdx; k++) {
         if (refSpeed[k] < rmin) rmin = refSpeed[k];
@@ -119,12 +156,13 @@ export function analyzeLap(
       phaseLoss = {
         braking: at(brakeEnd) - at(startIdx),
         mid: at(thrStart) - at(brakeEnd),
-        exit: at(endIdx) - at(thrStart),
+        exit: at(endIdx) - at(thrStart) + wrap,
       };
     }
 
     return {
       ...c,
+      segStart: startIdx,
       apexDist: dist[c.apexIdx] ?? 0,
       refMinSpeed,
       speedDelta,
@@ -181,7 +219,7 @@ export function lossColor(loss: number | null): string {
 
 /**
  * Couleur de heatmap par **index de trace** (longueur `n`), colorée par virage
- * selon `timeLost` (segment du point de freinage au virage suivant, comme
+ * selon `timeLost` (de l'approche du virage à celle du suivant, comme
  * `analyzeLap`). Les indices hors virage restent `null` (→ gris coast).
  * Renvoie `null` global si l'analyse n'a pas de référence (rien à colorer).
  */
@@ -190,8 +228,8 @@ export function lapLossHeatColors(a: LapAnalysis, n: number): (string | null)[] 
   const out = new Array<string | null>(n).fill(null);
   const cs = a.corners;
   for (let i = 0; i < cs.length; i++) {
-    const start = Math.max(0, cs[i].brakeIdx);
-    const end = i + 1 < cs.length ? cs[i + 1].brakeIdx : n - 1;
+    const start = Math.max(0, cs[i].segStart);
+    const end = i + 1 < cs.length ? cs[i + 1].segStart : n - 1;
     const col = lossColor(cs[i].timeLost);
     for (let k = start; k <= end && k < n; k++) out[k] = col;
   }

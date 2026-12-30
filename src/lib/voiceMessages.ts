@@ -63,6 +63,7 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vScIn", vars: [] },
       { key: "vRestart", vars: [] },
       { key: "vPitsClosed", vars: [] },
+      { key: "vPitsClosedBox", vars: [] },
       { key: "vPitsOpen", vars: [] },
       { key: "vFoSlot", vars: ["p"], sample: { p: 7 } },
       { key: "vFoSlotCol", vars: ["p", "col"], sample: { p: 7, col: "de gauche" } },

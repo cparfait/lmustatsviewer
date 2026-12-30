@@ -85,11 +85,16 @@ fn raise_topmost(_win: &tauri::WebviewWindow) {}
 fn virtual_desktop_bounds(
     win: &tauri::WebviewWindow,
 ) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> {
-    let monitors = win.available_monitors().ok()?;
+    bounds_of(win.available_monitors().ok()?.iter().map(|m| (*m.position(), *m.size())))
+}
+
+/// Rectangle englobant des écrans (position, taille) ; `None` sans écran.
+fn bounds_of(
+    monitors: impl Iterator<Item = (PhysicalPosition<i32>, PhysicalSize<u32>)>,
+) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> {
     let (mut min_x, mut min_y) = (i32::MAX, i32::MAX);
     let (mut max_x, mut max_y) = (i32::MIN, i32::MIN);
-    for m in &monitors {
-        let (p, s) = (m.position(), m.size());
+    for (p, s) in monitors {
         min_x = min_x.min(p.x);
         min_y = min_y.min(p.y);
         max_x = max_x.max(p.x + s.width as i32);
@@ -376,4 +381,33 @@ pub async fn get_overlay_screens(app: AppHandle) -> Result<Vec<OverlayScreen>, A
                 .collect()
         })
         .unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn screens(list: &[(i32, i32, u32, u32)]) -> Option<(i32, i32, u32, u32)> {
+        bounds_of(list.iter().map(|&(x, y, w, h)| (PhysicalPosition::new(x, y), PhysicalSize::new(w, h))))
+            .map(|(p, s)| (p.x, p.y, s.width, s.height))
+    }
+
+    #[test]
+    fn window_covers_every_screen() {
+        assert_eq!(screens(&[(0, 0, 1920, 1080)]), Some((0, 0, 1920, 1080)));
+        // Écran à gauche et plus haut que le principal : origine négative.
+        assert_eq!(screens(&[(0, 0, 2560, 1440), (-1920, -200, 1920, 1080)]), Some((-1920, -200, 4480, 1640)));
+        assert_eq!(screens(&[(0, 0, 1920, 1080), (1920, 0, 1920, 1080), (3840, 0, 1920, 1080)]), Some((0, 0, 5760, 1080)));
+        assert_eq!(screens(&[]), None, "aucun écran listé : la fenêtre reste où elle est");
+    }
+
+    #[test]
+    fn display_number_is_the_windows_one() {
+        let n = |s: &str| display_number(Some(s.to_string()));
+        assert_eq!(n(r"\\.\DISPLAY3"), Some(3));
+        assert_eq!(n(r"\\.\DISPLAY12"), Some(12));
+        assert_eq!(n("Écran"), None);
+        assert_eq!(n("DISPLAY1 (2)"), None, "nom inattendu : aucun numéro plutôt qu'un faux");
+        assert_eq!(display_number(None), None);
+    }
 }

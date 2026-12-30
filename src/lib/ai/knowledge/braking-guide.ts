@@ -11,6 +11,7 @@
  */
 
 import { BRAKING_GUIDE } from "./braking-guide-data";
+import { isInnovativeClass, mentionsNascar } from "@/lib/staticData";
 import { officialCornerGroups, officialNumberForName } from "./corner-numbering";
 
 /**
@@ -80,8 +81,16 @@ export function matchBrakingClass(carClass: string): { id: string; label: string
 }
 
 /**
+ * LMP3 et Innovative : le guide n'a aucune fiche pour elles. Celle de l'Hypercar leur donnait
+ * des points de freinage d'une voiture bien plus rapide (A-14) : on ne donne rien.
+ */
+export function hasNoBrakingReference(carClass: string): boolean {
+  return /p3/i.test(carClass) || isInnovativeClass(carClass) || mentionsNascar(carClass);
+}
+
+/**
  * Section de contexte « repères de freinage » pour le combo courant.
- * Renvoie "" si le circuit n'est pas couvert par le guide.
+ * Renvoie "" si le circuit ou la classe n'est pas couvert par le guide.
  */
 export function buildBrakingGuideText(args: {
   track: string;
@@ -91,7 +100,7 @@ export function buildBrakingGuideText(args: {
 }): string {
   const { track, trackCourse, carClass, lang } = args;
   const tid = matchBrakingTrackId(track, trackCourse);
-  if (!tid) return "";
+  if (!tid || hasNoBrakingReference(carClass)) return "";
   const gt = BRAKING_GUIDE.find((x) => x.id === tid);
   if (!gt) return "";
 

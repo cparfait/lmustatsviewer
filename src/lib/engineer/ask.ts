@@ -21,7 +21,7 @@ import { useAppStore } from "@/stores/app";
 import { appLog, live, type LiveData } from "@/lib/api";
 import { isJunkTranscript } from "@/lib/voicePolicy";
 import { effectivePitLoss } from "@/lib/lmuRest";
-import { announceAnswer, announceLocal, cancelSpeech, repeatLast } from "@/lib/voice";
+import { announceAnswer, announceLocal, cancelSpeech, dropPendingDecisions, repeatLast } from "@/lib/voice";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
 import { getProvider } from "@/lib/ai/providers";
 import { aiUnitText } from "@/lib/ai/aiUnits";
@@ -769,6 +769,8 @@ What the driver said: "${free}"`,
     void appLog.write("info", "voice", `entendu « ${heard} »${listed} → ${r.intent ?? (r.guess ? `? ${r.guess}` : "rien")}`).catch(() => {});
   }
 
+  if (!o.dryRun && (r.intent === "ackBox" || r.intent === "stayOut" || r.intent === "pitOrder")) dropPendingDecisions();
+
   // Un ordre relu (ou dont la relecture attend la fin du freinage) et une phrase qui
   // commence par un refus : l'ordre est abandonné tout de suite.
   {
@@ -887,12 +889,12 @@ What the driver said: "${free}"`,
       return { text: "", via: "command" };
     }
     if (id === "mute") {
-      const next = !useAppStore.getState().voiceAnnouncements;
-      void useAppStore.getState().setVoiceAnnouncements(next, true);
-      if (next) announceAnswer(t("live.spUnmuted"), lang);
-      else cancelSpeech();
-      return { text: next ? t("live.spUnmuted") : "", via: "command" };
+      // « Tais-toi » coupe toujours, même redit ; « tu peux reparler » rallume (audit R-15).
+      if (useAppStore.getState().voiceAnnouncements) void useAppStore.getState().setVoiceAnnouncements(false, true);
+      cancelSpeech();
+      return { text: "", via: "command" };
     }
+    if (id === "radioNormal" && !useAppStore.getState().voiceAnnouncements) void useAppStore.getState().setVoiceAnnouncements(true, true);
     if (id === "coachLess" || id === "coachMore") {
       // Présence du coach réglée à la voix (même réglage que la Config, retenu).
       void useAppStore.getState().setCoachPresence(id === "coachLess" ? "discreet" : "present");

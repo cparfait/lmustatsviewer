@@ -160,7 +160,7 @@ async function heldReadBack(): Promise<void> {
 }
 
 /** Faux pont vers l'app et voix muette : `writes` = réglages écrits dans le menu du jeu. */
-function fakeApp(menu: PitMenuItem[], frame: LiveData) {
+export function fakeApp(menu: PitMenuItem[], frame: LiveData) {
   const g = globalThis as unknown as Record<string, unknown>;
   const before = { window: g.window, utt: g.SpeechSynthesisUtterance };
   const writes: string[] = [];

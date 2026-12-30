@@ -52,8 +52,9 @@ export const WHEELS = ["fl", "fr", "rl", "rr"] as const;
 export type WheelId = (typeof WHEELS)[number];
 
 /**
- * Poids de l'a priori face à la mesure : après n tours mesurés, la mesure pèse
- * n / (n + `PRIOR_WEIGHT_LAPS`). Elle passe devant au bout de 4 tours.
+ * Poids de l'a priori face à la mesure : après n tours mesurés **dans le relais**, la mesure
+ * pèse n / (n + `PRIOR_WEIGHT_LAPS`) jusqu'à 4 tours (moitié-moitié), puis n² / (n² + 4²) :
+ * presque seule après 10 tours.
  */
 export const PRIOR_WEIGHT_LAPS = 4;
 
@@ -61,7 +62,8 @@ export const PRIOR_WEIGHT_LAPS = 4;
 export function fuseWear(prior: number | null, measured: number | null, laps: number): number | null {
   if (measured == null) return prior;
   if (prior == null) return measured;
-  const w = laps / (laps + PRIOR_WEIGHT_LAPS);
+  const k = laps > PRIOR_WEIGHT_LAPS ? 2 : 1;
+  const w = laps ** k / (laps ** k + PRIOR_WEIGHT_LAPS ** k);
   return (1 - w) * prior + w * measured;
 }
 
@@ -122,6 +124,8 @@ export function defaultWearPrior(cls: string, compound: string, track: string, w
 
 export class TyreWearTracker {
   private samples: number[][] = [[], [], [], []];
+  /** Tours mesurés dans le relais, par roue (la pente, elle, ne garde que les derniers). */
+  private lapsSeen = [0, 0, 0, 0];
   /** Usure attendue (% / tour) avant mesure : celle relevée aux essais sur ce combo. */
   private prior: number | null = null;
   /** Multiplicateur d'usure de la séance (x1 = normal) : l'a priori est rangé en x1. */
@@ -133,6 +137,7 @@ export class TyreWearTracker {
 
   reset(): void {
     this.samples = [[], [], [], []];
+    this.lapsSeen = [0, 0, 0, 0];
   }
 
   /** Usure a priori (pneu le plus sollicité du combo), null pour l'oublier. */
@@ -177,8 +182,11 @@ export class TyreWearTracker {
       if (!(w >= 0 && w <= 100)) return;
       const s = this.samples[i];
       const last = s[s.length - 1];
-      if (last != null && w > last + FRESH_JUMP_PCT) s.length = 0; // pneu changé
-      else if (last != null) {
+      if (last != null && w > last + FRESH_JUMP_PCT) {
+        s.length = 0; // pneu changé
+        this.lapsSeen[i] = 0;
+      } else if (last != null) {
+        this.lapsSeen[i]++;
         const drop = last - w;
         const typical = this.typicalDrop(i);
         const limit = typical != null ? Math.max(JUMP_FACTOR * typical, typical + JUMP_MARGIN_PCT) : JUMP_ABS_PCT;
@@ -213,8 +221,8 @@ export class TyreWearTracker {
    * l'a priori du combo (essais, sinon estimation par classe/gomme/circuit).
    */
   perLap(): (number | null)[] {
-    return this.samples.map((s) => {
-      const laps = Math.max(0, s.length - 1);
+    return this.samples.map((s, i) => {
+      const laps = this.lapsSeen[i];
       let measured: number | null = null;
       if (s.length >= 3) {
         const per = (s[0] - s[s.length - 1]) / (s.length - 1);
@@ -275,6 +283,8 @@ export function isWetCompound(name: string | undefined | null): boolean {
 export const WET_ON = 0.4;
 /** … en dessous de laquelle des slicks reprennent l'avantage (piste qui sèche). */
 export const WET_OFF = 0.12;
+/** Piste repassée sous `WET_ON` dans ce délai (min) : pas de conseil de pneus pluie. */
+const DRYING_SOON_MIN = 5;
 /** Variation minimale sur la fenêtre pour parler de tendance. */
 const TREND_EPS = 0.02;
 
@@ -310,10 +320,33 @@ export class WetnessTrend {
   call(onWets: boolean, rain: number): Crossover {
     const w = this.pts.length ? this.pts[this.pts.length - 1].w : 0;
     const tr = this.trend();
+    // Piste encore mouillée mais qui sèche vite, sans pluie : le temps de rentrer, les pneus
+    // pluie seraient déjà les mauvais.
+    const slope = this.slopePerMin();
+    if (!onWets && tr === "falling" && rain < 0.05 && slope != null && slope < 0 && (w - WET_ON) / -slope <= DRYING_SOON_MIN) return null;
     if (!onWets && (w >= WET_ON || (w >= WET_OFF && tr === "rising" && rain > 0.1))) return "toWets";
     if (onWets && (w <= WET_OFF / 2 || (w <= WET_OFF && tr === "falling" && rain < 0.05))) return "toSlicks";
     return null;
   }
+}
+
+/**
+ * Gain par tour d'une gomme adaptée à la piste (part du temps au tour). ESTIMATIONS
+ * prudentes, non mesurées : elles ne servent qu'à écarter un arrêt perdu d'avance.
+ */
+const CROSSOVER_GAIN = { toWets: 0.08, toSlicks: 0.04 };
+
+/**
+ * Un arrêt pour changer de gomme peut-il se rembourser d'ici l'arrivée ? Toujours vrai si un
+ * arrêt est de toute façon à faire, ou si une donnée manque (hors course comprise).
+ */
+export function crossoverPays(
+  call: "toWets" | "toSlicks",
+  o: { stopDue: boolean; lapsLeft: number | null; lapS: number | null; pitLossS: number | null; warmupS?: number | null },
+): boolean {
+  if (o.stopDue || o.lapsLeft == null || !(o.lapS && o.lapS > 0) || !(o.pitLossS && o.pitLossS > 0)) return true;
+  // Le tour de rentrée se fait encore sur la mauvaise gomme.
+  return Math.max(0, o.lapsLeft - 1) * o.lapS * CROSSOVER_GAIN[call] > o.pitLossS + (o.warmupS ?? 0);
 }
 
 // ── Coût de chauffe mesuré (toutes les voitures) ─────────────────────────────

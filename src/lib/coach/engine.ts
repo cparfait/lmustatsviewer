@@ -336,6 +336,10 @@ export interface CoachEngineState {
   lineEnds: number[];
   /** Prochaine fenêtre dont la trajectoire reste à mesurer. */
   nextLine: number;
+  /** Magnitude du dernier choc publiée par le jeu à la trame précédente (−1 : pas encore lue). */
+  lastImpact: number;
+  /** Choc nouveau pas encore écrit dans le tampon (0 : aucun). */
+  newImpact: number;
 }
 
 function emptyBuffer(): LapBuffer {
@@ -375,6 +379,8 @@ export function createCoachState(): CoachEngineState {
     refLines: {},
     lineEnds: [],
     nextLine: 0,
+    lastImpact: -1,
+    newImpact: 0,
   };
 }
 
@@ -917,6 +923,12 @@ export function stepCoach(
     state.lapInvalidated = frame.lapInvalidated;
   }
 
+  // Le jeu garde la magnitude du DERNIER choc : seul un changement de valeur est un choc.
+  // Lue telle quelle, elle éteignait le coach jusqu'à la fin de la séance (A-5). La première
+  // valeur vue date d'avant le lancement : elle ne compte pas.
+  if (state.lastImpact >= 0 && frame.impact !== state.lastImpact) state.newImpact = Math.max(state.newImpact, frame.impact);
+  state.lastImpact = frame.impact;
+
   // ── Accumulation du tour courant (distance strictement croissante) ──
   const buf = state.buf;
   const last = buf.dist.length - 1;
@@ -937,7 +949,8 @@ export function stepCoach(
     c.wheelFlat.push(frame.wheelFlat ? 1 : 0);
     c.minWear.push(frame.minWear);
     c.antiStall.push(frame.antiStall ? 1 : 0);
-    c.impact.push(frame.impact);
+    c.impact.push(state.newImpact);
+    state.newImpact = 0;
     c.yellow.push(frame.yellow ? 1 : 0);
     c.tcMap.push(frame.tcMap);
     c.absMap.push(frame.absMap);

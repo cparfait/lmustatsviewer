@@ -191,12 +191,16 @@ pub(crate) fn recognize_grammar_samples(
         .single()
         .map(|r| r.text.to_string())
         .unwrap_or_default();
-    // Mots hors liste retirés ; rien de sûr → vide (comme une prise sans parole).
+    Ok(known_words(&text))
+}
+
+/// Mots hors liste retirés ; rien de sûr → vide (comme une prise sans parole).
+fn known_words(text: &str) -> String {
     let kept: Vec<&str> = text.split_whitespace().filter(|w| *w != "[unk]").collect();
     if kept.len() < text.split_whitespace().count() && kept.len() <= 1 {
-        return Ok(String::new());
+        return String::new();
     }
-    Ok(kept.join(" "))
+    kept.join(" ")
 }
 
 /// Dictée libre sur des échantillons déjà décodés (16 kHz mono) — partagée par la
@@ -296,4 +300,35 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_noise_never_becomes_an_answer() {
+        assert_eq!(known_words("oui"), "oui");
+        assert_eq!(known_words("[unk] oui"), "", "toussotement collé à « oui » : rien");
+        assert_eq!(known_words("[unk]"), "");
+        assert_eq!(known_words("[unk] écart devant"), "écart devant");
+        assert_eq!(known_words(""), "");
+    }
+
+    #[test]
+    fn mean_confidence() {
+        assert_eq!(mean_conf([0.5f32, 1.0].into_iter()), Some(0.75));
+        assert_eq!(mean_conf(std::iter::empty()), None);
+    }
+
+    #[test]
+    fn pcm_round_trip() {
+        // 1, -2, 256 en petit-boutiste.
+        assert_eq!(pcm_from_base64("AQD+/wAB").unwrap(), [1, -2, 256]);
+        assert_eq!(pcm_from_base64("AQD+\n/wAB").unwrap(), [1, -2, 256], "retours à la ligne ignorés");
+        assert_eq!(pcm_from_base64("AQA=").unwrap(), [1], "complément « = »");
+        assert_eq!(pcm_from_base64("AQD+").unwrap(), [1], "octet seul à la fin : écarté");
+        assert!(pcm_from_base64("").unwrap().is_empty());
+        assert!(pcm_from_base64("pas du base64 !").is_err());
+    }
 }

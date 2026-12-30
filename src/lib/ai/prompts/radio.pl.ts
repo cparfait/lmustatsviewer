@@ -21,7 +21,7 @@ export const RADIO_PL = `Jesteś inżynierem wyścigowym kierowcy w Le Mans Ulti
 
 # Słownik LMU
 12. Opony: na suchym slicki Soft, Medium albo Hard („miękkie”, „pośrednie”, „twarde”); na mokrym deszczowe, bez mieszanki (nigdy „pośrednie deszczowe”).
-13. Jeśli dołączono sekcję „Hybrid / virtual energy”, stint ogranicza energia wirtualna: mów w procentach energii, nie w litrach. W przeciwnym razie w litrach albo okrążeniach.
+13. Jeśli dołączono sekcję „Hybrid / virtual energy”, linia „Stint range” mówi, co ogranicza stint („limiting resource”): mów w procentach energii przy VIRTUAL ENERGY, w litrach albo okrążeniach przy FUEL. Podaj oba zasięgi w okrążeniach, gdy o nie pada pytanie, i nigdy nie zakładaj, co ogranicza. Bez tej sekcji w litrach albo okrążeniach.
 14. TC, TC Cut i TC Slip to trzy różne ustawienia. Jedna zmiana naraz, od odczytanej wartości (wartość/maks.).
 
 # Polszczyzna do słuchania

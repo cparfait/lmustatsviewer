@@ -29,11 +29,15 @@ import { planProfile, profileForStyle, profilePatches, whyDir, type PlannedChang
 import type { SectionPatch } from "@/lib/setupAssistant";
 import { readDriverStyle } from "@/lib/driverStyle";
 import { tracksInQuestion } from "@/lib/ai/context/general-context";
+import { latinize } from "@/lib/latinize";
 import { useAppStore } from "@/stores/app";
 
-/** Minuscules sans accents, ponctuation en espaces, entouré d'espaces (recherche de mots). */
+/**
+ * Minuscules sans accents, ponctuation en espaces, entouré d'espaces (recherche de mots).
+ * Cyrillique et « ł » en lettres latines : sans cela une question russe devenait vide (A-10).
+ */
 function words(s: string): string {
-  const n = s
+  const n = latinize(s)
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -42,10 +46,19 @@ function words(s: string): string {
   return ` ${n} `;
 }
 
-const SETUP_WORD = /^(setups?|reglages?|config|configuration|reglajes?|abstimmung\w*|assetto|impostazion\w*)$/;
-const COMPLETE_WORD = /^(complete?s?|completo|completa|komplett\w*|full|entier|entiere|ganz\w*|intero|vollstandig\w*)$/;
+const CYRILLIC = /[а-яё]/i;
+const SETUP_WORD =
+  /^(setups?|setup(?:u|em|ie|y|ow)|reglages?|config|configuration|reglajes?|abstimmung\w*|assetto|impostazion\w*|acertos?|configurac(?:ao|oes)|afstelling(?:en)?|instellingen|ustawie(?:n|nia|niach|niami))$/;
+const COMPLETE_WORD =
+  /^(complete?s?|complet[oa]s?|komplett\w*|full|entier|entiere|ganz\w*|intero|vollstandig\w*|volledig\w*|compleet|kompletn\w*|peln[yaeio]\w*)$/;
 const BUILD_WORD =
-  /^(fai[st]?|fasi|faire|cree[rz]?|genere[rz]?|prepare[rz]?|donne[rz]?|propose[rz]?|construi[st]|construire|ecri[st]|ecrire|make|create|build|generate|give|write|haz|hazme|crea\w*|genera\w*|dame|prepara\w*|erstell\w*|mach|bau|gib|generier\w*|fammi|dammi|scrivi)$/;
+  /^(fai[st]?|fasi|faire|cree[rz]?|genere[rz]?|prepare[rz]?|donne[rz]?|propose[rz]?|construi[st]|construire|ecri[st]|ecrire|make|create|build|generate|give|write|haz|hazme|crea\w*|genera\w*|dame|prepara\w*|erstell\w*|mach|bau|gib|generier\w*|fammi|dammi|scrivi|faz|faca|cria[r]?|crie|gera[r]?|monta|maak|geef|bouw|genereer|schrijf|zrob|stworz|przygotuj|daj|wygeneruj|napisz|zbuduj)$/;
+/** Mots russes ramenés en lettres latines : essayés seulement si la question est en cyrillique (« day » = « дай »). */
+const SETUP_RU = /^(setap\w*|nastroy(?:k\w*)|nastroek)$/;
+const COMPLETE_RU = /^(poln[yoau]\w*|kompletn\w*)$/;
+const BUILD_RU = /^(sdelay|sozday|sgeneriruy|podgotov|day|napishi|soberi|sostav)(te)?$/;
+/** Avant le mot « setup » : des conseils, pas un fichier. */
+const ADVICE_WORD = /^(conse\w*|consej\w*|consigli\w*|advi[cs]e|tips?|tipps?|dicas?|advies|rady|rade|porad\w*|sovet\w*)$/;
 
 /**
  * La question demande-t-elle de FABRIQUER un setup (pas d'en commenter un) ?
@@ -88,31 +101,39 @@ function isBuildWord(x: string): boolean {
  * seule présence de « complet » déclenchait la fabrication d'un fichier.
  */
 const ANALYSIS_WORD =
-  /\b(compar\w*|analys\w*|analiz\w*|regard\w*|examin\w*|v[ée]rifi\w*|diff[ée]ren\w*|expliqu\w*|montr\w*|critiqu\w*|avis|review|vergleich\w*|confront\w*)/i;
+  /\b(compar\w*|analys\w*|analiz\w*|analis\w*|regard\w*|examin\w*|verifi\w*|differen\w*|diferen\w*|expliqu\w*|explic\w*|montr\w*|mostr\w*|critiqu\w*|avis|review|vergleich\w*|confront\w*|avali\w*|opini\w*|vergelijk\w*|analyseer|bekijk|controleer|verschil\w*|uitleg\w*|beoordeel|mening|porown\w*|przeanalizuj|sprawdz\w*|wyjasn\w*|pokaz\w*|roznic\w*|ocen\w*|sravn\w*|prover\w*|posmotr\w*|obyasn\w*|pokazh\w*|raznits\w*|mneni\w*)/;
 
 export function isSetupBuildRequest(question: string): boolean {
   const w = words(question).trim().split(" ");
   // « set up » en deux mots → « setup ».
   const toks = w.flatMap((x, i) => (x === "set" && w[i + 1] === "up" ? ["setup"] : x === "up" && w[i - 1] === "set" ? [] : [x]));
-  const asking = !ANALYSIS_WORD.test(question);
+  const asking = !ANALYSIS_WORD.test(words(question));
+  const ru = CYRILLIC.test(question);
   for (let i = 0; i < toks.length; i++) {
-    if (!SETUP_WORD.test(toks[i])) continue;
+    if (!SETUP_WORD.test(toks[i]) && !(ru && SETUP_RU.test(toks[i]))) continue;
     const near = toks.slice(Math.max(0, i - 3), i + 4);
-    if (asking && near.some((x) => COMPLETE_WORD.test(x))) return true;
+    if (asking && near.some((x) => COMPLETE_WORD.test(x) || (ru && COMPLETE_RU.test(x)))) return true;
     const before = toks.slice(Math.max(0, i - 4), i);
     // Un setup à fabriquer est introduit par un article, pas par « de » / « des » (conseils de réglage).
-    if (before.some(isBuildWord) && !/^(de|des|du|di|del|of|about|sur|zum|zur)$/.test(toks[i - 1] ?? "")) return true;
+    if (before.some((x) => ADVICE_WORD.test(x))) continue;
+    if (before.some((x) => isBuildWord(x) || (ru && BUILD_RU.test(x))) && !/^(de|des|du|di|del|of|about|sur|zum|zur|do|da|sobre|over|van|po|o|ob)$/.test(toks[i - 1] ?? "")) return true;
   }
   return false;
 }
 
-const P_BEGINNER = /\b(debutant\w*|novice\w*|beginner\w*|rookie\w*|principiante\w*|anfanger\w*|anfaenger\w*|einsteiger\w*|neuling\w*)\b/;
-const P_QUALIF = /\b(qualif\w*|quali|qualy|hot ?laps?|clasificacion|qualifying|qualifica\w*)\b/;
+const P_BEGINNER = /\b(debutant\w*|novice\w*|beginner\w*|rookie\w*|principiante\w*|anfanger\w*|anfaenger\w*|einsteiger\w*|neuling\w*|iniciantes?|poczatkujac\w*|novich\w*|nachinayusch\w*)\b/;
+const P_QUALIF = /\b(qualif\w*|quali|qualy|hot ?laps?|clasificacion|qualifying|qualifica\w*|classificacao|kwalifi\w*|czasowk\w*|kvalif\w*)\b/;
 const P_STABLE =
-  /\b(stable\w*|stabilit\w*|stability|estable\w*|estabilidad|stabil\w*|safe|sur|sure|tolerant\w*|facile|easy|sicher\w*|sicura|seguro|segura)\b/;
-const P_AGGRESSIVE = /\b(agressi\w*|aggressi\w*|agresiv\w*|pointu\w*|incisi\w*|sharp|spitz\w*)\b/;
-const P_RACE = /\b(course|race|racing|carrera|rennen|gara|endurance|long run|relais|stint\w*|langstrecke\w*)\b/;
-const P_WET = /\b(pluie|mouille\w*|humide|wet|rain\w*|lluvia|mojad\w*|regen\w*|nass\w*|pioggia|bagnat\w*)\b/;
+  /\b(stable\w*|stabilit\w*|stability|estable\w*|estabilidad|stabil\w*|safe|tolerant\w*|facile|easy|sicher\w*|sicura|seguro|segura|estave(?:l|is)|stabiel\w*|veilig\w*|makkelijk\w*|bezpieczn\w*|latw\w*|bezopasn\w*|nadezhn\w*|legk\w*)\b/;
+/**
+ * « Sûr », « sûre » : avec l'accent, ou sans lui derrière « très / plus / assez » en fin de groupe.
+ * « Sur » seul est la préposition : « pour la course sur Monza » donnait un setup stable (A-9).
+ */
+const SAFE_FR = /(?<!\p{L})(?<!bien\s)s[ûÛ]re?s?(?!\p{L})/iu;
+const SAFE_FR_PLAIN = / (tres|plus|assez|super) sure?s? (?=$|et |mais |pour |en |au )/;
+const P_AGGRESSIVE = /\b(agressi\w*|aggressi\w*|agresiv\w*|agresywn\w*|agressief|pointu\w*|incisi\w*|sharp|spitz\w*)\b/;
+const P_RACE = /\b(course|race|racing|carrera|rennen|gara|endurance|long run|relais|stint\w*|langstrecke\w*|corrida|wedstrijd\w*|wyscig\w*|gonk\w*|gonoch\w*)\b/;
+const P_WET = /\b(pluie|mouille\w*|humide|wet|rain\w*|lluvia|mojad\w*|regen\w*|nass\w*|pioggia|bagnat\w*|chuva|molhad\w*|deszcz\w*|mokr\w*|dozhd\w*)\b/;
 
 /**
  * Profil demandé : Débutant l'emporte (c'est déjà le plus stable), puis Qualif,
@@ -126,7 +147,7 @@ export function profileFromQuestion(question: string): { profile: SetupProfile |
       ? "qualif"
       : P_AGGRESSIVE.test(q)
         ? "aggressive"
-        : P_STABLE.test(q)
+        : P_STABLE.test(q) || SAFE_FR.test(question.normalize("NFC")) || SAFE_FR_PLAIN.test(q)
         ? "stable"
         : P_RACE.test(q)
           ? "race"

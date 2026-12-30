@@ -96,6 +96,11 @@ export function computeRegularity(laps: RegularityLap[]): Regularity | null {
   };
 }
 
+/** Écart-type des tours propres de chaque pilote (null sous 3 tours propres). */
+export function cleanStdDevs(lapsByDriver: ReadonlyMap<string, RegularityLap[]>): Map<string, number | null> {
+  return new Map([...lapsByDriver].map(([d, laps]) => [d, computeRegularity(laps)?.stdDev ?? null] as const));
+}
+
 /** Aides d'un pilote (texte brut `ControlAndAids` du XML). */
 export function parseAids(raw: string): { brakeHelp: boolean; steerHelp: boolean; autoShift: boolean; tc: number | null } {
   const lower = (raw || "").toLowerCase().replace(/\s+/g, "");

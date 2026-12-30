@@ -25,7 +25,7 @@
  */
 
 import { BRAKING_GUIDE, type BrakingCorner, type BrakingRef } from "@/lib/ai/knowledge/braking-guide-data";
-import { matchBrakingClass, matchBrakingTrackId } from "@/lib/ai/knowledge/braking-guide";
+import { hasNoBrakingReference, matchBrakingClass, matchBrakingTrackId } from "@/lib/ai/knowledge/braking-guide";
 import { MATCH_M, nearestCorner, type NamedCorner } from "@/lib/engineer/cornerVoice";
 import type { CoachWindow } from "./windows";
 
@@ -214,7 +214,7 @@ export function guideMacroCorners(trackId: string, classId: string): MacroCorner
 
 /**
  * Virages macro pour le combo courant (résolution circuit/classe comme le coach
- * IA). `[]` si le circuit n'est pas couvert par le guide. `classId` résolu tombe
+ * IA). `[]` si le circuit ou la classe (LMP3, Innovative) n'est pas couvert par le guide. `classId` résolu tombe
  * en silence sur `hypercar` si la classe est inconnue (§0.7).
  */
 export function macroForCombo(args: {
@@ -223,7 +223,7 @@ export function macroForCombo(args: {
   carClass: string;
 }): MacroCorner[] {
   const trackId = matchBrakingTrackId(args.track, args.trackCourse);
-  if (!trackId) return [];
+  if (!trackId || hasNoBrakingReference(args.carClass)) return [];
   const classId = matchBrakingClass(args.carClass)?.id ?? "hypercar";
   return guideMacroCorners(trackId, classId);
 }

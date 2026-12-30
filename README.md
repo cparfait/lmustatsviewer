@@ -221,7 +221,7 @@ src/
 │   │                       Live, Overlays, Profile, Config, Changelog, Onboarding)
 │   └── ...
 ├── components/          ← composants partagés (AICoachPanel, LapChartModal, TierBadge,
-│   │                       overlay/ (widgets in-game), telemetry/ (TrackMap, Track3D…), ...)
+│   │                       overlay/ (widgets in-game), telemetry/ (TrackMap…), ...)
 │   └── ...
 ├── lib/                 ← api.ts (bridge Tauri), strategy.ts (calculs carburant/pit),
 │   ├── ai/              ← Coach IA : providers (6), prompts, contextes de données

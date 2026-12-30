@@ -4,7 +4,7 @@
  *
  * Planification **pure** (`planPitCommand`) : à partir du menu lu dans le jeu,
  * on choisit l'élément et l'option à régler, sans rien écrire. L'exécution
- * (`runPitCommand`) n'écrit que si l'utilisateur a autorisé les écritures dans le
+ * (`applyPitChanges`) n'écrit que si l'utilisateur a autorisé les écritures dans le
  * jeu (Configuration), une option à la fois, chacune relue par le jeu.
  *
  * Les libellés du menu viennent du jeu et changent d'une voiture à l'autre
@@ -13,6 +13,7 @@
  * trouve pas son élément répond « pas trouvé » plutôt que de régler autre chose.
  */
 
+import { addsToOrder } from "./quickAsk";
 import { activeUnits, GALLON_RX, litresFromGallons } from "@/lib/units";
 import { gallonsAsLitres, spokenLitres } from "./gallons";
 import type { TFunction } from "i18next";
@@ -536,23 +537,6 @@ export function pitCtxFrom(data: LiveData | null, norm: string, reserveLaps: num
 }
 
 /**
- * Exécute une commande du menu des stands et renvoie la réponse à dire.
- * `allowed` = écritures dans le jeu autorisées (Configuration).
- */
-export async function runPitCommand(
-  cmd: PitCmd,
-  data: LiveData | null,
-  norm: string,
-  t: TFunction,
-  o: { allowed: boolean; reserveLaps: number; lang?: string },
-): Promise<string> {
-  const r = await preparePitCommand(cmd, data, norm, t, o);
-  if (!r.changes) return r.text;
-  const done = await applyPitChanges(r.changes, t);
-  return r.notes ? `${done}. ${r.notes}` : done;
-}
-
-/**
  * Pénalité reçue : met l'élément « pénalité » du menu sur « purger » s'il existe et
  * n'y est pas déjà. Vrai seulement si le jeu a relu le changement (rien à dire sinon).
  */
@@ -587,8 +571,8 @@ let deferred: PitChange[] = [];
 
 /** Éléments du menu à ne jamais vider (la purge elle-même, ratio, pilote). */
 const KEEP_RX = /penal|ratio|driver|pilote/i;
-/** Première option « aucun changement » d'un élément (ou « 0 L », « 0 % »). */
-const NO_CHANGE_RX: Matcher = { test: (o) => NO_CHANGE.test(o) || /^\s*\+?\s*0(?:[.,]0+)?\s*(?:l|gal|%)?\s*$/i.test(o) };
+/** Première option « aucun changement » d'un élément (ou « 0 L », « 0 % », « 0% 0 laps », « 0l/0 laps »). */
+const NO_CHANGE_RX: Matcher = { test: (o) => NO_CHANGE.test(o) || /^\s*\+?\s*0(?:[.,]0+)?\s*(?:l|gal|%)?(?:[\s/]+\d+(?:[.,]\d+)?\s*laps?)?\s*$/i.test(o) };
 
 /** Remet chaque élément du menu sur « aucun changement », en gardant l'ordre de côté. */
 export async function deferMenuOrder(menu: PitMenuItem[]): Promise<number> {
@@ -725,6 +709,7 @@ export function spokenPitChange(c: PitChange, t: TFunction): string {
     const comp = compoundOf(label);
     if (comp) return t(`live.pitSay${USED.test(label) ? "Used" : "New"}${COMPOUND_KEY[comp]}`);
   }
+  if (/TIRE|TYRE/i.test(c.name) && NO_CHANGE.test(label)) return t("live.pitSayTyresKeep");
   if (/DAMAGE/i.test(c.name)) {
     if (REPAIR_NONE.test(label)) return t("live.pitSayRepairNone");
     if (REPAIR_ALL.test(label)) return t("live.pitSayRepairAll");
@@ -777,7 +762,15 @@ export async function preparePitCommand(
   const notes: PitNote[] = plan.note ? [{ key: plan.note }] : [];
   // « 40 litres et (…) les pneus » : le sujet pas compris est dit, au lieu d'être tu.
   notes.push(...unclearNotes(parsePitOrder(norm, o.lang ?? "en"), norm, o.lang, t));
-  return notes.length ? { text: "", changes: plan.changes, notes: notesText(notes, t) } : { text: "", changes: plan.changes };
+  const changes = [...plan.changes, ...stillPending(plan.changes, norm, o)];
+  return notes.length ? { text: "", changes, notes: notesText(notes, t) } : { text: "", changes };
+}
+
+/** « Et change les pneus » : l'ordre qui attend garde ses autres réglages (essence, réparations…). */
+function stillPending(changes: PitChange[], norm: string, o: { lang?: string; pending?: PitChange[] }): PitChange[] {
+  if (!o.pending?.length || !changes.length || !addsToOrder(norm, o.lang)) return [];
+  const parts = new Set(changes.map((c) => pitPartOf(c.name)));
+  return o.pending.filter((p) => !changes.some((c) => c.name === p.name) && (pitPartOf(p.name) === "other" || !parts.has(pitPartOf(p.name))));
 }
 
 /** Remarque sur les sujets cités mais pas compris (rien n'y est changé). */
@@ -1520,7 +1513,7 @@ async function preparePitRequest(
   const notes = [boxAck, notesText(plan.notes, t)].filter(Boolean).join(". ");
   if (!plan.changes.length) return { text: notes || t("live.pitCmdNoOption") };
   // « Enlève 10 litres » corrige l'ordre en attente : ses autres réglages restent.
-  const kept = order.fuel?.kind === "less" ? (o.pending ?? []).filter((p) => !plan.changes.some((c) => c.name === p.name) && !(order.tyres && pitPartOf(p.name) === "tyres")) : [];
+  const kept = order.fuel?.kind === "less" ? (o.pending ?? []).filter((p) => !plan.changes.some((c) => c.name === p.name) && !(order.tyres && pitPartOf(p.name) === "tyres")) : stillPending(plan.changes, norm, o);
   return { text: "", changes: [...plan.changes, ...kept], notes };
 }
 

@@ -4,7 +4,7 @@
  * - Démarre le polling backend et s'abonne à `live-data`.
  * - En mode **High FPS**, lisse (interpolation linéaire) les champs scalaires de
  *   télémétrie qui pilotent les barres/jauges (vitesse, RPM, pédales, direction)
- *   à ~60 fps via requestAnimationFrame, pour un rendu fluide entre deux trames
+ *   à chaque image via requestAnimationFrame (même ressenti à 60, 144 ou 240 images/s), pour un rendu fluide entre deux trames
  *   backend (50 ms). Sinon, l'affichage suit directement les trames reçues.
  */
 
@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from "react";
 import { isTauri, live as liveApi, type LiveData, type LiveTelemetry } from "@/lib/api";
 import { widgetLink } from "@/lib/widgetLink";
 import type { UnlistenFn } from "@tauri-apps/api/event";
+import { smoothingFactor } from "@/lib/overlayCalc";
+import { useOverlayPitLossSource } from "./usePitLossSetting";
 
 /** Instantané vide : les widgets s'affichent (placeholders « — ») même hors jeu. */
 export const EMPTY_LIVE_DATA: LiveData = {
@@ -58,6 +60,7 @@ export function useOverlayData(highFps: boolean, active = true): LiveData | null
   const [display, setDisplay] = useState<LiveData | null>(null);
   const latestRef = useRef<LiveData | null>(null);
   const displayRef = useRef<LiveData | null>(null);
+  useOverlayPitLossSource();
   // Dernière trame « valide » (connectée avec télémétrie) + instant de perte.
   const lastGoodRef = useRef<LiveData | null>(null);
   const lostSinceRef = useRef<number>(0);
@@ -101,10 +104,14 @@ export function useOverlayData(highFps: boolean, active = true): LiveData | null
       });
     }
 
+    let lastTick = 0;
     const tick = () => {
       const target = latestRef.current;
+      const at = performance.now();
+      const dt = lastTick ? at - lastTick : 0;
+      lastTick = at;
       if (target) {
-        const now = performance.now();
+        const now = at;
         const good = target.connected && !!target.telemetry;
         if (good) {
           lastGoodRef.current = target;
@@ -138,7 +145,7 @@ export function useOverlayData(highFps: boolean, active = true): LiveData | null
         ) {
           next = {
             ...effective,
-            telemetry: smoothTelemetry(cur.telemetry, effective.telemetry, 0.25),
+            telemetry: smoothTelemetry(cur.telemetry, effective.telemetry, smoothingFactor(dt)),
           };
         }
         displayRef.current = next;

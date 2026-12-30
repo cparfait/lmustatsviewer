@@ -190,7 +190,7 @@ fn resample(col: &[f64], ts: Option<&[f64]>, gps: Option<&[f64]>, t0: f64, durat
 }
 
 /// Bornes GPS d'un tour. Tour absent : erreur, jamais la séance entière sous le nom « Lap n ».
-fn lap_bounds(laps: &[super::telemetry::LapInfo], lap: i64) -> Result<(f64, f64), AppError> {
+pub(super) fn lap_bounds(laps: &[super::telemetry::LapInfo], lap: i64) -> Result<(f64, f64), AppError> {
     laps.iter()
         .find(|l| l.lap == lap)
         .map(|l| (l.start_time, l.end_time))

@@ -13,6 +13,7 @@ import type { LiveData, LiveStanding, SvmFile } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { buildAnswer, lapVoice } from "@/lib/spotter";
 import { TOPIC_WORDS, quietUntilLap, untilEnd, untilFurtherNotice } from "./radioTopics";
+import { pitsClosedNow } from "./frozenOrder";
 import { muteScope, resumedTopics } from "./radioMutes";
 import { muteReply, resumeReply } from "./radioMuteReplies";
 import { asksEveryTime, clampGap, onlyThisSession } from "./radioHabits";
@@ -1388,6 +1389,15 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       // À la demande : le point des dégâts, sans le conseil « si ça tire, rentre »
       // (réservé à un symptôme décrit après un choc).
       return damageReport(d, t, false);
+    case "pitLoss": {
+      const s = Math.round(o.pitLossSec);
+      return s > 0 ? tv(t, "live.spPitLoss", { s }) : noData;
+    }
+    case "pitsOpen": {
+      // Fermés seulement pendant une neutralisation (`yellow_flag_state` 1 et 2, comme le conseil d'arrêt).
+      if (!d.flags) return noData;
+      return tv(t, pitsClosedNow(d) ? "live.vPitsClosed" : "live.vPitsOpen");
+    }
     case "stopTime": {
       // Durée que le jeu prévoit pour le prochain arrêt, menu des stands tel qu'il est
       // réglé (réparations comprises si elles y sont). Réparations demandées mais absentes

@@ -202,7 +202,6 @@ pub fn run() {
             commands::system::get_app_version,
             commands::system::installer_language,
             commands::deep_link::deep_link_take,
-            commands::system::get_platform,
             commands::system::ping,
             commands::system::check_plugin_installed,
             commands::system::check_plugin_enabled,
@@ -237,7 +236,6 @@ pub fn run() {
             commands::queries::get_race_activity,
             commands::queries::get_career_races,
             commands::career_facts::get_career_facts,
-            commands::queries::get_class_results,
             commands::queries::save_image_file,
             commands::save_paths::pick_save_path,
             // Détail d'une session + graphe de tours
@@ -313,10 +311,10 @@ pub fn run() {
             // AI Coach — proxy HTTP générique vers les fournisseurs d'IA
             commands::ai::ai_chat,
             commands::ai::ai_chat_stream,
+            commands::ai::ai_chat_stream_cancel,
             commands::ai::ai_list_models,
             commands::ai::ai_set_key,
             commands::ai::ai_get_key,
-            commands::ai::ai_set_voice_key,
             commands::ai::ai_get_voice_key,
             commands::ai::ai_set_provider_key,
             commands::ai::ai_get_provider_key,
@@ -343,8 +341,6 @@ pub fn run() {
             commands::coach::coach_ref_save,
             commands::coach::coach_ref_load,
             commands::coach::coach_ref_mark_stale,
-            commands::coach::coach_stats_for_combo,
-            commands::coach::coach_stats_upsert,
             commands::coach::coach_history_upsert,
             commands::coach::coach_history_load,
             commands::coach::coach_save_corpus,
@@ -531,6 +527,7 @@ pub fn run() {
                 }
             };
             app.manage(db_state);
+            db::start_maintenance(app.handle());
 
             // ── System tray ───────────────────────────────────────────────
             // L'icône n'est créée que si la préférence `system_tray` est active
@@ -659,6 +656,10 @@ pub fn run() {
                 commands::game_voices_mute::restore_on_exit(app);
                 // Coach IA local : la mémoire vidéo du modèle est rendue.
                 commands::ai::release_ollama_on_exit(app);
+                // Journal de la base vidé dans le fichier principal.
+                if let Some(state) = app.try_state::<DbState>() {
+                    db::flush_on_exit(state.inner());
+                }
                 // Fermeture normale : le témoin de séance disparaît.
                 commands::watchdog::end_session();
             }

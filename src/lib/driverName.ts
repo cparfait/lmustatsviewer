@@ -17,6 +17,12 @@ export function spokenDriverName(name: string, phonetic: string, playerName: str
   return phonetic.trim() || name.trim() || playerName.trim();
 }
 
+/** Même pilote : nom complet (deux « Alex » d'une même course ne sont pas le joueur). */
+export function samePilot(name: string | null | undefined, playerName: string): boolean {
+  const me = playerName.trim();
+  return me !== "" && name?.trim() === me;
+}
+
 /** Prénom proposé à partir du nom de joueur (« Cris Tof » → « Cris »). */
 export function firstNameFrom(playerName: string): string {
   return playerName.trim().split(/\s+/)[0]?.slice(0, 40) ?? "";

@@ -23,6 +23,7 @@ import type { Intent } from "@/lib/spotterCommands";
 import { DEFAULTS, type WatchCond } from "./watches";
 import type { PitCmd } from "./pitVoice";
 import { SPOTTER_RX, isSafetyTopic, namedTopics, namesSafety, resumedTopics, type MuteTopic } from "./radioMutes";
+import { quickAsk } from "./quickAsk";
 import { quietUntilLap, untilEnd, untilFurtherNotice } from "./radioTopics";
 import { radioHabitIntent, type RadioHabitIntent } from "./radioHabits";
 import { parseAlarm } from "./alarm";
@@ -82,6 +83,9 @@ export type AnswerIntent =
   | "damage"
   // « Combien de temps pour réparer ? » : durée prévue du prochain arrêt (menu des stands).
   | "stopTime"
+  // « Combien je perds aux stands ? », « les stands sont ouverts ? » (`quickAsk.ts`).
+  | "pitLoss"
+  | "pitsOpen"
   // Coaching de pilotage, répondu depuis les mesures du coach par virage.
   | "coachMe"
   | "whereLose"
@@ -1832,6 +1836,9 @@ export function route(text: string, lang: string): Route {
   if (resumedTopics(norm, lang).length) return { ...empty, intent: "radioNormal", candidates: ["radioNormal"] };
   // « Je rentre ou je reste dehors ? » : une question, pas l'une des deux décisions.
   if (asksBoxOrStay(norm, lang)) return { ...empty, intent: "pitWindow", candidates: ["pitWindow"], guess: "pitWindow" };
+  // Phrases courtes que les mots-clés lisaient de travers (« c'est le dernier tour ? »).
+  const quick = quickAsk(norm, lang);
+  if (quick) return { ...empty, entities: quick.carNo ? { ...entities, carNo: quick.carNo } : entities, intent: quick.intent, candidates: [quick.intent], guess: quick.intent };
   const rx = routeLex(lang);
   const wx = watchLex(lang);
   const cmd = isKnownQuestion(norm, lang) ? null : parsePitCommand(norm, lang);

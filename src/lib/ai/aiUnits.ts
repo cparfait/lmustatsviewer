@@ -20,6 +20,21 @@ const RULES: Rule[] = [
   ["vol", "L", "gal"],
 ];
 
+/**
+ * Un nombre de °C suivi ou précédé de ces mots est un ÉCART, écrit sans signe (« 22 °C de plus »,
+ * « inner edge 14°C hotter ») : converti sans le +32 (A-11). Contextes en anglais, consignes et
+ * messages dans les 9 langues.
+ */
+const DIFF_AFTER =
+  "(?:hotter|colder|warmer|cooler|higher|lower|more|less|above|below|apart|difference|gap|spread|off target" +
+  "|de plus|de moins|plus (?:chaud|froid|haut|bas)|d['’]écart|de différence|au-dessus|au-dessous|en dessous" +
+  "|más|menos|por encima|por debajo|de diferencia|mehr|weniger|wärmer|kälter|heißer|kühler|höher|niedriger|Unterschied" +
+  "|in più|in meno|più|meno|sopra|sotto|di differenza|a mais|a menos|mais (?:quente|fri[ao])|acima|abaixo|de diferença" +
+  "|meer|minder|kouder|heter|hoger|lager|verschil|więcej|mniej|cieplej|zimniej|goręcej|wyżej|niżej|powyżej|poniżej|różnicy" +
+  "|больше|меньше|теплее|горячее|холоднее|выше|ниже|разницы)(?!\\p{L})";
+const DIFF_BEFORE =
+  "(?:écart|différence|difference|gap|spread|diferencia|differenza|scarto|diferença|Unterschied|Differenz|verschil|różnica|разница)(?: (?:of|de|di|von|van))? ?(?:: ?)?";
+
 const NUM = "[-−+±~≈]?\\d+(?:[.,]\\d+)?";
 
 function convertNum(raw: string, kind: UnitKind, scale: number, u: Units): string {
@@ -38,6 +53,11 @@ export function aiUnitText(text: string, u: Units = activeUnits()): string {
   let out = text;
   // Écart signé (« +12°C vs avg ») : converti sans le +32 de la température absolue (U-7).
   if (u.imperial) out = out.replace(/(?<![\p{L}\d.,:])([+±])(\d+(?:[.,]\d+)?)(\s?)°C(?![\p{L}\d])/gu, (_a, sign: string, n: string, gap: string) => `${sign}${convertNum(n, "dtemp", 1, u)}${gap}°F`);
+  if (u.imperial) {
+    const gapF = (_a: string, n: string, gap: string) => `${convertNum(n, "dtemp", 1, u)}${gap}°F`;
+    out = out.replace(new RegExp(`(?<![\\p{L}\\d.,:→–/])(?<!(?<!\\p{L})(?:at|à|bei|op) )(\\d+(?:[.,]\\d+)?)(\\s?)°C(?=\\s${DIFF_AFTER})`, "giu"), gapF);
+    out = out.replace(new RegExp(`(?<=(?<!\\p{L})${DIFF_BEFORE})(\\d+(?:[.,]\\d+)?)(\\s?)°C(?![\\p{L}\\d])`, "giu"), gapF);
+  }
   for (const [kind, unit, name, scale = 1] of RULES) {
     if (kind === "speed" ? !u.mph : !u.imperial) continue;
     // Nombre seul, ou suite (« 320→100 », « 25–50 ») qui partage l'unité.

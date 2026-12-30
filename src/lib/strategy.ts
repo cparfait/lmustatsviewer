@@ -129,15 +129,15 @@ function carStint(
   s: LiveStanding,
   pace: number,
   stintS: number | null,
-): { range: number; stint: number; lossS: number } | null {
+): { range: number; stint: number; lossS: number; nextS: number } | null {
   if (!stops || !(stops.loss_s > 0) || stintS == null) return null;
-  if (s.is_player) return stops.range_laps > 0 ? { range: stops.range_laps, stint: stops.stint_laps, lossS: stops.loss_s } : null;
+  if (s.is_player) return stops.range_laps > 0 ? { range: stops.range_laps, stint: stops.stint_laps, lossS: stops.loss_s, nextS: stops.next_loss_s ?? stops.loss_s } : null;
   const n = Math.max(0, s.num_pitstops || 0);
   const done = Math.max(0, s.total_laps || 0);
   let stint = Math.max(1, stintS / pace, done / (n + 1));
   if (n >= 2) stint = Math.max(1, Math.min(stint, done / n));
   const used = Math.max(0, Math.min(stint, done - n * stint));
-  return { range: Math.max(0.01, stint - used), stint, lossS: stops.loss_s };
+  return { range: Math.max(0.01, stint - used), stint, lossS: stops.loss_s, nextS: stops.loss_s };
 }
 
 /**
@@ -181,7 +181,11 @@ export function timedRaceLaps(
   const stopTime = (s: LiveStanding, pace: number, spare = 0) => {
     const st = carStint(sc.race_stops, s, pace, myStintS(sc.race_stops, standings, myPace));
     const frac = 1 - left(s);
-    return (laps: number) => (st ? Math.max(0, (stopsNeeded(left(s) + laps, st.range, st.stint, frac) ?? 0) - spare) * st.lossS : 0);
+    return (laps: number) => {
+      const n = st ? Math.max(0, (stopsNeeded(left(s) + laps, st.range, st.stint, frac) ?? 0) - spare) : 0;
+      // Menu du jeu : pour le prochain arrêt seulement (C-4), un arrêt type ensuite.
+      return st && n > 0 ? st.nextS + (n - 1) * st.lossS : 0;
+    };
   };
   // Nos propres arrêts sont mesurés : pas de prudence à ajouter quand c'est nous qui menons.
   const leaderStops = stopTime(leader, leaderPace, leader.is_player ? 0 : spareLeaderStops);
@@ -191,6 +195,18 @@ export function timedRaceLaps(
   // Nous : arrivée à notre premier passage après le drapeau du leader.
   const j = lapsUntil(flag - left(me) * myPace, myPace, me === leader ? leaderStops : stopTime(me, myPace));
   return { lapsLeft: j + 1, distance: left(me) + j, leaderLapsLeft: k + 1, tight, myPace, leaderPace };
+}
+
+/**
+ * Course au temps : le joueur est-il dans son dernier tour ? Vrai en début de tour seulement
+ * (l'estimation bouge en cours de tour) et jamais quand un tour de plus reste possible.
+ */
+export function isFinalTimedLap(sc: LiveData["session"], standings: readonly LiveStanding[]): boolean {
+  const r = timedRaceLaps(sc, standings);
+  const me = standings.find((s) => s.is_player);
+  if (!sc || !r || !me || me.in_pits || r.lapsLeft !== 1) return false;
+  if (r.leaderLapsLeft === 0) return true; // le leader a pris le drapeau
+  return !r.tight && me.total_laps > 0 && me.lap_dist / sc.track_length < 0.5;
 }
 
 /**

@@ -120,3 +120,5 @@
 | D-120 | « Driver Swap » seulement si la cause d'abandon (`DNFReason`) est vide (2026-12-30) | [D-120-driver-swap-cause-vide.md](D-120-driver-swap-cause-vide.md) |
 | D-121 | Coach : une grosse perte face à la référence suffit pour parler (2026-12-30) | [D-121-perte-face-a-la-reference.md](D-121-perte-face-a-la-reference.md) |
 | D-122 | Ordres au stand : « et… » complète l'ordre en attente (2026-12-30) | [D-122-deux-ordres-de-suite.md](D-122-deux-ordres-de-suite.md) |
+| D-123 | Perte au stand : médiane des derniers vrais arrêts, sec et pluie à part (2026-12-30) | [D-123-perte-au-stand-mediane.md](D-123-perte-au-stand-mediane.md) |
+| D-124 | Base : journal vidé à la fermeture et copie chaque semaine (2026-12-30) | [D-124-copie-hebdomadaire-de-la-base.md](D-124-copie-hebdomadaire-de-la-base.md) |

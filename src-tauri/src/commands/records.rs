@@ -59,7 +59,7 @@ struct Row {
 }
 
 fn fetch_player_rows(
-    db: &State<'_, DbState>,
+    db: &DbState,
     where_extra: &str,
     extra_params: Vec<Value>,
 ) -> Result<Vec<Row>, AppError> {
@@ -126,8 +126,12 @@ pub async fn get_records_overview(
         }
         None => (String::new(), Vec::new()),
     };
-    let rows = fetch_player_rows(&db, &where_clause, params)?;
+    Ok(overview_of(&fetch_player_rows(&db, &where_clause, params)?))
+}
 
+/// Une ligne par combo (circuit, tracé, classe, voiture), depuis les séances triées par combo
+/// puis par date.
+fn overview_of(rows: &[Row]) -> Vec<RecordOverviewRow> {
     let mut out: Vec<RecordOverviewRow> = Vec::new();
     let mut i = 0;
     while i < rows.len() {
@@ -198,7 +202,7 @@ pub async fn get_records_overview(
             .cmp(&b.track)
             .then(a.best_lap.partial_cmp(&b.best_lap).unwrap_or(std::cmp::Ordering::Equal))
     });
-    Ok(out)
+    out
 }
 
 // ─── Progression d'un combo ──────────────────────────────────────────────────
@@ -334,7 +338,16 @@ pub async fn get_record_progression(
         }
     };
 
-    // ── Construction des points de progression ───────────────────────────────
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    Ok(progression_of(&rows, &class_rows, now))
+}
+
+/// Points et bilan d'un combo, depuis ses séances triées par date. `class_rows` : meilleurs
+/// tours (date, temps) du joueur dans la classe ; `now` : heure Unix (s).
+fn progression_of(rows: &[Row], class_rows: &[(i64, f64)], now: i64) -> RecordProgression {
     let mut points: Vec<ProgressionPoint> = Vec::new();
     let mut running_pb = f64::INFINITY;
     let mut first_pb: Option<f64> = None;
@@ -344,7 +357,7 @@ pub async fn get_record_progression(
     let mut total_driving_time = 0.0;
     let mut last_pb_ts: Option<i64> = None;
 
-    for r in &rows {
+    for r in rows {
         let prev_pb = running_pb;
         let is_pb = r.best_lap < running_pb;
         // Gain de cette session = temps grappillé sur le record précédent.
@@ -403,15 +416,9 @@ pub async fn get_record_progression(
 
     let all_time_pb = running_pb;
     let total_gain = first_pb.map(|f| f - all_time_pb).filter(|g| *g > 0.0001);
-    let days_since_pb = last_pb_ts.map(|ts| {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-        (now - ts).max(0) / 86_400
-    });
+    let days_since_pb = last_pb_ts.map(|ts| (now - ts).max(0) / 86_400);
 
-    Ok(RecordProgression {
+    RecordProgression {
         stats: ProgressionStats {
             sessions_count: points.len() as i32,
             all_time_pb: if all_time_pb.is_finite() { all_time_pb } else { 0.0 },
@@ -423,7 +430,7 @@ pub async fn get_record_progression(
             total_driving_time,
         },
         points,
-    })
+    }
 }
 
 // ─── Bilan d'un circuit, par voiture ─────────────────────────────────────────
@@ -509,4 +516,92 @@ pub async fn get_track_car_summary(
         .map_err(|e| AppError::Database(format!("track summary query: {e}")))?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| AppError::Database(format!("track summary collect: {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(session_id: i64, car: &str, best_lap: f64, sectors: [f64; 3]) -> Row {
+        Row {
+            session_id,
+            track: "Spa".into(),
+            track_course: "Spa".into(),
+            timestamp: session_id * 86_400,
+            session_type: "Race".into(),
+            setting: "Multiplayer".into(),
+            game_version: "1.5000".into(),
+            car_class: "GT3".into(),
+            car: car.into(),
+            car_type: car.into(),
+            best_lap,
+            s1: Some(sectors[0]),
+            s2: Some(sectors[1]),
+            s3: Some(sectors[2]),
+            optimal_lap: None,
+            abs_s1: Some(sectors[0]),
+            abs_s2: Some(sectors[1]),
+            abs_s3: Some(sectors[2]),
+            vmax: Some(250.0 + session_id as f64),
+            total_lap_time: 600.0,
+        }
+    }
+
+    #[test]
+    fn overview_keeps_the_first_session_of_a_tied_record() {
+        let rows = [
+            row(1, "A", 141.0, [40.0, 60.0, 41.0]),
+            row(2, "A", 140.0, [40.5, 59.0, 40.5]),
+            row(3, "A", 140.0, [39.5, 60.0, 40.5]),
+            row(4, "B", 139.0, [39.0, 60.0, 40.0]),
+        ];
+        let out = overview_of(&rows);
+        assert_eq!(out.iter().map(|r| r.car.as_str()).collect::<Vec<_>>(), ["B", "A"], "le plus rapide d'abord");
+        let a = &out[1];
+        assert_eq!((a.record_session_id, a.record_date), (2, 2 * 86_400), "égalité : la première séance garde le record");
+        assert_eq!((a.sessions_count, a.improvements), (3, 1), "la première séance ne bat rien");
+        // Tour optimal : meilleurs secteurs de toutes les séances du combo.
+        assert_eq!(a.optimal_lap, Some(39.5 + 59.0 + 40.5));
+        assert_eq!(a.vmax, Some(253.0));
+        assert!(overview_of(&[]).is_empty());
+    }
+
+    #[test]
+    fn progression_counts_beaten_records_only() {
+        let rows = [
+            row(1, "A", 141.0, [40.0, 60.0, 41.0]),
+            row(2, "A", 142.0, [41.0, 60.0, 41.0]),
+            row(3, "A", 140.5, [40.0, 60.0, 40.5]),
+        ];
+        // Une autre voiture de la classe a fait mieux le jour 2.
+        let class = [(86_400, 141.0), (2 * 86_400, 139.0), (3 * 86_400, 140.5)];
+        let p = progression_of(&rows, &class, 10 * 86_400);
+        assert_eq!(p.points.iter().map(|x| x.is_pb).collect::<Vec<_>>(), [true, false, true]);
+        assert_eq!(p.points.iter().map(|x| x.gain).collect::<Vec<_>>(), [None, None, Some(0.5)]);
+        assert_eq!(p.points.iter().map(|x| x.pb_at_point).collect::<Vec<_>>(), [141.0, 141.0, 140.5]);
+        assert_eq!(p.points.iter().map(|x| x.class_best).collect::<Vec<_>>(), [Some(141.0), Some(139.0), Some(139.0)]);
+        assert_eq!((p.stats.nb_pb, p.stats.all_time_pb, p.stats.total_gain), (1, 140.5, Some(0.5)));
+        assert_eq!(p.stats.days_since_pb, Some(7));
+        assert_eq!(p.stats.total_driving_time, 1800.0);
+        // Combo jamais roulé : zéro, pas l'infini.
+        let empty = progression_of(&[], &[], 0);
+        assert_eq!((empty.stats.sessions_count, empty.stats.all_time_pb, empty.stats.days_since_pb), (0, 0.0, None));
+    }
+
+    /// Un meilleur tour absent ou celui d'un autre pilote ne compte pas ; tri par combo puis date.
+    #[test]
+    fn only_timed_player_rows_are_read() {
+        let conn = crate::db::open_test_db();
+        conn.execute_batch(
+            "INSERT INTO xml_index (id, filename, file_path, mtime) VALUES (1, 'a', 'a', 0), (2, 'b', 'b', 0);
+             INSERT INTO sessions (id, xml_id, session_type, track, track_course, timestamp) VALUES
+               (1, 1, 'Race', 'Spa', 'Spa', 200), (2, 2, 'Race', 'Spa', 'Spa', 100);
+             INSERT INTO results (session_id, driver_name, is_player, car_class, unique_car_name, best_lap) VALUES
+               (1, 'Moi', 1, 'GT3', 'A', 140.0), (1, 'Autre', 0, 'GT3', 'A', 130.0),
+               (2, 'Moi', 1, 'GT3', 'A', 141.0), (2, 'Moi', 1, 'GT3', 'B', NULL);",
+        )
+        .unwrap();
+        let rows = fetch_player_rows(&crate::db::state_from(conn), "", Vec::new()).unwrap();
+        assert_eq!(rows.iter().map(|r| (r.session_id, r.best_lap)).collect::<Vec<_>>(), [(2, 141.0), (1, 140.0)]);
+    }
 }

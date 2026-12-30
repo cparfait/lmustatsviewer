@@ -21,12 +21,6 @@ export const isTauri = (): boolean =>
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-export interface PlatformInfo {
-  os: string;
-  arch: string;
-  family: string;
-}
-
 /** Bilan d'une indexation (`models::IndexReport`). */
 export interface IndexReport {
   added: number;
@@ -268,15 +262,6 @@ export interface CareerRace {
   laps: number;
   pitstops: number;
   vmax: number | null;
-}
-
-/** Résultat d'un pilote dans sa classe (`queries::ClassResult`). */
-export interface ClassResult {
-  session_id: number;
-  driver_name: string;
-  class_position: number;
-  finish_status: string;
-  is_player: boolean;
 }
 
 /** Compteurs en-tête de la page Sessions (`queries::SessionsOverview`). */
@@ -859,8 +844,10 @@ export interface LiveSession {
 
 /** De quoi compter le temps des arrêts à venir dans une course au temps. */
 export interface RaceStops {
-  /** Perte d'un arrêt (s). */
+  /** Perte d'un arrêt type (s). */
   loss_s: number;
+  /** Perte du prochain arrêt avec le menu actuel (s) ; absente = arrêt type. */
+  next_loss_s?: number;
   /** Autonomie actuelle (tours). */
   range_laps: number;
   /** Relais à plein (tours). */
@@ -1741,8 +1728,6 @@ export const ai = {
   setKey: (value: string) => invoke<void>("ai_set_key", { value }),
   /** Lit la clé API déchiffrée ("" si absente / machine différente). */
   getKey: () => invoke<string>("ai_get_key"),
-  /** Clé API du coach vocal (fournisseur distinct). Vide = efface. */
-  setVoiceKey: (value: string) => invoke<void>("ai_set_voice_key", { value }),
   /** Lit la clé API vocale déchiffrée ("" si absente). */
   getVoiceKey: () => invoke<string>("ai_get_voice_key"),
   /** Clé API chiffrée d'un fournisseur custom (vide = efface). */
@@ -1815,15 +1800,6 @@ export interface LdChannel {
   data: number[];
 }
 
-/** Dispersion du pilote par virage (seuils adaptatifs 2σ). */
-export interface CoachCornerStats {
-  corner_uid: string;
-  sigma_brake: number;
-  sigma_vmin: number;
-  sigma_dt: number;
-  n_samples: number;
-}
-
 /**
  * Résumé d'un virage sur une session (boucle d'apprentissage §11, P4.1).
  * `session_at` est fixé côté backend au débrief (epoch s, commun aux lignes d'une
@@ -1858,10 +1834,6 @@ export const coachRef = {
   /** Rétrograde en 'stale' les réfs d'un autre build. Renvoie le nombre touché. */
   markStale: (track: string, carModel: string, currentBuild: string) =>
     invoke<number>("coach_ref_mark_stale", { track, carModel, currentBuild }),
-  statsForCombo: (track: string, carModel: string) =>
-    invoke<CoachCornerStats[]>("coach_stats_for_combo", { track, carModel }),
-  statsUpsert: (track: string, carModel: string, stats: CoachCornerStats[]) =>
-    invoke<void>("coach_stats_upsert", { track, carModel, stats }),
   /** Écrit le résumé d'une session (§11, P4.1) ; purge au-delà de 30 sessions/combo. */
   historyUpsert: (track: string, carModel: string, rows: CornerHistoryRow[]) =>
     invoke<void>("coach_history_upsert", { track, carModel, rows }),
@@ -1884,7 +1856,6 @@ export const coachRef = {
 
 export const system = {
   getAppVersion: () => invoke<string>("get_app_version"),
-  getPlatform: () => invoke<PlatformInfo>("get_platform"),
   ping: (message: string) => invoke<string>("ping", { message }),
   /** Vérifie si rFactor2SharedMemoryMapPlugin64.dll est présent dans <lmuPath>/Plugins/. */
   checkPluginInstalled: (lmuPath: string) =>
@@ -2013,9 +1984,6 @@ export const queries = {
   getRaceActivity: () => invoke<RaceActivityRow[]>("get_race_activity"),
   /** Courses du joueur pour la section Saison du Profil (plus ancienne d'abord). */
   getCareerRaces: () => invoke<CareerRace[]>("get_career_races"),
-  /** Résultats de tous les pilotes d'une classe sur une liste de courses (championnats). */
-  getClassResults: (sessionIds: number[], carClass: string) =>
-    invoke<ClassResult[]>("get_class_results", { sessionIds, carClass }),
   /**
    * Ouvre la boîte « Enregistrer sous » côté Rust et renvoie le chemin choisi (`null` si
    * annulé). Les commandes d'écriture n'acceptent qu'un chemin obtenu ainsi, une seule fois.

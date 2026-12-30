@@ -55,6 +55,8 @@ import { run as runAskReplay } from "./suites/askReplay.suite";
 import { run as runDriverAsks } from "./suites/driverAsks.suite";
 import { run as runContactsRisk } from "./suites/contactsRisk.suite";
 import { run as runFieldPitStops } from "./suites/fieldPitStops.suite";
+import { run as runAuditEngineer3012 } from "./suites/auditEngineer3012.suite";
+import { run as runGameWrites } from "./suites/gameWrites.suite";
 import { run as runStints } from "./suites/stints.suite";
 import { run as runOverlayPit } from "./suites/overlayPit.suite";
 import { run as runDataTools } from "./suites/dataTools.suite";
@@ -88,6 +90,8 @@ import { run as runPhrases2612 } from "./suites/phrases2612.suite";
 import { run as runAudit2712 } from "./suites/audit2712.suite";
 import { run as runAudit2812 } from "./suites/audit2812.suite";
 import { run as runFixes2912 } from "./suites/fixes2912.suite";
+import { run as runAuditCoach3012 } from "./suites/auditCoach3012.suite";
+import { run as runAuditCalc3012 } from "./suites/auditCalc3012.suite";
 import { run as runUi } from "./suites/ui.suite";
 
 runPure();
@@ -139,7 +143,6 @@ runOverlayPresets();
 runInnovative();
 runFreeCommands();
 runFieldPitStops();
-runStints();
 runOverlayPit();
 runDataTools();
 runSetupDiffNormalize();
@@ -162,7 +165,11 @@ void (async () => {
   // Avant `runVoice` : son faux contexte audio reste en place après lui.
   await runAudit2712();
   await runAudit2812();
+  await runAuditEngineer3012();
+  await runGameWrites();
+  await runStints();
   runFixes2912();
+  await runAuditCoach3012();
   await runPostRace();
   await runVoice();
   await runUnits();
@@ -175,6 +182,8 @@ void (async () => {
   await runRadioHabits();
   runPitAmbience();
   runVeille();
+  // En dernier : `init` du store règle aussi la voix et les unités.
+  await runAuditCalc3012();
   report();
   // Minuteries de fond des modules (compteur de la voix en ligne) : inutile d'attendre.
   process.exit(0);

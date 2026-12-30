@@ -165,12 +165,6 @@ pub fn ai_get_key(db: State<'_, DbState>) -> Result<String, AppError> {
     load_secret(&db, KEY_ENC)
 }
 
-/// Stocke la clé API du coach vocal (fournisseur distinct). Vide = efface.
-#[tauri::command]
-pub fn ai_set_voice_key(value: String, db: State<'_, DbState>) -> Result<(), AppError> {
-    store_secret(&db, VOICE_KEY_ENC, &value)
-}
-
 /// Lit la clé API du coach vocal ("" si absente).
 #[tauri::command]
 pub fn ai_get_voice_key(db: State<'_, DbState>) -> Result<String, AppError> {
@@ -421,6 +415,59 @@ pub async fn ai_chat(
     read_json(resp).await
 }
 
+/// Flux IA en cours, pour « Stop » : sa poignée d'arrêt, ou `None` si l'arrêt est arrivé
+/// avant le départ du flux (les deux commandes sont asynchrones, leur ordre n'est pas garanti).
+type Streams = std::collections::HashMap<String, Option<futures_util::future::AbortHandle>>;
+
+fn streams() -> std::sync::MutexGuard<'static, Streams> {
+    static MAP: std::sync::OnceLock<std::sync::Mutex<Streams>> = std::sync::OnceLock::new();
+    MAP.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Arrêts en avance gardés au plus : un arrêt arrivé après la fin de son flux ne sert à rien.
+const EARLY_STOPS_MAX: usize = 16;
+
+fn cancel_stream(id: &str) {
+    let mut map = streams();
+    if let Some(entry) = map.get(id) {
+        if let Some(handle) = entry {
+            handle.abort();
+        }
+        return;
+    }
+    if map.values().filter(|v| v.is_none()).count() >= EARLY_STOPS_MAX {
+        map.retain(|_, v| v.is_some());
+    }
+    map.insert(id.to_string(), None);
+}
+
+/// Mène `job` au bout, ou l'abandonne dès que `cancel_stream(id)` est appelé : la réponse HTTP
+/// est alors lâchée, la connexion fermée, et le fournisseur cesse de générer.
+async fn run_cancellable<F>(id: &str, job: F) -> Result<(), AppError>
+where
+    F: std::future::Future<Output = Result<(), AppError>>,
+{
+    struct Forget<'a>(&'a str);
+    impl Drop for Forget<'_> {
+        fn drop(&mut self) {
+            streams().remove(self.0);
+        }
+    }
+    let (handle, registration) = futures_util::future::AbortHandle::new_pair();
+    let stopped_early = matches!(streams().insert(id.to_string(), Some(handle)), Some(None));
+    let _forget = Forget(id);
+    if stopped_early {
+        return Ok(());
+    }
+    futures_util::future::Abortable::new(job, registration).await.unwrap_or(Ok(()))
+}
+
+/// « Stop » dans le Coach IA : coupe la requête de ce flux (elle continuait, facturée).
+#[tauri::command]
+pub fn ai_chat_stream_cancel(stream_id: String) {
+    cancel_stream(&stream_id);
+}
+
 /// Appel chat en **streaming** : relaie chaque ligne du flux (SSE ou NDJSON)
 /// au frontend via l'événement `ai-stream-<streamId>`. Le frontend parse chaque
 /// ligne selon le fournisseur (`provider.parseStreamChunk`). La résolution de la
@@ -434,14 +481,29 @@ pub async fn ai_chat_stream(
     app: tauri::AppHandle,
     db: State<'_, DbState>,
 ) -> Result<(), AppError> {
-    use futures_util::StreamExt;
     use tauri::Emitter;
 
     let url = allowed_ai_url(&db, &url)?;
-    let resp = build_stream_client()?
+    let request = build_stream_client()?
         .post(url)
         .headers(header_map(headers)?)
-        .json(&body)
+        .json(&body);
+    let event = format!("ai-stream-{stream_id}");
+    let emit = |line: String| {
+        app.emit(&event, line)
+            .map_err(|e| AppError::Internal(format!("emit flux IA: {e}")))
+    };
+    run_cancellable(&stream_id, relay_stream(request, emit)).await
+}
+
+/// Envoie la requête et relaie chaque ligne reçue.
+async fn relay_stream(
+    request: reqwest::RequestBuilder,
+    emit: impl Fn(String) -> Result<(), AppError>,
+) -> Result<(), AppError> {
+    use futures_util::StreamExt;
+
+    let resp = request
         .send()
         .await
         .map_err(|e| net_err("requête stream IA", e))?;
@@ -456,7 +518,6 @@ pub async fn ai_chat_stream(
         )));
     }
 
-    let event = format!("ai-stream-{stream_id}");
     let mut stream = resp.bytes_stream();
     // Tampon d'**octets** et non de texte : un chunk réseau coupe régulièrement
     // un caractère multi-octets en deux (é, à, °, →, · sont sur 2 ou 3 octets).
@@ -480,8 +541,7 @@ pub async fn ai_chat_stream(
             let line = String::from_utf8_lossy(&line_bytes);
             let line = line.trim_end_matches(['\r', '\n']);
             if !line.is_empty() {
-                app.emit(&event, line.to_string())
-                    .map_err(|e| AppError::Internal(format!("emit flux IA: {e}")))?;
+                emit(line.to_string())?;
             }
         }
     }
@@ -489,7 +549,7 @@ pub async fn ai_chat_stream(
     let tail = String::from_utf8_lossy(&buf);
     let tail = tail.trim();
     if !tail.is_empty() {
-        let _ = app.emit(&event, tail.to_string());
+        let _ = emit(tail.to_string());
     }
     Ok(())
 }
@@ -670,6 +730,62 @@ mod tests {
         assert!(run(&[on, ("ai_provider", "groq"), ("ai_model", "x")]).1.is_empty());
         assert!(run(&[("ai_coach_enabled", "false"), ("ai_provider", "ollama"), ("ai_model", "a")]).1.is_empty(), "coach coupé : déjà libéré");
         assert!(run(&[]).1.is_empty());
+    }
+
+    /// Audit du 28/12, A-15 : « Stop » ferme la connexion au fournisseur, en plein flux.
+    #[test]
+    fn stop_closes_the_connection_to_the_provider() {
+        use std::io::{Read, Write};
+        use std::time::Duration;
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let (closed_tx, closed) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut c, _) = server.accept().unwrap();
+            c.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = c.read(&mut buf);
+            c.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6\r\nligne\n\r\n").unwrap();
+            // Le flux reste ouvert : seule une fermeture par l'app termine cette lecture.
+            let gone = loop {
+                match c.read(&mut buf) {
+                    Ok(0) => break true,
+                    Ok(_) => continue,
+                    Err(e) => break e.kind() == std::io::ErrorKind::ConnectionReset,
+                }
+            };
+            let _ = closed_tx.send(gone);
+        });
+        let (line_tx, lines) = std::sync::mpsc::channel();
+        let (end_tx, end) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let r = tauri::async_runtime::block_on(async {
+                let req = reqwest::Client::builder().no_proxy().build().unwrap().post(format!("http://127.0.0.1:{port}/"));
+                run_cancellable("test-stop", relay_stream(req, |l| line_tx.send(l).map_err(|e| AppError::Internal(e.to_string())))).await
+            });
+            let _ = end_tx.send(r.is_ok());
+        });
+        assert_eq!(lines.recv_timeout(Duration::from_secs(5)).unwrap(), "ligne");
+        cancel_stream("test-stop");
+        assert!(end.recv_timeout(Duration::from_secs(5)).unwrap(), "fin sans erreur");
+        assert!(closed.recv_timeout(Duration::from_secs(5)).unwrap(), "connexion fermée");
+        assert!(!streams().contains_key("test-stop"), "flux oublié");
+    }
+
+    /// Arrêt arrivé avant le départ du flux : la requête n'est jamais envoyée.
+    #[test]
+    fn a_stop_received_first_is_remembered_once() {
+        let ran = std::cell::Cell::new(0);
+        let go = || tauri::async_runtime::block_on(run_cancellable("test-early", async { ran.set(ran.get() + 1); Ok(()) }));
+        cancel_stream("test-early");
+        assert!(go().is_ok());
+        assert_eq!(ran.get(), 0);
+        assert!(go().is_ok());
+        assert_eq!(ran.get(), 1, "le flux suivant n'est pas concerné");
+        for i in 0..100 {
+            cancel_stream(&format!("test-late-{i}"));
+        }
+        assert!(streams().values().filter(|v| v.is_none()).count() <= EARLY_STOPS_MAX);
     }
 
     /// Audit 6.4 : les clés vivent dans le coffre Windows, la base n'en garde rien ;

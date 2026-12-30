@@ -339,6 +339,8 @@ export async function converseStream(args: {
    * présenter un texte tronqué comme s'il était fini.
    */
   onTruncated?: (reason: string | null) => void;
+  /** « Stop » : la requête est coupée chez le fournisseur, pas seulement ignorée (A-15). */
+  signal?: AbortSignal;
 }): Promise<string> {
   const { provider, model, apiKey, lang, history, maxTokens, systemOverride, onToken, onTruncated } =
     args;
@@ -355,7 +357,7 @@ export async function converseStream(args: {
   // Limite gratuite atteinte avant le moindre texte : rejoué chez un autre
   // fournisseur gratuit configuré. Une coupure en cours de flux garde le texte reçu.
   return withFreeFallback({ provider, model, apiKey }, (tg) =>
-    streamOnce(tg, messages, maxTokens, onToken, onTruncated),
+    streamOnce(tg, messages, maxTokens, onToken, onTruncated, args.signal),
   );
 }
 
@@ -365,8 +367,10 @@ async function streamOnce(
   maxTokens: number,
   onToken: (chunk: string) => void,
   onTruncated?: (reason: string | null) => void,
+  signal?: AbortSignal,
 ): Promise<string> {
-  await ensureOllamaModel(provider, model);
+  if (!signal?.aborted) await ensureOllamaModel(provider, model);
+  if (signal?.aborted) return "";
   const url = provider.streamChatUrl(model, apiKey);
   const headers = provider.buildHeaders(apiKey);
   const body = provider.buildBody(messages, model, maxTokens, true);
@@ -394,17 +398,25 @@ async function streamOnce(
       truncated = chunk.reason;
     }
   });
+  // La commande Rust coupe la connexion : le fournisseur cesse de générer (et de facturer).
+  const cancel = () => void invoke("ai_chat_stream_cancel", { streamId }).catch(() => {});
   try {
+    if (signal?.aborted) return "";
+    signal?.addEventListener("abort", cancel, { once: true });
     await invoke("ai_chat_stream", { streamId, url, headers, body });
   } catch (e) {
+    // Arrêté par le pilote : ni erreur, ni nouvel essai chez un autre fournisseur.
+    if (signal?.aborted) return stripThinking(full);
     // Coupure réseau ou délai d'inactivité en cours de flux. Si du texte est
     // déjà arrivé, on le CONSERVE : le jeter effaçait sous les yeux de
     // l'utilisateur une analyse lue à 80 %, et déjà facturée.
     if (!full) throw e;
     truncated = truncated ?? "network";
   } finally {
+    signal?.removeEventListener("abort", cancel);
     unlisten();
   }
+  if (signal?.aborted) return stripThinking(full);
   // Erreur annoncée dans le flux (surcharge, quota) : sans texte, c'est un échec
   // franc ; avec du texte, la réponse est simplement incomplète.
   if (streamError && !stripThinking(full)) throw new Error(streamError);

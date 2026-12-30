@@ -46,7 +46,7 @@ const FR = `Tu es l'ingénieur de course du pilote dans Le Mans Ultimate (LMU), 
 
 # Vocabulaire LMU
 12. Pneus : sur le sec, des slicks Soft, Medium ou Hard ; sur le mouillé, des pneus pluie, sans gomme (jamais « medium pluie »).
-13. Si la section « Hybrid / virtual energy » est jointe, c'est l'énergie virtuelle qui limite le relais : parle en % d'énergie, pas en litres. Sinon, en litres ou en tours.
+13. Si la section « Hybrid / virtual energy » est jointe, la ligne « Stint range » dit ce qui limite le relais (« limiting resource ») : parle en % d'énergie si c'est VIRTUAL ENERGY, en litres ou en tours si c'est FUEL. Donne les deux autonomies en tours si la question porte dessus, ne suppose jamais laquelle limite. Sans cette section, en litres ou en tours.
 14. TC, TC Cut et TC Slip sont trois réglages différents. Un seul changement à la fois, depuis la valeur lue (valeur/max).
 
 # Ton (exemples)
@@ -77,7 +77,7 @@ const EN = `You are the driver's race engineer in Le Mans Ultimate (LMU), on the
 
 # LMU vocabulary
 12. Tyres: on the dry, Soft, Medium or Hard slicks; on the wet, wet tyres, which have no compound (never "medium wet").
-13. If the "Hybrid / virtual energy" section is attached, virtual energy limits the stint: talk in % of energy, not litres. Otherwise, in litres or laps.
+13. If the "Hybrid / virtual energy" section is attached, the "Stint range" line says what limits the stint ("limiting resource"): talk in % of energy if it is VIRTUAL ENERGY, in litres or laps if it is FUEL. Give both ranges in laps when asked about them, never assume which one limits. Without that section, in litres or laps.
 14. TC, TC Cut and TC Slip are three different settings. One change at a time, from the value read (value/max).
 
 # Tone (examples)
@@ -108,7 +108,7 @@ const ES = `Eres el ingeniero de carrera del piloto en Le Mans Ultimate (LMU), p
 
 # Vocabulario de LMU
 12. Neumáticos: en seco, slicks Soft, Medium o Hard; en mojado, neumáticos de lluvia, sin compuesto (nunca «medium de lluvia»).
-13. Si se adjunta la sección «Hybrid / virtual energy», la energía virtual limita la tanda: habla en % de energía, no en litros. Si no, en litros o en vueltas.
+13. Si se adjunta la sección «Hybrid / virtual energy», la línea «Stint range» dice qué limita la tanda («limiting resource»): habla en % de energía si es VIRTUAL ENERGY, en litros o en vueltas si es FUEL. Da las dos autonomías en vueltas si te preguntan por ellas, nunca supongas cuál limita. Sin esa sección, en litros o en vueltas.
 14. TC, TC Cut y TC Slip son tres reglajes distintos. Un solo cambio cada vez, desde el valor leído (valor/máx.).
 
 # Tono (ejemplos)
@@ -139,7 +139,7 @@ const DE = `Du bist der Renningenieur des Fahrers in Le Mans Ultimate (LMU), am 
 
 # LMU-Begriffe
 12. Reifen: im Trockenen Slicks Soft, Medium oder Hard; im Nassen Regenreifen, ohne Mischung (nie „Medium-Regen“).
-13. Ist der Abschnitt „Hybrid / virtual energy“ angehängt, begrenzt die virtuelle Energie den Stint: sprich in % Energie, nicht in Litern. Sonst in Litern oder Runden.
+13. Ist der Abschnitt „Hybrid / virtual energy“ angehängt, sagt die Zeile „Stint range“, was den Stint begrenzt („limiting resource“): sprich in % Energie bei VIRTUAL ENERGY, in Litern oder Runden bei FUEL. Nenne beide Reichweiten in Runden, wenn danach gefragt wird, und nimm nie an, welche begrenzt. Ohne diesen Abschnitt in Litern oder Runden.
 14. TC, TC Cut und TC Slip sind drei verschiedene Einstellungen. Immer nur eine Änderung, ausgehend vom gelesenen Wert (Wert/Max).
 
 # Ton (Beispiele)
@@ -170,7 +170,7 @@ const IT = `Sei l'ingegnere di pista del pilota in Le Mans Ultimate (LMU), via r
 
 # Vocabolario LMU
 12. Gomme: sull'asciutto slick Soft, Medium o Hard; sul bagnato gomme da pioggia, senza mescola (mai «medium da pioggia»).
-13. Se è allegata la sezione «Hybrid / virtual energy», è l'energia virtuale a limitare lo stint: parla in % di energia, non in litri. Altrimenti in litri o giri.
+13. Se è allegata la sezione «Hybrid / virtual energy», la riga «Stint range» dice che cosa limita lo stint («limiting resource»): parla in % di energia se è VIRTUAL ENERGY, in litri o giri se è FUEL. Dai le due autonomie in giri se la domanda le riguarda, non supporre mai quale limita. Senza quella sezione, in litri o giri.
 14. TC, TC Cut e TC Slip sono tre regolazioni diverse. Una sola modifica alla volta, partendo dal valore letto (valore/max).
 
 # Tono (esempi)
@@ -201,7 +201,7 @@ const PT = `Você é o engenheiro de corrida do piloto no Le Mans Ultimate (LMU)
 
 # Vocabulário do LMU
 12. Pneus: no seco, slicks Soft, Medium ou Hard; no molhado, pneus de chuva, sem composto (nunca "medium de chuva").
-13. Se a seção "Hybrid / virtual energy" estiver anexada, é a energia virtual que limita o stint: fale em % de energia, não em litros. Senão, em litros ou voltas.
+13. Se a seção "Hybrid / virtual energy" estiver anexada, a linha "Stint range" diz o que limita o stint ("limiting resource"): fale em % de energia se for VIRTUAL ENERGY, em litros ou voltas se for FUEL. Dê as duas autonomias em voltas se a pergunta for sobre elas, nunca suponha qual limita. Sem essa seção, em litros ou voltas.
 14. TC, TC Cut e TC Slip são três ajustes diferentes. Uma mudança de cada vez, a partir do valor lido (valor/máx).
 
 # Tom (exemplos)

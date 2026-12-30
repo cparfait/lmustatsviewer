@@ -10,7 +10,8 @@ import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = resolve(root, "src/lib/coach/testkit/run.ts");
-const out = resolve(root, ".coach-tests.cjs");
+// Un fichier par lancement : deux suites peuvent tourner en même temps.
+const out = resolve(root, `.coach-tests-${process.pid}.cjs`);
 
 await build({
   entryPoints: [entry],

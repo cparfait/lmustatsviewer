@@ -374,20 +374,6 @@ CREATE TABLE IF NOT EXISTS coach_corner (
     PRIMARY KEY (ref_id, corner_uid)
 );
 
--- Dispersion du pilote par virage (seuils adaptatifs 2σ, EWMA sur tours
--- propres). Clé stable combo+virage, indépendante de ref_id.
-CREATE TABLE IF NOT EXISTS coach_stats (
-    track        TEXT    NOT NULL,
-    car_model    TEXT    NOT NULL,
-    corner_uid   TEXT    NOT NULL,
-    sigma_brake  REAL    NOT NULL DEFAULT 0,
-    sigma_vmin   REAL    NOT NULL DEFAULT 0,
-    sigma_dt     REAL    NOT NULL DEFAULT 0,
-    n_samples    INTEGER NOT NULL DEFAULT 0,
-    updated_at   INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (track, car_model, corner_uid)
-);
-
 -- Progression par virage inter-sessions (boucle d'apprentissage §11, P4.1). Une
 -- ligne = résumé d'UN virage sur UNE session de roulage, écrit au débrief (retour
 -- stand / fin de session). Sert la tendance (pente sur les N dernières sessions),
@@ -645,14 +631,100 @@ pub(crate) fn auto_backup(conn: &Connection, reason: &str) -> Option<std::path::
     }
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S%3f");
     let target = dir.join(format!("lmu_cache-{stamp}-{reason}.db"));
-    if let Err(e) = conn.execute("VACUUM INTO ?1", [target.to_string_lossy().as_ref()]) {
+    // Fichier provisoire puis renommage : une copie coupée en route ne passe pas pour une bonne.
+    let partial = dir.join(format!("lmu_cache-{stamp}-{reason}.db.tmp"));
+    let copied = conn
+        .execute("VACUUM INTO ?1", [partial.to_string_lossy().as_ref()])
+        .map_err(|e| e.to_string())
+        .and_then(|_| std::fs::rename(&partial, &target).map_err(|e| e.to_string()));
+    if let Err(e) = copied {
         crate::app_warn!("sauvegarde de la base impossible ({reason}) : {e}");
-        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&partial);
         return None;
     }
-    crate::app_info!("base sauvegardée avant {reason} : {}", target.display());
+    crate::app_info!("base sauvegardée ({reason}) : {}", target.display());
     prune_auto_backups(&dir, reason);
     Some(target)
+}
+
+/// Motif de la copie régulière (D-106, D-115 : trois copies gardées par motif).
+const WEEKLY_BACKUP: &str = "hebdo";
+const WEEKLY_DAYS: i64 = 7;
+
+/// Date d'une copie d'après son nom (`lmu_cache-20261228-…-hebdo.db`).
+fn backup_date(name: &str, reason: &str) -> Option<chrono::NaiveDate> {
+    let rest = name.strip_prefix("lmu_cache-")?.strip_suffix(&format!("-{reason}.db"))?;
+    chrono::NaiveDate::parse_from_str(rest.get(..8)?, "%Y%m%d").ok()
+}
+
+/// Copie régulière de la base, si la dernière a plus d'une semaine (audit du 28/12, B-1).
+/// Lue par une connexion à part, en lecture seule : l'app continue pendant la copie. Une base
+/// sans aucune séance n'est pas copiée, elle finirait par chasser les bonnes copies.
+fn weekly_backup(db_path: &std::path::Path, today: chrono::NaiveDate) -> Option<std::path::PathBuf> {
+    let dir = db_path.parent()?.join(AUTO_BACKUP_DIR);
+    let recent = std::fs::read_dir(&dir).into_iter().flatten().flatten().any(|e| {
+        backup_date(&e.file_name().to_string_lossy(), WEEKLY_BACKUP)
+            // Une date future (horloge du PC corrigée depuis) ne compte pas.
+            .is_some_and(|d| (0..WEEKLY_DAYS).contains(&(today - d).num_days()))
+    });
+    if recent {
+        return None;
+    }
+    let conn = open_backup(db_path)?;
+    let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
+    if indexed_files(&conn) == 0 {
+        return None;
+    }
+    auto_backup(&conn, WEEKLY_BACKUP)
+}
+
+/// Vide le journal (`-wal`) dans le fichier principal : copier `lmu_cache.db` seul suffit alors.
+/// Renvoie faux si un lecteur l'a empêché (rien n'est perdu, le journal reste).
+fn flush_wal(conn: &Connection) -> rusqlite::Result<bool> {
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| Ok(r.get::<_, i64>(0)? == 0))
+}
+
+/// Fermeture de l'app : journal vidé. Jamais bloquant : base occupée plus d'une seconde ou
+/// erreur, on ferme quand même (SQLite reprend le journal au lancement suivant).
+pub fn flush_on_exit(db: &DbState) {
+    let mut guard = None;
+    for _ in 0..20 {
+        if let Ok(g) = db.conn.try_lock() {
+            guard = Some(g);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let Some(conn) = guard else {
+        crate::app_warn!("fermeture : base occupée, journal laissé en place");
+        return;
+    };
+    let _ = conn.busy_timeout(std::time::Duration::from_millis(500));
+    match flush_wal(&conn) {
+        Ok(true) => {}
+        Ok(false) => crate::app_warn!("fermeture : journal de la base non vidé (base occupée)"),
+        Err(e) => crate::app_warn!("fermeture : journal de la base non vidé : {e}"),
+    }
+}
+
+/// Entretien en arrière-plan, une minute après le lancement puis chaque jour : journal vidé
+/// (le PC éteint avec l'app ouverte ne passe pas par `flush_on_exit`) et copie de la semaine.
+pub fn start_maintenance(app: &tauri::AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        loop {
+            if let Ok(conn) = get_conn(app.state::<DbState>().inner()) {
+                if let Err(e) = flush_wal(&conn) {
+                    crate::app_warn!("journal de la base non vidé : {e}");
+                }
+            }
+            if let Ok(dir) = app.path().app_data_dir() {
+                weekly_backup(&dir.join("lmu_cache.db"), chrono::Local::now().date_naive());
+            }
+            std::thread::sleep(std::time::Duration::from_secs(24 * 3600));
+        }
+    });
 }
 
 /// Dossier des copies d'une base sur disque (`None` : base en mémoire).
@@ -749,6 +821,13 @@ fn drop_backup(path: &std::path::Path) {
 /// Garde les `AUTO_BACKUPS_KEPT` copies les plus récentes d'un motif (le nom commence par la date).
 fn prune_auto_backups(dir: &std::path::Path, reason: &str) {
     let suffix = format!("-{reason}.db");
+    // Copies coupées en route d'un lancement précédent.
+    let partial = format!("{suffix}.tmp");
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if e.file_name().to_string_lossy().ends_with(&partial) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
     let Ok(read) = std::fs::read_dir(dir) else { return };
     let mut names: Vec<std::path::PathBuf> = read
         .flatten()
@@ -1213,6 +1292,66 @@ mod open_tests {
         assert_eq!(backups().len(), AUTO_BACKUPS_KEPT);
         drop(conn);
         drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Audit du 28/12, B-1 : journal vidé à la fermeture, le fichier principal se suffit.
+    #[test]
+    fn wal_is_flushed_on_exit() {
+        let dir = temp_dir("wal");
+        let path = dir.join("lmu_cache.db");
+        let wal = dir.join("lmu_cache.db-wal");
+        let copied = |to: &str| -> usize {
+            let alone = dir.join(to);
+            std::fs::copy(&path, &alone).unwrap();
+            indexed_files(&Connection::open(&alone).unwrap())
+        };
+        let db = state_from(open_db_file(&path).unwrap());
+        flush_on_exit(&db);
+        add_indexed(&get_conn(&db).unwrap(), &["a.xml", "b.xml"]);
+        assert!(std::fs::metadata(&wal).unwrap().len() > 0);
+        assert_eq!(copied("avant.db"), 0, "avant : la copie du seul fichier principal perd les séances");
+        flush_on_exit(&db);
+        assert_eq!(std::fs::metadata(&wal).unwrap().len(), 0);
+        assert_eq!(copied("apres.db"), 2);
+        // Base occupée : la fermeture continue, sans rien perdre.
+        let held = db.conn.lock().unwrap();
+        let t = std::time::Instant::now();
+        flush_on_exit(&db);
+        assert!(t.elapsed() < std::time::Duration::from_secs(3));
+        drop(held);
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Une copie par semaine, trois gardées, celles d'un autre motif intactes.
+    #[test]
+    fn weekly_backup_once_a_week_three_kept() {
+        let dir = temp_dir("weekly");
+        let path = dir.join("lmu_cache.db");
+        let conn = open_db_file(&path).unwrap();
+        let today = chrono::Local::now().date_naive();
+        assert!(weekly_backup(&path, today).is_none(), "base sans séance : pas de copie");
+        add_indexed(&conn, &["a.xml"]);
+        let bdir = dir.join(AUTO_BACKUP_DIR);
+        std::fs::create_dir_all(&bdir).unwrap();
+        for old in ["20250101-000000000-hebdo.db", "20250108-000000000-hebdo.db", "20250115-000000000-hebdo.db", "20250101-000000000-retrait.db", "20250115-000000000-hebdo.db.tmp"] {
+            std::fs::write(bdir.join(format!("lmu_cache-{old}")), b"x").unwrap();
+        }
+        // Copie faite app ouverte, avec ce qui n'est encore que dans le journal.
+        let copy = weekly_backup(&path, today).expect("la dernière est ancienne");
+        assert_eq!(indexed_files(&open_backup(&copy).unwrap()), 1);
+        let mut names: Vec<String> =
+            std::fs::read_dir(&bdir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        assert_eq!(names.len(), 4, "{names:?}");
+        assert_eq!(names[0], "lmu_cache-20250101-000000000-retrait.db");
+        assert_eq!(names[1], "lmu_cache-20250108-000000000-hebdo.db", "la plus ancienne est partie, le fichier provisoire aussi");
+        assert!(weekly_backup(&path, today + chrono::Duration::days(6)).is_none(), "moins d'une semaine");
+        assert!(weekly_backup(&path, today + chrono::Duration::days(7)).is_some(), "une semaine après");
+        // Horloge du PC reculée : les copies « du futur » n'empêchent pas la suivante.
+        assert!(weekly_backup(&path, today - chrono::Duration::days(30)).is_some());
+        drop(conn);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -1046,50 +1046,6 @@ pub fn get_career_races(db: State<'_, DbState>) -> Result<Vec<CareerRace>, AppEr
     Ok(rows)
 }
 
-/// Résultat d'un pilote dans sa classe (classement de championnat).
-#[derive(Debug, Serialize)]
-pub struct ClassResult {
-    pub session_id: i64,
-    pub driver_name: String,
-    pub class_position: i64,
-    pub finish_status: String,
-    pub is_player: bool,
-}
-
-/// Résultats de tous les pilotes d'une classe pour une liste de courses.
-#[tauri::command]
-pub fn get_class_results(
-    session_ids: Vec<i64>,
-    car_class: String,
-    db: State<'_, DbState>,
-) -> Result<Vec<ClassResult>, AppError> {
-    let conn = get_conn(&db)?;
-    let mut stmt = conn
-        .prepare(
-            "SELECT session_id, driver_name, class_position, finish_status, is_player
-             FROM results WHERE session_id = ?1 AND car_class = ?2 AND class_position > 0",
-        )
-        .map_err(|e| AppError::Database(format!("class results prepare: {e}")))?;
-    let mut out = Vec::new();
-    for id in session_ids.iter().take(200) {
-        let rows = stmt
-            .query_map(rusqlite::params![id, &car_class], |row| {
-                Ok(ClassResult {
-                    session_id: row.get(0)?,
-                    driver_name: row.get(1)?,
-                    class_position: row.get(2)?,
-                    finish_status: row.get(3)?,
-                    is_player: row.get::<_, i64>(4)? != 0,
-                })
-            })
-            .map_err(|e| AppError::Database(format!("class results query: {e}")))?;
-        for r in rows {
-            out.push(r.map_err(|e| AppError::Database(format!("class results row: {e}")))?);
-        }
-    }
-    Ok(out)
-}
-
 /// Enregistre une image choisie par l'utilisateur (carte récap PNG). Le chemin doit
 /// sortir de la boîte « Enregistrer sous » (`pick_save_path`) ; seules les extensions
 /// d'image passent.

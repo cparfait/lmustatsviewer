@@ -471,9 +471,11 @@ export const lexOf = (lang: string): Lex => slavicOf(lang)?.lex ?? LEX[lang.slic
 export function dropCorrections(norm: string, lang: string): string {
   const w = lexOf(lang).correction;
   const re = new RegExp(`(^| )\\d{1,3}(?:\\.\\d+)?( \\w+)? (?:${w})(?: (?:${w}))* (?=\\d)`, "g");
+  const keepUnit = new RegExp(`(^| )\\d{1,3}(?:\\.\\d+)? (l|litres?|liters?|litros?|liter|litri|gallons?|percent|prozent|pour cent|por ciento|por cento|per cento|tours?|laps?|vueltas?|runden?|giri|voltas?) (?:${w})(?: (?:${w}))* (\\d{1,3}(?:\\.\\d+)?)$`, "g");
   let out = slavicOf(lang)?.prep(norm) ?? norm;
   for (let i = 0; i < 3; i++) {
-    const next = out.replace(re, "$1");
+    // « 30 litres, non en fait 35 » : le nouveau chiffre garde l'unité du premier.
+    const next = out.replace(keepUnit, "$1$3 $2").replace(re, "$1");
     if (next === out) break;
     out = next;
   }

@@ -84,6 +84,10 @@ function median(xs: number[]): number | null {
 }
 
 const hasWear = (l: LapRow) => l.twfl != null && l.twfr != null && l.twrl != null && l.twrr != null;
+/** Gomme qui remonte d'au moins 1 % sur une roue d'un tour au suivant : pneu changé. */
+const TYRE_RISE = 0.01;
+const tyreChanged = (a: LapRow, b: LapRow) =>
+  (["twfl", "twfr", "twrl", "twrr"] as const).some((k) => (b[k] ?? 0) - (a[k] ?? 0) >= TYRE_RISE - 1e-9);
 const avgWear = (l: LapRow) => ((l.twfl ?? 0) + (l.twfr ?? 0) + (l.twrl ?? 0) + (l.twrr ?? 0)) / 4;
 
 /**
@@ -167,7 +171,10 @@ export function computeSessionStints(results: ResultRow[], laps: readonly StintL
     const ves = burnLaps.map((l) => usableFuelUse(l.ve_used ?? null)).filter((v): v is number => v != null);
 
     // Usure : du premier au dernier tour renseigné du relais (pneus à la fin du tour).
-    const worn = stint.filter(hasWear);
+    // Box avant la ligne : le tour d'entrée se finit sur les pneus neufs, il est écarté (C-8).
+    const known = stint.filter(hasWear);
+    const boxFirst = last.is_pit && known.length >= 2 && known[known.length - 1] === last && tyreChanged(known[known.length - 2], last);
+    const worn = boxFirst ? known.slice(0, -1) : known;
     let wearPct: number | null = null;
     let wearPerLapPct: number | null = null;
     if (worn.length >= 2) {
@@ -179,7 +186,7 @@ export function computeSessionStints(results: ResultRow[], laps: readonly StintL
         wearPerLapPct = pct / n;
         // Les relevés sont pris en fin de tour : le premier tour du relais n'est pas mesuré.
         // Usure du relais = rythme × tours du relais (10 tours à 1 % → 10 %, pas 9 %, audit S-12).
-        wearPct = wearPerLapPct * (b.lap_num - stint[0].lap_num + 1);
+        wearPct = wearPerLapPct * ((boxFirst ? last.lap_num : b.lap_num) - stint[0].lap_num + 1);
       }
     }
 

@@ -92,7 +92,8 @@ import { AICoachPanel } from "@/components/AICoachPanel";
 import { VideoGuideCard } from "@/components/VideoGuideCard";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
 import { useAppStore } from "@/stores/app";
-import { computeRegularity, consistencyPct } from "@/lib/regularity";
+import { samePilot } from "@/lib/driverName";
+import { cleanStdDevs, computeRegularity, consistencyPct } from "@/lib/regularity";
 import type { Tr } from "@/i18n";
 import {
   incidentObjectKey,
@@ -2543,10 +2544,7 @@ function TrackLimitsTab({
           </TableHeader>
           <TableBody>
             {rows.map((r, i) => {
-              const isPlayer =
-                playerName !== "" &&
-                r.driver !== null &&
-                r.driver.includes(playerName.split(" ")[0] ?? "");
+              const isPlayer = samePilot(r.driver, playerName);
               const isCut = r.resolution.toLowerCase().includes("cut") ||
                 r.resolution.toLowerCase().includes("invalid");
               // Lieu estimé : virage officiel le plus proche, sinon secteur + distance.
@@ -2690,6 +2688,8 @@ function ComparisonTab({
   // Heures de fin de tour, pas la somme des chronos (`leaderGaps.ts`).
   const gaps = useMemo(() => gapsToLeader(lapsByDriver), [lapsByDriver]);
 
+  const regularity = useMemo(() => cleanStdDevs(lapsByDriver), [lapsByDriver]);
+
   const colorOf = (name: string) =>
     COMPARE_COLORS[slots.indexOf(name)] ?? COMPARE_COLORS[0];
 
@@ -2776,19 +2776,22 @@ function ComparisonTab({
       key: "std_dev",
       label: t("sessionDetail.statStdDev"),
       lowerBetter: true, // écart-type faible = pilotage plus régulier = meilleur
-      value: (r) => r.std_dev ?? Infinity,
-      render: (r) =>
-        r.std_dev != null ? `${r.std_dev.toFixed(3)}s` : "N/A",
+      // Tours propres seulement, comme le bandeau : ni arrêts ni premier tour (audit C-7).
+      value: (r) => regularity.get(r.driver_name) ?? Infinity,
+      render: (r) => {
+        const sd = regularity.get(r.driver_name);
+        return sd != null ? `${sd.toFixed(3)}s` : "N/A";
+      },
     },
     {
       key: "best_s1",
       label: t("sessionDetail.statBestS1"),
       lowerBetter: true,
       overallBest: overall.s1,
-      value: (r) => r.best_lap_s1 ?? Infinity,
+      value: (r) => r.abs_best_s1 ?? Infinity,
       render: (r) =>
-        r.best_lap_s1 != null
-          ? `${formatSectorSeconds(r.best_lap_s1)}s`
+        r.abs_best_s1 != null
+          ? `${formatSectorSeconds(r.abs_best_s1)}s`
           : "N/A",
     },
     {
@@ -2796,10 +2799,10 @@ function ComparisonTab({
       label: t("sessionDetail.statBestS2"),
       lowerBetter: true,
       overallBest: overall.s2,
-      value: (r) => r.best_lap_s2 ?? Infinity,
+      value: (r) => r.abs_best_s2 ?? Infinity,
       render: (r) =>
-        r.best_lap_s2 != null
-          ? `${formatSectorSeconds(r.best_lap_s2)}s`
+        r.abs_best_s2 != null
+          ? `${formatSectorSeconds(r.abs_best_s2)}s`
           : "N/A",
     },
     {
@@ -2807,10 +2810,10 @@ function ComparisonTab({
       label: t("sessionDetail.statBestS3"),
       lowerBetter: true,
       overallBest: overall.s3,
-      value: (r) => r.best_lap_s3 ?? Infinity,
+      value: (r) => r.abs_best_s3 ?? Infinity,
       render: (r) =>
-        r.best_lap_s3 != null
-          ? `${formatSectorSeconds(r.best_lap_s3)}s`
+        r.abs_best_s3 != null
+          ? `${formatSectorSeconds(r.abs_best_s3)}s`
           : "N/A",
     },
     {

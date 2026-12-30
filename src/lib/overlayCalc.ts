@@ -7,6 +7,19 @@
 import type { LiveStanding } from "./api";
 import { gapBetween, isMulticlass } from "./livePosition";
 
+// ── Lissage ──
+
+/** Part du chemin parcourue par image à 60 images/s (réglage d'origine). */
+const SMOOTH_60 = 0.25;
+
+/**
+ * Part du chemin à parcourir après `dtMs` ms : la même vitesse d'amorti quel que soit le
+ * nombre d'images par seconde (à 144 images/s, 0,25 par image amortissait 2,4 fois trop vite).
+ */
+export function smoothingFactor(dtMs: number): number {
+  return dtMs > 0 ? 1 - Math.pow(1 - SMOOTH_60, (dtMs * 60) / 1000) : 0;
+}
+
 // ── Écarts ──────────────────────────────────────────────────────────────────
 
 /** Écart affichable : en secondes, ou en tours quand il dépasse un tour. */

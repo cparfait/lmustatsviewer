@@ -14,6 +14,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { config, isTauri, type LiveData } from "@/lib/api";
 import { enrichLive } from "@/lib/lmuRest";
+import { PIT_LOSS_EVENT } from "@/lib/storedPitLoss";
 
 type Sub<T> = (v: T) => void;
 
@@ -101,6 +102,8 @@ function onMessage(msg: ServerMsg) {
       }
       break;
     case "evt":
+      // Pertes au stand mises à jour : la page ne reçoit les réglages qu'à la connexion.
+      if (msg.name === PIT_LOSS_EVENT) state.settings = { ...state.settings, ...(msg.payload as Record<string, string> | null) };
       if (msg.name) eventSubs.get(msg.name)?.forEach((cb) => cb(msg.payload));
       break;
   }

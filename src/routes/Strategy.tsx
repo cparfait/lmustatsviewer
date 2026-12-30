@@ -12,12 +12,13 @@ import { isTauri, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { energyPerLap } from "@/lib/engineer/answers";
 import { pitMenuErrorKey } from "@/lib/lmuRest";
 import { confirmDialog, promptDialog, toastError, toastSuccess } from "@/stores/dialogs";
-import { useAppStore } from "@/stores/app";
+import { pitLossMapsOf, useAppStore } from "@/stores/app";
+import { measuredPitLoss } from "@/lib/storedPitLoss";
 import { usePageState } from "@/lib/usePageState";
 import { GOALS, OPTIONAL, REQUIRED, emptyPrep, fuelAtMult, isDone, ready, sheetWear, wearAtMult, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
 import { fuelMultOf, usePrepStore, wearMultOf } from "@/lib/racePlan/useRacePrep";
 import { communityRace, ownLiveries, pickCommunityCar, wearFor } from "@/lib/communityRace";
-import { clock, fullStintLaps, hm, planStints, type Plan, type TyreSet } from "@/lib/racePlan/stintPlan";
+import { clock, hm, nextPlannedStop, planStints, wholeStintLaps, type Plan, type TyreSet } from "@/lib/racePlan/stintPlan";
 import { savePlannedStops } from "@/lib/racePlan/planStore";
 import { cleanPlanName, findPlan, sameSheet, useSavedPlans, type SheetSnapshot } from "@/lib/racePlan/savedPlans";
 import { planStop } from "@/lib/racePlan/stopPlan";
@@ -320,8 +321,7 @@ function useStintSheet() {
   const autoStintLaps = useMemo(() => {
     const fuelLaps = fuel && fuel > 0 && tank && tank > 0 ? tank / fuel : null;
     const e = energyPct && energyPct > 0 ? energyPct / 100 : null;
-    const l = fullStintLaps(fuelLaps, e);
-    return l != null && l >= 1 ? Math.floor(l) : null;
+    return wholeStintLaps(fuelLaps, e);
   }, [fuel, tank, energyPct]);
   const stintLaps = typed != null && !isNaN(typed) ? Math.floor(typed) : autoStintLaps;
 
@@ -591,7 +591,7 @@ export function Strategy() {
           onUse={async () => {
             // Multiplicateurs de carburant et d'usure de la séance en cours (x1 hors jeu ou inconnu).
             const d = isTauri() ? await live.getData().catch(() => null) : null;
-            const n = sheet.apply(fromPrep(combo, prep.m, useAppStore.getState().pitLossByCombo[combo], fuelMultOf(d), wearMultOf(d)), "prep", true);
+            const n = sheet.apply(fromPrep(combo, prep.m, measuredPitLoss(pitLossMapsOf(useAppStore.getState()), combo) ?? undefined, fuelMultOf(d), wearMultOf(d)), "prep", true);
             if (n) toastSuccess(t("strategy.usedMeasures", { count: n }));
             setStep(1);
           }}
@@ -1176,10 +1176,11 @@ function PitCard({ pit, sheet, gameWrites, footer }: { pit: PitState; sheet: She
   const { menu, error, busy, setBusy, read, stopsDone } = pit;
   const plan = sheet.plan;
   const stops = plan ? plan.stints.slice(1) : [];
-  const defaultStop = stopsDone != null ? Math.min(stopsDone, Math.max(0, stops.length - 1)) : 0;
+  // Tous les arrêts du plan sont faits : rien à proposer (le dernier l'était de nouveau, C-8).
+  const defaultStop = nextPlannedStop(stopsDone, stops.length);
   const [stopPick, setStopPick] = useState<string>("");
   const stopIdx = stopPick !== "" && Number(stopPick) < stops.length ? Number(stopPick) : defaultStop;
-  const next = stops[stopIdx];
+  const next = stopIdx != null ? stops[stopIdx] : undefined;
 
   const change = async (item: PitMenuItem, index: number) => {
     setBusy(true);
@@ -1256,14 +1257,17 @@ function PitCard({ pit, sheet, gameWrites, footer }: { pit: PitState; sheet: She
             <>
               <div className="flex flex-wrap items-center gap-3">
                 <Select
-                  value={String(stopIdx)}
+                  value={stopIdx != null ? String(stopIdx) : ""}
                   onValueChange={setStopPick}
                   className="w-72"
                   ariaLabel={t("strategy.nextStop")}
-                  options={stops.map((s, i) => ({
-                    value: String(i),
-                    label: t("strategy.stopOption", { n: i + 1, at: clock(sheet.startHour, s.startS) }),
-                  }))}
+                  options={[
+                    ...(defaultStop == null ? [{ value: "", label: t("strategy.nextStopAllDone") }] : []),
+                    ...stops.map((s, i) => ({
+                      value: String(i),
+                      label: t("strategy.stopOption", { n: i + 1, at: clock(sheet.startHour, s.startS) }),
+                    })),
+                  ]}
                 />
                 {stopsDone != null && <span className="text-xs text-muted-foreground">{t("strategy.stopsDone", { count: stopsDone })}</span>}
               </div>

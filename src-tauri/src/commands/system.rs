@@ -4,15 +4,7 @@
 //! quelques infos statiques au frontend.
 
 use crate::error::AppError;
-use serde::Serialize;
 use tauri::Manager;
-
-#[derive(Debug, Serialize)]
-pub struct PlatformInfo {
-    pub os: String,
-    pub arch: String,
-    pub family: String,
-}
 
 #[tauri::command]
 pub fn get_app_version() -> String {
@@ -66,15 +58,6 @@ pub fn installer_language() -> Option<String> {
     }
     #[cfg(not(windows))]
     None
-}
-
-#[tauri::command]
-pub fn get_platform() -> PlatformInfo {
-    PlatformInfo {
-        os: std::env::consts::OS.to_string(),
-        arch: std::env::consts::ARCH.to_string(),
-        family: std::env::consts::FAMILY.to_string(),
-    }
 }
 
 /// Echo simple pour tester le bridge IPC depuis le frontend.

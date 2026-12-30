@@ -338,6 +338,8 @@ interface QueueItem {
   answer?: boolean;
   /** Déjà reprise une fois (coupure ou perte) : jamais deux. */
   retried?: boolean;
+  /** Réponse au pilote : nombre de reprises après coupure. */
+  answerCuts?: number;
   /** Audio déjà synthétisé, gardé quand une annonce plus urgente est passée devant. */
   audio?: AudioBuffer;
   /** Requête à la voix en ligne en vol : reprise telle quelle, jamais payée deux fois. */
@@ -392,9 +394,16 @@ const TTL: Record<VoicePriority, number> = {
 const SHORT_TTL_MS = 4000;
 /** Réponse coupée par une alerte à vie courte : reprise au plus tôt après ce délai (ms). */
 const ANSWER_RESUME_MS = 4000;
+/** Reprises d'une même réponse coupée, au plus. */
+const ANSWER_CUTS_MAX = 2;
 
 /** Vraie alerte (critique ou spotter), et non une réponse au pilote. */
 const isAlert = (it: QueueItem) => !it.answer && PRIORITY_RANK[it.priority] >= PRIORITY_RANK.critical;
+
+/** Annonce qui demande une décision au pilote : une question posée entre-temps ne l'efface pas. */
+const isDecision = (it: QueueItem) => !it.answer && !isAlert(it) && it.opts?.retryIfLost === true && it.ttl > SHORT_TTL_MS;
+/** Vie d'une décision gardée pendant la réponse au pilote (ms). */
+const DECISION_KEEP_MS = 20_000;
 
 /**
  * Lecture en cours, abstraite : Web Speech *ou* AudioBuffer (Piper).
@@ -530,14 +539,16 @@ function requeueCut(item: QueueItem) {
 }
 
 /**
- * Réponse au pilote coupée par une alerte à vie courte : redite une fois, en priorité
+ * Réponse au pilote coupée par une alerte ou par le spotter : redite (`ANSWER_CUTS_MAX` fois
+ * au plus, « voiture à gauche » puis « à droite » se suivent), en priorité
  * normale et après un silence, pour ne pas repartir entre « trois » et « deux ».
  */
 function requeueAnswer(item: QueueItem) {
-  if (!replayEnabled || item.retried) return;
+  const cuts = (item.answerCuts ?? 0) + 1;
+  if (!replayEnabled || cuts > ANSWER_CUTS_MAX) return;
   const from = Date.now() + ANSWER_RESUME_MS;
   channelHoldUntil = Math.max(channelHoldUntil, from);
-  queue.push({ ...item, priority: "normal", retried: true, ttl: TTL.normal, expiry: from + TTL.normal });
+  queue.push({ ...item, priority: "normal", retried: true, answerCuts: cuts, ttl: TTL.normal, expiry: from + TTL.normal });
 }
 
 /**
@@ -1646,7 +1657,8 @@ export function speak(
     // fois après (« Je répète… ») si elle le prévoit et reste fraîche.
     const cut = current;
     cut.end(false);
-    requeueCut(cut.item);
+    if (cut.item.answer) requeueAnswer(cut.item);
+    else requeueCut(cut.item);
   } else if (inflight && PRIORITY_RANK[priority] > inflight.rank) {
     // Plus urgente que l'annonce en cours de synthèse : elle passe devant, sans
     // attendre la réponse du service ; l'autre, jamais entendue, suit telle quelle.
@@ -1665,8 +1677,10 @@ export function cancelSpeech(opts?: { keepCritical?: boolean }) {
   const keep = opts?.keepCritical === true;
   // Synthèse en vol ignorée à l'arrivée ; la file repart aussitôt (une annonce
   // posée juste après, ex. `announce`, n'attend plus la fin de la requête).
+  // Décision d'arrêt (« ta fenêtre se ferme ») : elle suit la réponse, avec une vie neuve.
+  const kept = keep ? [...(inflight ? [inflight.item] : []), ...queue].filter(isDecision) : [];
   if (!keep || (inflight && !isAlert(inflight.item))) inflight = null;
-  queue = keep ? queue.filter(isAlert) : [];
+  queue = keep ? [...queue.filter(isAlert), ...kept.map((it) => ({ ...it, ttl: DECISION_KEEP_MS, expiry: Date.now() + DECISION_KEEP_MS }))] : [];
   // Plus rien d'« entendu » : « Répète » ne doit pas redire la séance précédente.
   lastSpokenText = "";
   lastSpokenRaw = "";
@@ -1680,10 +1694,17 @@ export function cancelSpeech(opts?: { keepCritical?: boolean }) {
   if (cut) cut.end(false);
   current = null;
   if (keep && cut && isAlert(cut.item)) requeueCut(cut.item);
+  else if (keep && cut && isDecision(cut.item) && !cut.item.retried) queue.push({ ...cut.item, retried: true, ttl: DECISION_KEEP_MS, expiry: Date.now() + DECISION_KEEP_MS });
   if (speechSupported()) window.speechSynthesis.cancel();
   cancelRadio();
   // Alertes gardées : elles partent même si l'appelant ne dit rien ensuite.
   if (queue.length) setTimeout(() => void pump(), 0);
+}
+
+/** Le pilote a pris sa décision (« box », « je reste ») : le rappel qui l'attendait n'a plus d'objet. */
+export function dropPendingDecisions(): void {
+  queue = queue.filter((it) => !isDecision(it));
+  if (inflight && isDecision(inflight.item)) inflight = null;
 }
 
 /**

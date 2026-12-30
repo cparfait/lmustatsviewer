@@ -64,15 +64,6 @@ pub struct CoachRefSavePayload {
     pub corners: Vec<CoachCornerRow>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CoachCornerStats {
-    pub corner_uid: String,
-    pub sigma_brake: f64,
-    pub sigma_vmin: f64,
-    pub sigma_dt: f64,
-    pub n_samples: i64,
-}
-
 /// Résumé d'un virage sur une session (boucle d'apprentissage §11, P4.1).
 /// Écrit au débrief ; `session_at` est renseigné côté backend (horloge mur), commun
 /// à toutes les lignes d'un même appel `coach_history_upsert`.
@@ -222,13 +213,7 @@ pub fn coach_ref_load(
     let conn = db::get_conn(&db)?;
     let row = conn
         .query_row(
-            "SELECT id, track, car_model, car_class, kind, created_at, game_build,
-                    lap_time, step_m, n_points, meta_json, channels
-             FROM coach_ref
-             WHERE track = ?1 AND car_model = ?2
-             ORDER BY CASE kind WHEN 'ghost' THEN 0 WHEN 'stale' THEN 2 ELSE 1 END,
-                      lap_time ASC
-             LIMIT 1",
+            LOAD_REF_SQL,
             rusqlite::params![track, car_model],
             |r| {
                 Ok(CoachRef {
@@ -285,6 +270,20 @@ pub fn coach_ref_load(
     Ok(Some(re))
 }
 
+/// Références d'un autre build : périmées. Sans build connu des deux côtés, rien ne change.
+const MARK_STALE_SQL: &str = "UPDATE coach_ref SET kind = 'stale'
+         WHERE track = ?1 AND car_model = ?2 AND ?3 != ''
+           AND kind != 'stale' AND game_build != '' AND game_build != ?3";
+
+/// Référence servie au coach : fantôme, puis la plus rapide, une périmée en dernier recours.
+const LOAD_REF_SQL: &str = "SELECT id, track, car_model, car_class, kind, created_at, game_build,
+                    lap_time, step_m, n_points, meta_json, channels
+             FROM coach_ref
+             WHERE track = ?1 AND car_model = ?2
+             ORDER BY CASE kind WHEN 'ghost' THEN 0 WHEN 'stale' THEN 2 ELSE 1 END,
+                      lap_time ASC
+             LIMIT 1";
+
 /// Marque périmées (`stale`) les références d'un combo dont le build diffère.
 /// Renvoie le nombre de références rétrogradées.
 #[tauri::command]
@@ -296,42 +295,10 @@ pub fn coach_ref_mark_stale(
 ) -> Result<usize, AppError> {
     let conn = db::get_conn(&db)?;
     conn.execute(
-        "UPDATE coach_ref SET kind = 'stale'
-         WHERE track = ?1 AND car_model = ?2
-           AND kind != 'stale' AND game_build != '' AND game_build != ?3",
+        MARK_STALE_SQL,
         rusqlite::params![track, car_model, current_build],
     )
     .map_err(|e| AppError::Database(format!("coach_ref stale: {e}")))
-}
-
-/// Stats de dispersion par virage d'un combo (seuils adaptatifs 2σ).
-#[tauri::command]
-pub fn coach_stats_for_combo(
-    track: String,
-    car_model: String,
-    db: State<'_, DbState>,
-) -> Result<Vec<CoachCornerStats>, AppError> {
-    let conn = db::get_conn(&db)?;
-    let mut stmt = conn
-        .prepare(
-            "SELECT corner_uid, sigma_brake, sigma_vmin, sigma_dt, n_samples
-             FROM coach_stats WHERE track = ?1 AND car_model = ?2",
-        )
-        .map_err(|e| AppError::Database(format!("coach_stats prepare: {e}")))?;
-    let rows = stmt
-        .query_map(rusqlite::params![track, car_model], |r| {
-            Ok(CoachCornerStats {
-                corner_uid: r.get(0)?,
-                sigma_brake: r.get(1)?,
-                sigma_vmin: r.get(2)?,
-                sigma_dt: r.get(3)?,
-                n_samples: r.get(4)?,
-            })
-        })
-        .map_err(|e| AppError::Database(format!("coach_stats query: {e}")))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| AppError::Database(format!("coach_stats rows: {e}")))?;
-    Ok(rows)
 }
 
 /// Écrit le résumé d'une session (une ligne par virage travaillé) dans
@@ -436,48 +403,6 @@ pub fn coach_history_load(
     Ok(rows)
 }
 
-/// Upsert des stats de dispersion (le moteur envoie les σ mis à jour en EWMA).
-#[tauri::command]
-pub fn coach_stats_upsert(
-    track: String,
-    car_model: String,
-    stats: Vec<CoachCornerStats>,
-    db: State<'_, DbState>,
-) -> Result<(), AppError> {
-    let mut conn = db::get_conn(&db)?;
-    let tx = conn
-        .transaction()
-        .map_err(|e| AppError::Database(format!("coach_stats tx: {e}")))?;
-    let now = now_secs();
-    for s in &stats {
-        tx.execute(
-            "INSERT INTO coach_stats (track, car_model, corner_uid, sigma_brake,
-                                      sigma_vmin, sigma_dt, n_samples, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-             ON CONFLICT(track, car_model, corner_uid) DO UPDATE SET
-               sigma_brake = excluded.sigma_brake,
-               sigma_vmin  = excluded.sigma_vmin,
-               sigma_dt    = excluded.sigma_dt,
-               n_samples   = excluded.n_samples,
-               updated_at  = excluded.updated_at",
-            rusqlite::params![
-                track,
-                car_model,
-                s.corner_uid,
-                s.sigma_brake,
-                s.sigma_vmin,
-                s.sigma_dt,
-                s.n_samples,
-                now,
-            ],
-        )
-        .map_err(|e| AppError::Database(format!("coach_stats upsert: {e}")))?;
-    }
-    tx.commit()
-        .map_err(|e| AppError::Database(format!("coach_stats commit: {e}")))?;
-    Ok(())
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // Corpus d'enregistrement (COACH-LIVE-SPEC.md §14.1)
 // ═══════════════════════════════════════════════════════════════════════════
@@ -521,7 +446,37 @@ pub fn coach_save_corpus(
 
 #[cfg(test)]
 mod prune_tests {
-    use super::PRUNE_REFS_SQL;
+    use super::{LOAD_REF_SQL, MARK_STALE_SQL, PRUNE_REFS_SQL};
+
+    /// Audit du 28/12, A-7 : l'ancienne version du jeu, plus rapide, ne passe plus devant.
+    #[test]
+    fn reference_of_an_older_game_build_gives_way() {
+        let c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE coach_ref (id INTEGER PRIMARY KEY AUTOINCREMENT, track TEXT, car_model TEXT, car_class TEXT DEFAULT '',
+             kind TEXT DEFAULT 'best', created_at INTEGER DEFAULT 0, game_build TEXT, lap_time REAL, step_m REAL DEFAULT 4,
+             n_points INTEGER DEFAULT 0, meta_json TEXT DEFAULT '{}', channels BLOB DEFAULT x'');",
+        )
+        .unwrap();
+        let add = |car: &str, build: &str, t: f64| {
+            c.execute("INSERT INTO coach_ref (track, car_model, game_build, lap_time) VALUES ('spa', ?1, ?2, ?3)", rusqlite::params![car, build, t]).unwrap();
+        };
+        let served = |car: &str| -> (String, String) {
+            c.query_row(LOAD_REF_SQL, rusqlite::params!["spa", car], |r| Ok((r.get(6)?, r.get(4)?))).unwrap()
+        };
+        let mark = |car: &str, build: &str| c.execute(MARK_STALE_SQL, rusqlite::params!["spa", car, build]).unwrap();
+        add("a", "1.0", 118.0);
+        add("a", "1.1", 120.0);
+        add("b", "1.0", 118.0);
+        add("c", "", 118.0);
+        assert_eq!(served("a").0, "1.0", "le défaut : la plus rapide, version ignorée");
+        assert_eq!(mark("a", ""), 0, "version du jeu inconnue : rien n'est périmé");
+        assert_eq!(mark("a", "1.1"), 1);
+        assert_eq!(served("a"), ("1.1".into(), "best".into()));
+        assert_eq!(mark("b", "1.1"), 1);
+        assert_eq!(served("b"), ("1.0".into(), "stale".into()), "seule référence : servie, mais périmée");
+        assert_eq!(mark("c", "1.1"), 0, "référence sans version : gardée");
+    }
 
     #[test]
     fn rain_laps_do_not_evict_fastest_reference() {

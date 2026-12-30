@@ -473,7 +473,7 @@ function userIdeas(): void {
     "live.pitSayNewWet, live.pitSayAtFront, live.pitSayNewMedium, live.pitSayAtRear",
     "deux gommes : chacune avec ses roues",
   );
-  eq(cl(ch("TIRES:", "Aucun changement")), "Aucun changement", "pas de pneus : libellé du jeu, comme avant");
+  eq(cl(ch("TIRES:", "Aucun changement")), "live.pitSayTyresKeep", "pas de pneus : dit avec les mots de l'app (R-18)");
   for (const d of [frDict, enDict, esDict, deDict, itDict, ptDict] as unknown as { live: Record<string, string> }[])
     ok(["Front", "Rear", "Left", "Right", "FL", "FR", "RL", "RR"].every((k) => !!d.live[`pitSayAt${k}`]), "morceaux des roues traduits");
 

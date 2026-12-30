@@ -146,8 +146,9 @@ export function buildTyreInsights(data: LiveData, mean: TyreAverage | null = nul
     const off = temps.map((t, i) => t - (opt[i] as number));
     lines.push(
       `Versus the tyre's optimal temperature (game value ${(opt[0] as number).toFixed(0)}°C front / ${(opt[2] as number).toFixed(0)}°C rear): ` +
-        off.map((d, i) => `${W[i]} ${d >= 0 ? "+" : ""}${d.toFixed(0)}`).join(" · ") +
-        " °C.",
+        // Chaque écart porte son unité : une liste suivie d'un seul « °C » ne se convertissait pas (A-11).
+        off.map((d, i) => (Math.abs(d) < 0.5 ? `${W[i]} on target` : `${W[i]} ${Math.abs(d).toFixed(0)}°C ${d > 0 ? "above" : "below"}`)).join(" · ") +
+        ".",
     );
   }
 

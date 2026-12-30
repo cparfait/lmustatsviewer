@@ -126,7 +126,7 @@ export interface DiagConfig {
   /**
    * Mode de la réf dense (§3.3) — défaut `fresh`. `fresh` : cible dense (best/ghost),
    * mais un écart n'est retenu que s'il est **aussi** confirmé sur la réf courte
-   * (« sur les deux réfs »). `indicative` : réf dense périmée → cible **courte**
+   * (« sur les deux réfs »), ou s'il coûte assez de temps à lui seul (`lossAlone`). `indicative` : réf dense périmée → cible **courte**
    * uniquement, deltas relatifs (« que d'habitude »), jamais de chiffre absolu.
    */
   refMode?: RefMode;
@@ -333,6 +333,17 @@ function paceCosts(m: CornerMeasurement, cs: CornerDiagState, cfg: DiagConfig, m
   return m.dtVsRef > sorted[sorted.length >> 1] - PACE_LOSS_S;
 }
 
+/**
+ * La perte face à la réf dense suffit-elle à elle seule ? Une erreur refaite à chaque tour
+ * devient « l'habitude » du pilote : la réf courte ne la confirmait plus et le coach se
+ * taisait (audit du 28/12, A-4). Seuil : le plancher de temps du niveau (0,4 / 0,15 / 0,1 s),
+ * élargi sur pneus usés. Le même à l'extinction : sous ce seuil, l'habitude redevient tolérée.
+ */
+function lossAlone(m: CornerMeasurement, cfg: DiagConfig): boolean {
+  const wear = m.ctx.minWear < WEAR_WIDEN_PCT ? WEAR_WIDEN_FACTOR : 1;
+  return m.dtVsRef != null && m.dtVsRef >= DT_FLOOR[cfg.level] * wear;
+}
+
 /** Dépassements de *pace* de la mesure `m` vs les cibles `tg`, aux seuils `thr`. */
 function paceHits(
   m: CornerMeasurement,
@@ -379,7 +390,8 @@ function pedalHits(m: CornerMeasurement, cfg: DiagConfig, mult: number): Partial
  * (§3.3) :
  *  - **`fresh`** : cible = réf dense, mais un écart de pace n'est retenu que s'il est
  *    **aussi** confirmé sur la réf courte quand elle existe (« sur les deux réfs ») —
- *    tue le bruit et les trajectoires ponctuelles. Sans réf courte encore : dense seule.
+ *    tue le bruit et les trajectoires ponctuelles. Sans réf courte encore, ou si la perte
+ *    dépasse le seuil du niveau (`lossAlone`, erreur constante) : dense seule.
  *  - **`indicative`** : réf dense périmée → cible = réf **courte** seule (deltas
  *    relatifs). Sans réf courte : aucun verdict de pace (on préfère se taire, §15).
  * Le binaire et la constance sont indépendants de la cible.
@@ -400,7 +412,7 @@ function combinedHits(
   let pace: Partial<Record<PaceCode, boolean>>;
   if ((cfg.refMode ?? "fresh") === "fresh") {
     const dense = paceHits(m, cfg, thr, denseTargets(m));
-    if (short) {
+    if (short && !lossAlone(m, cfg)) {
       const s = paceHits(m, cfg, thr, short);
       pace = {};
       for (const k of PACE_CODES) pace[k] = !!dense[k] && !!s[k];

@@ -11,7 +11,7 @@ import { energyLaps, energyPerLap } from "@/lib/engineer/liveRange";
 import { useAppStore } from "@/stores/app";
 import { formatTime } from "../../utils";
 import { lapsBehindLeader } from "@/lib/strategy";
-import { computeStrategy, strategyToText } from "../../strategy";
+import { computeStrategy, fuelRangeLaps, strategyToText } from "../../strategy";
 import { buildTyreInsights } from "../insights";
 import { playerClassPosition, gapBetween } from "../../livePosition";
 import type { LiveData, LiveStanding } from "../../api";
@@ -53,6 +53,33 @@ function tyreTempValid(c: number): boolean {
   return isFinite(c) && c > -50 && c < 250;
 }
 
+/**
+ * Dernier tour contre le meilleur. `lap_delta` du jeu est l'écart du tour EN COURS : il ne
+ * peut pas servir ici (audit du 28/12, A-8).
+ */
+function lastVsBest(last: number, best: number): string {
+  if (!(last > 0) || !(best > 0)) return "";
+  const d = last - best;
+  return Math.abs(d) < 0.0005 ? " (equal to your best)" : ` (${d > 0 ? "+" : ""}${d.toFixed(3)}s vs best)`;
+}
+
+/**
+ * Autonomie en énergie et en essence, et la ressource qui limite (A-13) : les consignes
+ * supposaient que c'était toujours l'énergie virtuelle.
+ */
+function stintRangeLine(data: LiveData): string {
+  const energy = energyLaps(data);
+  const strat = computeStrategy(data.session, data.player, data.telemetry, lapsBehindLeader(data), data.standings);
+  const measured = data.telemetry?.fuel_laps_remaining ?? 0;
+  const fuel = measured > 0 ? measured : strat ? fuelRangeLaps(strat) : null;
+  const laps = (v: number | null, what: string) => (v != null && v > 0 ? `~${v.toFixed(1)} laps on ${what}` : `${what} range not measured yet`);
+  const limit =
+    energy == null || fuel == null || !(fuel > 0)
+      ? "not known yet, do not name one"
+      : energy < fuel ? "VIRTUAL ENERGY" : "FUEL";
+  return `Stint range: ${laps(energy, "virtual energy")}, ${laps(fuel, "fuel")} — limiting resource: ${limit}`;
+}
+
 export function buildLiveContext(data: LiveData): string {
   if (!data.connected) return "Live: not connected to the game (no session running).";
 
@@ -82,8 +109,8 @@ export function buildLiveContext(data: LiveData): string {
     const pos = cp?.multiclass
       ? `Class position: P${cp.classPos}/${cp.classCount} in ${me?.vehicle_class || "your class"} (overall P${cp.overall}/${cp.total} — multi-class session, other classes are not direct rivals)`
       : `Position: P${p.position}${s ? `/${s.num_vehicles}` : ""}`;
-    lines.push(`${pos} · Lap ${p.total_laps} · Pit stops: ${p.num_pitstops} · Penalties: ${p.num_penalties}`);
-    lines.push(`Last lap: ${formatTime(p.last_lap_time)} (delta ${n(p.lap_delta, 3, "s")} vs best) · Best: ${formatTime(p.best_lap_time)}`);
+    lines.push(`${pos} · ${p.total_laps} laps completed${me?.in_pits ? "" : ` (now on lap ${p.total_laps + 1})`} · Pit stops: ${p.num_pitstops} · Penalties: ${p.num_penalties}`);
+    lines.push(`Last lap: ${formatTime(p.last_lap_time)}${lastVsBest(p.last_lap_time, p.best_lap_time)} · Best: ${formatTime(p.best_lap_time)}`);
     if (p.last_sectors) {
       const ls = p.last_sectors;
       lines.push(
@@ -228,6 +255,7 @@ export function buildLiveContext(data: LiveData): string {
         ` · Regen: ${n(e.regen, 0, " kW")}` +
         ` · Hybrid: ${BOOST[e.boost_state] ?? "?"}`,
     );
+    lines.push(stintRangeLine(data));
   }
 
   // Limites de piste (si la session les sanctionne) — le coach peut alerter.

@@ -178,11 +178,14 @@ export interface RaceStopSource {
   lossS: number;
   laneLossS: number | null;
 }
-let raceStopSource: () => RaceStopSource | null = () => null;
+let raceStopSource: (d: LiveData) => RaceStopSource | null = () => null;
 let energySource: (d: LiveData) => number | null = (d) => officialEnergyPerLap(d.rest);
 
-/** Branché par le store (il ne peut pas être importé ici : cycle d'imports). */
-export function setRaceStopSource(f: () => RaceStopSource | null): void {
+/**
+ * Branché par le store (il ne peut pas être importé ici : cycle d'imports), et par les
+ * overlays, où le store n'est pas chargé (`usePitLossSetting.ts`).
+ */
+export function setRaceStopSource(f: (d: LiveData) => RaceStopSource | null): void {
   raceStopSource = f;
 }
 /** Branché par l'ingénieur : conso d'énergie mesurée à la ligne. */
@@ -192,7 +195,7 @@ export function setEnergySource(f: (d: LiveData) => number | null): void {
 
 /** Arrêts à venir du joueur : perte, autonomie et relais à plein (essence et énergie). */
 export function raceStops(d: LiveData): RaceStops | null {
-  const src = raceStopSource();
+  const src = raceStopSource(d);
   const tel = d.telemetry;
   if (!src || !tel || !(tel.fuel_consumption > 0)) return null;
   const perE = energySource(d);
@@ -201,8 +204,11 @@ export function raceStops(d: LiveData): RaceStops | null {
   const hasEnergy = !!perE && perE > 0 && ve > 0;
   const range = min(tel.fuel_laps_remaining, hasEnergy ? ve / perE : 0);
   const stint = min(tel.fuel_capacity > 0 ? tel.fuel_capacity / tel.fuel_consumption : 0, hasEnergy ? 1 / perE : 0);
-  const loss = effectivePitLoss(d, src.lossS, src.laneLossS);
-  return range > 0 && stint >= 1 && loss > 0 ? { loss_s: loss, range_laps: range, stint_laps: stint } : null;
+  // Le menu ne vaut que pour le prochain arrêt : « tout réparer » ne se refait pas à chaque
+  // arrêt (audit du 28/12, C-4). Un arrêt type coûte au moins le temps de voie.
+  const loss = Math.max(src.lossS, src.laneLossS ?? 0);
+  const next = effectivePitLoss(d, loss, src.laneLossS);
+  return range > 0 && stint >= 1 && loss > 0 ? { loss_s: loss, next_loss_s: next, range_laps: range, stint_laps: stint } : null;
 }
 
 const forecastWatch = new ForecastWatch();

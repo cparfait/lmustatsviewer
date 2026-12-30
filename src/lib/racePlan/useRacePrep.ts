@@ -7,7 +7,8 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { config, isTauri, live, type LiveData } from "@/lib/api";
-import { useAppStore } from "@/stores/app";
+import { pitLossMapsOf, useAppStore } from "@/stores/app";
+import { measuredPitLoss } from "@/lib/storedPitLoss";
 import { engineer } from "@/lib/engineer/state";
 import { TyreWearTracker, wheelWear } from "@/lib/engineer/tyres";
 import { energyPerLap } from "@/lib/engineer/answers";
@@ -101,7 +102,7 @@ export function useRacePrep(): void {
         const store = usePrepStore.getState();
         const state = store.byCombo[combo] ?? emptyPrep();
         const cls = me.vehicle_class;
-        const pitLoss = useAppStore.getState().pitLossByCombo[combo];
+        const pitLoss = measuredPitLoss(pitLossMapsOf(useAppStore.getState()), combo) ?? undefined;
         const next = tracker.push(d, state, {
           pitLossKnown: pitLoss != null,
           warmupKnown: engineer.warmup.median(cls) != null || engineer.warmupPrior[`${track}::${cls}`] != null,

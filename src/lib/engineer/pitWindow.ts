@@ -84,7 +84,7 @@ export function stopsNeeded(
   return Math.max(1, Math.ceil((sessionLapsLeft - first) / perStint - 1e-9));
 }
 
-export type PitWindowEvent = "open" | "closing" | "box" | "planned";
+export type PitWindowEvent = "open" | "closing" | "box" | "planned" | "boxClosed";
 
 // Néerlandais, polonais et russe (latinisé) compris : le tour était perdu dans ces langues.
 const LAP_WORD = "(?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?|ronden?|rondes|toer(?:en)?|okrazen\\w*|krug\\w*)";
@@ -178,6 +178,11 @@ export function plannedPitLap(norm: string, completedLaps: number): number | nul
 export class PitWindowTracker {
   private stint = -1;
   private said = { open: false, closing: false, box: false };
+  /** Tour du dernier « box, box », et nombre de fois où il a été dit dans ce relais. */
+  private boxLap = -1;
+  private boxCount = 0;
+  /** « Stands fermés » déjà dit pour cette fermeture. */
+  private closedSaid = false;
   private ackUntil = -1;
   private stayOutUntil = -1;
   /** Tour d'arrêt annoncé par le pilote (« je rentre au tour 17 »), ou -1. */
@@ -189,6 +194,9 @@ export class PitWindowTracker {
     this.plannedSaid = false;
     this.stint = -1;
     this.said = { open: false, closing: false, box: false };
+    this.boxLap = -1;
+    this.boxCount = 0;
+    this.closedSaid = false;
     this.ackUntil = -1;
     this.stayOutUntil = -1;
   }
@@ -220,21 +228,30 @@ export class PitWindowTracker {
   /** Le pilote reste dehors : rappels tus, puis ré-armés. */
   stayOut(lap: number): void {
     this.stayOutUntil = lap + STAYOUT_SILENCE_LAPS;
+    this.plannedLap = -1;
     this.said.closing = false;
   }
 
-  update(info: PitWindowInfo | null, lap: number, pitstops: number, inPits: boolean): PitWindowEvent[] {
+  /**
+   * `pitsClosed` : voie des stands fermée (neutralisation). « Box » n'y est jamais dit :
+   * « stands fermés » une fois, puis l'appel normal dès l'ouverture.
+   */
+  update(info: PitWindowInfo | null, lap: number, pitstops: number, inPits: boolean, pitsClosed = false): PitWindowEvent[] {
     if (pitstops !== this.stint) {
       this.stint = pitstops;
       this.said = { open: false, closing: false, box: false };
+      this.boxLap = -1;
+      this.boxCount = 0;
       // Arrêt fait (ou nouveau relais) : le tour prévu est oublié.
       this.plannedLap = -1;
     }
+    if (!pitsClosed) this.closedSaid = false;
     if (inPits) return [];
     // Tour prévu passé sans arrêt : oublié, les rappels de fenêtre reprennent.
     if (this.plannedLap > 0 && lap > this.plannedLap) this.plannedLap = -1;
     // Tour prévu : on entre dans le tour annoncé (`lap` = tours bouclés).
     if (this.plannedLap > 0 && !this.plannedSaid && lap >= this.plannedLap - 1) {
+      if (pitsClosed) return this.sayClosed();
       this.plannedSaid = true;
       return ["planned"];
     }
@@ -242,8 +259,12 @@ export class PitWindowTracker {
     // Passages de ligne avant `lastLap` (tour en cours compris) : 1 = ce tour est le dernier.
     const margin = info.lastLap - lap;
     if (margin <= 1) {
-      if (this.said.box) return [];
+      // Redit une fois par tour tant que la voiture n'est pas rentrée, sauf « je reste dehors ».
+      if (this.said.box && (lap <= this.boxLap || this.boxCount >= BOX_CALLS_MAX || lap < this.stayOutUntil)) return [];
+      if (pitsClosed) return this.sayClosed();
       this.said.box = true;
+      this.boxLap = lap;
+      this.boxCount++;
       return ["box"];
     }
     if (lap < this.ackUntil || lap < this.stayOutUntil) return [];
@@ -259,13 +280,23 @@ export class PitWindowTracker {
     }
     return [];
   }
+
+  private sayClosed(): PitWindowEvent[] {
+    if (this.closedSaid) return [];
+    this.closedSaid = true;
+    return ["boxClosed"];
+  }
 }
 
+/** « Box, box » par relais, au plus. */
+const BOX_CALLS_MAX = 3;
+
 /**
- * Autonomie en énergie virtuelle, mesurée à la ligne : consommation moyenne des derniers
- * tours **au vert** (fraction/tour). Un tour touché par une neutralisation consomme bien
+ * Autonomie en énergie virtuelle, mesurée à la ligne : consommation médiane des 5 derniers
+ * tours **au vert** (fraction/tour), comme l'essence : un tour en économie ne la fausse pas. Un tour touché par une neutralisation consomme bien
  * moins : il ne compte pas, la conso au vert d'avant reste (audit 2026-12-22, C-02). Un
- * bond vers le haut (ravitaillement) repart de zéro.
+ * tour passé par les stands ne compte pas (même +4 % ajoutés fausseraient la mesure) ; un bond
+ * vers le haut hors des stands repart de zéro.
  */
 export class EnergyTracker {
   /** Dernier niveau relevé à la ligne. */
@@ -280,12 +311,12 @@ export class EnergyTracker {
     this.caution = [];
   }
 
-  /** Tour bouclé : énergie virtuelle restante (0-1) ; `neutralised` = FCY ou voiture de sécurité pendant le tour. */
-  push(ve: number, neutralised = false): void {
+  /** Tour bouclé : énergie virtuelle restante (0-1) ; `neutralised` = FCY ou voiture de sécurité pendant le tour ; `pitted` = passé par les stands. */
+  push(ve: number, neutralised = false, pitted = false): void {
     if (!(ve > 0)) return;
     const last = this.level;
     this.level = ve;
-    if (last == null) return;
+    if (last == null || pitted) return;
     if (ve > last + 0.02) {
       this.green = [];
       this.caution = [];
@@ -293,17 +324,17 @@ export class EnergyTracker {
     }
     const list = neutralised ? this.caution : this.green;
     list.push(last - ve);
-    if (list.length > 3) list.shift();
+    if (list.length > ENERGY_LAPS) list.shift();
   }
 
-  /** Consommation moyenne au vert (fraction/tour), ou null (moins de 2 tours mesurés). */
+  /** Consommation médiane au vert (fraction/tour), ou null (moins de 2 tours mesurés). */
   perLap(): number | null {
-    return meanUse(this.green);
+    return medianUse(this.green);
   }
 
   /** Idem sous neutralisation. */
   cautionPerLap(): number | null {
-    return meanUse(this.caution);
+    return medianUse(this.caution);
   }
 
   lapsRemaining(ve: number): number | null {
@@ -312,10 +343,15 @@ export class EnergyTracker {
   }
 }
 
-function meanUse(xs: number[]): number | null {
+/** Tours gardés pour la consommation d'énergie. */
+const ENERGY_LAPS = 5;
+
+function medianUse(xs: number[]): number | null {
   if (xs.length < 2) return null;
-  const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
-  return mean > 0.001 ? mean : null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  const mid = s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  return mid > 0.001 ? mid : null;
 }
 
 /** En dessous (tours), l'autonomie gagnée sous neutralisation ne vaut pas une annonce. */

@@ -1004,11 +1004,8 @@ pub async fn get_telemetry_channels(
 
     // Plage temporelle : tour sélectionné ou session entière.
     let (t_start, t_end) = if let Some(lap_num) = lap {
-        let laps = segment_laps(&conn, &tables, t0, t_end_all);
-        laps.iter()
-            .find(|l| l.lap == lap_num)
-            .map(|l| (l.start_time, l.end_time))
-            .unwrap_or((t0, t_end_all))
+        // Tour absent : erreur, jamais la séance entière prise pour un tour (audit du 28/12, C-8).
+        super::motec_export::lap_bounds(&segment_laps(&conn, &tables, t0, t_end_all), lap_num)?
     } else {
         (t0, t_end_all)
     };

@@ -265,6 +265,22 @@ export function fullStintLaps(fuelLaps: number | null, energyPerLap: number | nu
   return energyLaps ?? fuelLaps;
 }
 
+/**
+ * Tours **entiers** d'un relais à plein. Tolérant à l'arrondi : 110 L à 2,2 L/tour donnent
+ * 49,99999 en machine, soit 50 tours et non 49 (audit du 28/12, C-8).
+ */
+export function wholeStintLaps(fuelLaps: number | null, energyPerLap: number | null): number | null {
+  const l = fullStintLaps(fuelLaps, energyPerLap);
+  const n = l != null ? Math.floor(l + 1e-9) : 0;
+  return n >= 1 ? n : null;
+}
+
+/** Rang de l'arrêt du plan à proposer après `done` arrêts ; null si tous sont faits. */
+export function nextPlannedStop(done: number | null, count: number): number | null {
+  const i = done ?? 0;
+  return i < count ? i : null;
+}
+
 /** « 2:05 » (h:mm) d'une durée. */
 export function hm(s: number): string {
   const m = Math.round(s / 60);

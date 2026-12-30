@@ -1,76 +1,73 @@
 /**
- * Perte au stand vue depuis une fenêtre d'overlay (contexte séparé de l'app) :
- * relue dans la configuration (perte et temps de voie mesurés par combo, sinon celle
- * des courses passées, sinon celle de la communauté, sinon la perte réglée), puis complétée par la durée d'arrêt prévue par le jeu.
+ * Perte au stand vue depuis une fenêtre d'overlay (contexte séparé de l'app, où le store
+ * n'est pas chargé) : relue dans la configuration avec la même règle que l'app
+ * (`storedPitLoss`), puis complétée par la durée d'arrêt prévue par le jeu.
+ *
+ * `useOverlayPitLossSource` branche aussi le compte des arrêts à venir (`race_stops`, D-109) :
+ * sans lui, les overlays comptaient 25 s par arrêt quel que soit le circuit (audit du 28/12, C-3).
  */
 
 import { useEffect, useState } from "react";
 import type { LiveData } from "@/lib/api";
-import { appSetting } from "@/lib/widgetLink";
-import { effectivePitLoss } from "@/lib/lmuRest";
+import { appSetting, onAppEvent } from "@/lib/widgetLink";
+import { effectivePitLoss, setRaceStopSource } from "@/lib/lmuRest";
+import { PIT_LOSS_EVENT, PIT_LOSS_KEYS, pitCombo, pitLossMaps, storedPitLoss, wetForPit, type PitLossMaps } from "@/lib/storedPitLoss";
 
-interface PitLossConfig {
-  seconds: number;
-  byCombo: Record<string, number>;
-  /** Perte tirée des courses passées, si aucune mesure directe. */
-  historyByCombo: Record<string, number>;
-  /** Perte de la communauté (D-93), sans mesure ni historique. */
-  communityByCombo: Record<string, number>;
-  communityLaneByCombo: Record<string, number>;
-  laneByCombo: Record<string, number>;
-}
-
-const DEFAULT: PitLossConfig = { seconds: 25, byCombo: {}, historyByCombo: {}, communityByCombo: {}, communityLaneByCombo: {}, laneByCombo: {} };
 /** Relecture périodique : la perte mesurée change après un arrêt. */
 const REFRESH_MS = 20_000;
 
-function parseMap(raw: string | null): Record<string, number> {
-  try {
-    const m = JSON.parse(raw || "{}");
-    return m && typeof m === "object" ? (m as Record<string, number>) : {};
-  } catch {
-    return {};
-  }
+/** Valeurs partagées par toute la fenêtre (une seule relecture, quel que soit le nombre de widgets). */
+let maps: PitLossMaps = pitLossMaps(() => null);
+const listeners = new Set<() => void>();
+let stopReading: (() => void) | null = null;
+
+async function read(): Promise<void> {
+  const raw = await Promise.all(PIT_LOSS_KEYS.map((k) => appSetting(k)));
+  maps = pitLossMaps((k) => raw[PIT_LOSS_KEYS.indexOf(k)]);
+  listeners.forEach((cb) => cb());
 }
 
-/** Clé combo identique à celle du suivi de perte (`usePitLoss`). */
-export function pitCombo(data: LiveData): string {
-  const me = data.standings.find((s) => s.is_player);
-  const track = data.session?.track ?? "";
-  const car = me?.vehicle_name || data.player?.vehicle || "";
-  return track && car ? `${track}::${car}` : "";
+/** Perte d'un arrêt type et temps de voie du combo affiché. */
+export const overlayPitLoss = (d: LiveData) => storedPitLoss(maps, pitCombo(d), wetForPit(d));
+
+function subscribe(cb: () => void): () => void {
+  listeners.add(cb);
+  if (!stopReading) {
+    const load = () => void read().catch(() => {});
+    load();
+    const id = setInterval(load, REFRESH_MS);
+    const off = onAppEvent(PIT_LOSS_EVENT, load);
+    stopReading = () => {
+      clearInterval(id);
+      void off.then((f) => f()).catch(() => {});
+    };
+  }
+  return () => {
+    listeners.delete(cb);
+    if (!listeners.size) {
+      stopReading?.();
+      stopReading = null;
+    }
+  };
+}
+
+/** Branche le compte des arrêts à venir sur la perte du circuit ; renvoie de quoi arrêter la relecture. */
+export function startOverlayPitLoss(onRead: () => void = () => {}): () => void {
+  setRaceStopSource((d) => {
+    const { loss, lane } = overlayPitLoss(d);
+    return { lossS: loss, laneLossS: lane };
+  });
+  return subscribe(onRead);
+}
+
+/** À monter dans toute fenêtre d'overlay ou page de widget (jamais dans l'app : son store fait foi). */
+export function useOverlayPitLossSource(): void {
+  useEffect(() => startOverlayPitLoss(), []);
 }
 
 export function usePitLossSetting(data: LiveData, sample = false): { loss: number; lane: number | null } {
-  const [cfg, setCfg] = useState<PitLossConfig>(DEFAULT);
-  useEffect(() => {
-    if (sample) return;
-    let alive = true;
-    const load = () =>
-      void Promise.all([
-        appSetting("pit_loss_seconds"),
-        appSetting("pit_loss_map"),
-        appSetting("pit_lane_loss_map"),
-        appSetting("pit_loss_history_map"),
-        appSetting("pit_loss_community_map"),
-        appSetting("pit_lane_community_map"),
-      ])
-        .then(([s, m, l, h, c, cl]) => {
-          if (!alive) return;
-          const n = Number(s);
-          setCfg({ seconds: n > 0 ? n : 25, byCombo: parseMap(m), historyByCombo: parseMap(h), communityByCombo: parseMap(c), communityLaneByCombo: parseMap(cl), laneByCombo: parseMap(l) });
-        })
-        .catch(() => {});
-    load();
-    const id = setInterval(load, REFRESH_MS);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [sample]);
-  const combo = pitCombo(data);
-  const stored = (combo && (cfg.byCombo[combo] || cfg.historyByCombo[combo] || cfg.communityByCombo[combo])) || cfg.seconds;
-  const own = combo && (cfg.byCombo[combo] || cfg.historyByCombo[combo]);
-  const lane = combo ? (cfg.laneByCombo[combo] ?? (own ? null : cfg.communityLaneByCombo[combo]) ?? null) : null;
-  return { loss: effectivePitLoss(data, stored, lane), lane };
+  const [, refresh] = useState(0);
+  useEffect(() => (sample ? undefined : subscribe(() => refresh((n) => n + 1))), [sample]);
+  const { loss, lane } = storedPitLoss(sample ? pitLossMaps(() => null) : maps, pitCombo(data), wetForPit(data));
+  return { loss: effectivePitLoss(data, loss, lane), lane };
 }

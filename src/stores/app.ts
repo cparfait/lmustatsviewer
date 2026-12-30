@@ -24,6 +24,7 @@ import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, MAX_BEE
 import { MAX_AMBIENCE_VOLUME } from "@/lib/pitAmbience";
 import { resetRecordsDigestCache } from "@/lib/ai/context/records-context";
 import { setRaceStopSource } from "@/lib/lmuRest";
+import { addStops, parsePitMap, pitLossMaps, storedPitLoss, type PitLossMaps } from "@/lib/storedPitLoss";
 import { setFreeFallbackSource } from "@/lib/ai/freeFallback";
 import { getProvider } from "@/lib/ai/providers";
 import { coachWasUsed, hasKnownRegieDevice, optInDefault } from "@/lib/optInDefaults";
@@ -215,6 +216,8 @@ interface AppState {
   pitLossManual: number | null;
   /** Pertes au stand **mesurées** par combo `track::car` (T13 #152) — persistées. */
   pitLossByCombo: Record<string, number>;
+  /** Derniers arrêts mesurés par combo (s), dont `pitLossByCombo` est la médiane — persistés. */
+  pitLossRecentByCombo: Record<string, number[]>;
   /** Perte au stand tirée des courses passées (tracé × classe), par combo : point de
    *  départ tant qu'aucun arrêt n'est mesuré en direct (D-92). */
   pitLossHistoryByCombo: Record<string, number>;
@@ -482,7 +485,6 @@ interface AppState {
   setCoachDrill: (v: boolean) => Promise<void>;
   setCoachStint: (v: boolean) => Promise<void>;
   setCoachRisk: (v: boolean) => Promise<void>;
-  setVoiceUri: (lang: string, v: string) => Promise<void>;
   setPiperVoice: (lang: string, id: string) => Promise<void>;
   setPiperSpeaker: (lang: string, speaker: number) => Promise<void>;
   setVoiceRate: (v: number) => Promise<void>;
@@ -495,16 +497,15 @@ interface AppState {
     accel: string,
   ) => Promise<void>;
   setSpotterPttMode: (mode: "hold" | "toggle") => Promise<void>;
-  setPitLossSeconds: (v: number) => Promise<void>;
-  /** Enregistre une perte au stand mesurée (T13 #152) pour un combo + l'applique
-   *  (perte totale `null` : arrêt hors norme, seul le temps de voie est gardé). */
-  recordPitLoss: (combo: string, seconds: number | null, laneSeconds?: number | null) => Promise<void>;
+  /** Enregistre les pertes mesurées de vrais arrêts (T13 #152) pour une clé de combo
+   *  (`pitLossKey`) + les applique : médiane des derniers arrêts. Liste vide : simple passage
+   *  ou arrêt hors norme, seul le temps de voie est gardé. */
+  recordPitLoss: (key: string, totals: number[], laneSeconds?: number | null) => Promise<void>;
   /** Garde la perte tirée de l'historique pour un combo, appliquée sans mesure directe. */
   recordHistoryPitLoss: (combo: string, seconds: number) => Promise<void>;
   recordCommunityPitLoss: (combo: string, seconds: number | null, laneSeconds: number | null) => Promise<void>;
-  /** Applique la perte mesurée d'un combo à `pitLossSeconds` si connue (T13 #152). */
-  applyPitLossForCombo: (combo: string) => void;
-  setFuelReserveLaps: (v: number) => Promise<void>;
+  /** Applique la perte connue d'un combo à `pitLossSeconds` (T13 #152) ; `wet` : piste mouillée. */
+  applyPitLossForCombo: (combo: string, wet?: boolean) => void;
   setRadioMode: (m: "full" | "engineer") => Promise<void>;
   setLocalAnswers: (v: boolean) => Promise<void>;
   setAiVoiceRadioPrompt: (v: boolean) => Promise<void>;
@@ -589,6 +590,44 @@ function withRounding<T extends { roundedNumbers: boolean }>(x: T): T {
   return x;
 }
 
+/** Combo roulé en ce moment et état de la piste : la perte appliquée en dépend. */
+let pitNow: { combo: string; wet: boolean } | null = null;
+
+/** Valeurs de perte au stand lues dans la configuration → champs du store. */
+function pitLossState(m: PitLossMaps) {
+  return {
+    pitLossManual: m.manual,
+    pitLossByCombo: m.byCombo,
+    pitLossHistoryByCombo: m.historyByCombo,
+    pitLossCommunityByCombo: m.communityByCombo,
+    pitLaneLossByCombo: m.laneByCombo,
+    pitLaneCommunityByCombo: m.communityLaneByCombo,
+  };
+}
+
+/** Champs du store → valeurs de perte au stand. */
+export function pitLossMapsOf(s: ReturnType<typeof pitLossState>): PitLossMaps {
+  return {
+    manual: s.pitLossManual,
+    byCombo: s.pitLossByCombo,
+    historyByCombo: s.pitLossHistoryByCombo,
+    communityByCombo: s.pitLossCommunityByCombo,
+    laneByCombo: s.pitLaneLossByCombo,
+    communityLaneByCombo: s.pitLaneCommunityByCombo,
+  };
+}
+
+/**
+ * Perte et temps de voie du combo roulé (`storedPitLoss`, la règle des overlays aussi).
+ * Rien de connu : la valeur saisie à la main, sinon 25 s, jamais la perte mesurée sur le
+ * circuit précédent (audit 2026-12-19, C-11).
+ */
+function applyPitLoss(get: () => AppState, set: (s: Partial<AppState>) => void): void {
+  if (!pitNow) return;
+  const { loss, lane } = storedPitLoss(pitLossMapsOf(get()), pitNow.combo, pitNow.wet);
+  set({ pitLossSeconds: loss, pitLaneLoss: lane });
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   configLoaded: false,
   isConfigured: false,
@@ -644,6 +683,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   pitLossSeconds: 25,
   pitLossManual: null,
   pitLossByCombo: {},
+  pitLossRecentByCombo: {},
   pitLossHistoryByCombo: {},
   pitLossCommunityByCombo: {},
   pitLaneCommunityByCombo: {},
@@ -963,47 +1003,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       overlayToggleKey: cfg.overlay_toggle_key || "",
       spotterPttMode: cfg.spotter_ptt_mode === "toggle" ? "toggle" : "hold",
       pitLossSeconds: Number(cfg.pit_loss_seconds) > 0 ? Number(cfg.pit_loss_seconds) : 25,
-      pitLossManual: Number(cfg.pit_loss_manual) > 0 ? Number(cfg.pit_loss_manual) : null,
-      pitLossByCombo: ((): Record<string, number> => {
-        try {
-          const m = JSON.parse(cfg.pit_loss_map || "{}");
-          return m && typeof m === "object" ? (m as Record<string, number>) : {};
-        } catch {
-          return {};
-        }
-      })(),
-      pitLossHistoryByCombo: ((): Record<string, number> => {
-        try {
-          const m = JSON.parse(cfg.pit_loss_history_map || "{}");
-          return m && typeof m === "object" ? (m as Record<string, number>) : {};
-        } catch {
-          return {};
-        }
-      })(),
-      pitLossCommunityByCombo: ((): Record<string, number> => {
-        try {
-          const m = JSON.parse(cfg.pit_loss_community_map || "{}");
-          return m && typeof m === "object" ? (m as Record<string, number>) : {};
-        } catch {
-          return {};
-        }
-      })(),
-      pitLaneCommunityByCombo: ((): Record<string, number> => {
-        try {
-          const m = JSON.parse(cfg.pit_lane_community_map || "{}");
-          return m && typeof m === "object" ? (m as Record<string, number>) : {};
-        } catch {
-          return {};
-        }
-      })(),
-      pitLaneLossByCombo: ((): Record<string, number> => {
-        try {
-          const m = JSON.parse(cfg.pit_lane_loss_map || "{}");
-          return m && typeof m === "object" ? (m as Record<string, number>) : {};
-        } catch {
-          return {};
-        }
-      })(),
+      ...pitLossState(pitLossMaps((k) => cfg[k])),
+      pitLossRecentByCombo: parsePitMap(cfg.pit_loss_recent_map) as unknown as Record<string, number[]>,
       fuelReserveLaps: Number.isFinite(Number(cfg.fuel_reserve_laps)) && Number(cfg.fuel_reserve_laps) >= 0
         ? Number(cfg.fuel_reserve_laps)
         : 1,
@@ -1366,16 +1367,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ coachRisk: v });
   },
 
-  setVoiceUri: async (lang, v) => {
-    const code = (lang || "fr").slice(0, 2).toLowerCase();
-    const map = { ...get().voiceUriByLang };
-    if (v) map[code] = v;
-    else delete map[code];
-    configureVoice({ voiceByLang: map });
-    await config.set("voice_uri", JSON.stringify(map));
-    set({ voiceUriByLang: map });
-  },
-
   setPiperVoice: async (lang, id) => {
     const code = (lang || "fr").slice(0, 2).toLowerCase();
     const map = { ...get().piperVoiceByLang };
@@ -1455,28 +1446,25 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ spotterPttMode: mode });
   },
 
-  setPitLossSeconds: async (v) => {
-    const n = Number.isFinite(v) && v > 0 ? Math.round(v) : 25;
-    await config.set("pit_loss_seconds", String(n));
-    // Gardée à part : c'est elle, et non 25 s, qui sert sur un combo sans mesure (revue 2026-12-19).
-    await config.set("pit_loss_manual", String(n));
-    set({ pitLossSeconds: n, pitLossManual: n });
-  },
-
-  recordPitLoss: async (combo, seconds, laneSeconds) => {
-    if (seconds != null && seconds > 0) {
-      const n = Math.round(seconds);
-      const map = { ...get().pitLossByCombo, [combo]: n };
-      await config.set("pit_loss_map", JSON.stringify(map));
-      await config.set("pit_loss_seconds", String(n));
-      set({ pitLossByCombo: map, pitLossSeconds: n });
+  recordPitLoss: async (key, totals, laneSeconds) => {
+    if (totals.length) {
+      const { recent, loss } = addStops(get().pitLossRecentByCombo[key], totals);
+      if (loss != null) {
+        const map = { ...get().pitLossByCombo, [key]: loss };
+        const recents = { ...get().pitLossRecentByCombo, [key]: recent };
+        await config.set("pit_loss_map", JSON.stringify(map));
+        await config.set("pit_loss_recent_map", JSON.stringify(recents));
+        await config.set("pit_loss_seconds", String(loss));
+        set({ pitLossByCombo: map, pitLossRecentByCombo: recents });
+      }
     }
     if (laneSeconds != null && laneSeconds > 0) {
       const lane = Math.round(laneSeconds * 10) / 10;
-      const lanes = { ...get().pitLaneLossByCombo, [combo]: lane };
+      const lanes = { ...get().pitLaneLossByCombo, [key]: lane };
       await config.set("pit_lane_loss_map", JSON.stringify(lanes));
-      set({ pitLaneLossByCombo: lanes, pitLaneLoss: lane });
+      set({ pitLaneLossByCombo: lanes });
     }
+    applyPitLoss(get, set);
   },
 
   recordHistoryPitLoss: async (combo, seconds) => {
@@ -1485,44 +1473,28 @@ export const useAppStore = create<AppState>((set, get) => ({
     const map = { ...get().pitLossHistoryByCombo, [combo]: n };
     await config.set("pit_loss_history_map", JSON.stringify(map));
     set({ pitLossHistoryByCombo: map });
-    if (get().pitLossByCombo[combo] == null) set({ pitLossSeconds: n, pitLaneLoss: get().pitLaneLossByCombo[combo] ?? null });
+    applyPitLoss(get, set);
   },
 
   recordCommunityPitLoss: async (combo, seconds, laneSeconds) => {
-    const own = () => get().pitLossByCombo[combo] != null || get().pitLossHistoryByCombo[combo] != null;
     const n = Math.round(seconds ?? 0);
     if (n > 0 && get().pitLossCommunityByCombo[combo] !== n) {
       const map = { ...get().pitLossCommunityByCombo, [combo]: n };
       await config.set("pit_loss_community_map", JSON.stringify(map));
       set({ pitLossCommunityByCombo: map });
-      if (!own()) set({ pitLossSeconds: n });
     }
     const lane = Math.round((laneSeconds ?? 0) * 10) / 10;
     if (lane > 0 && get().pitLaneCommunityByCombo[combo] !== lane) {
       const map = { ...get().pitLaneCommunityByCombo, [combo]: lane };
       await config.set("pit_lane_community_map", JSON.stringify(map));
       set({ pitLaneCommunityByCombo: map });
-      if (!own() && get().pitLaneLossByCombo[combo] == null) set({ pitLaneLoss: lane });
     }
+    applyPitLoss(get, set);
   },
 
-  applyPitLossForCombo: (combo) => {
-    // Mesure directe d'abord, sinon l'historique de ce tracé, sinon la communauté.
-    const v = get().pitLossByCombo[combo] ?? get().pitLossHistoryByCombo[combo] ?? get().pitLossCommunityByCombo[combo];
-    // Rien de connu sur ce combo : la valeur saisie à la main, sinon 25 s — jamais la perte
-    // mesurée sur le circuit précédent (audit 2026-12-19, C-11).
-    const next = v && v > 0 ? v : (get().pitLossManual ?? 25);
-    if (next !== get().pitLossSeconds) set({ pitLossSeconds: next });
-    // Temps de voie : propre au combo (jamais celui d'un autre circuit).
-    // Celui de la communauté ne passe jamais devant une perte à toi, mesurée ou d'historique.
-    const own = get().pitLossByCombo[combo] ?? get().pitLossHistoryByCombo[combo];
-    set({ pitLaneLoss: get().pitLaneLossByCombo[combo] ?? (own == null ? get().pitLaneCommunityByCombo[combo] : null) ?? null });
-  },
-
-  setFuelReserveLaps: async (v) => {
-    const n = Number.isFinite(v) && v >= 0 ? Math.round(v * 2) / 2 : 1; // pas de 0.5 tour
-    await config.set("fuel_reserve_laps", String(n));
-    set({ fuelReserveLaps: n });
+  applyPitLossForCombo: (combo, wet = false) => {
+    pitNow = { combo, wet };
+    applyPitLoss(get, set);
   },
 
   setRadioMode: async (m) => {

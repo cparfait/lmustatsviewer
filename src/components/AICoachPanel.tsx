@@ -429,6 +429,13 @@ export function CoachPanel({
    * ne réécrivent plus le fil ni n'éteignent le voyant du nouveau tour.
    */
   const turnRef = useRef(0);
+  // Requête en cours : coupée pour de bon quand son tour est abandonné.
+  const abortRef = useRef<AbortController | null>(null);
+  const abandonTurn = () => {
+    turnRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+  };
   // Envoi en préparation (contexte en cours de construction, avant `busy`) : un
   // 2ᵉ envoi pendant cette attente empilait la même question dans le fil.
   const sendingRef = useRef(false);
@@ -489,6 +496,7 @@ export function CoachPanel({
   useEffect(() => {
     cancelSpeech();
     setReading(false);
+    setBusy(false);
     setThread(threadCache.get(resetKey) ?? []);
     setError(null);
     setOpen(false);
@@ -496,7 +504,7 @@ export function CoachPanel({
     // Au départ de la cible : on mémorise son fil (sans réponse en cours vide).
     return () => {
       // Génération en cours : elle ne doit plus toucher au fil de la nouvelle cible.
-      turnRef.current += 1;
+      abandonTurn();
       const kept = threadRef.current.filter((x) => x.role === "user" || x.content.trim());
       if (kept.length) threadCache.set(resetKey, kept);
       else threadCache.delete(resetKey);
@@ -608,7 +616,10 @@ export function CoachPanel({
   /** Envoie un fil et ajoute la réponse de l'assistant (en streaming). */
   const runTurn = async (nextThread: Turn[], maxTokens: number) => {
     if (!provider || !ready || busy) return;
-    const turn = ++turnRef.current;
+    abandonTurn();
+    const turn = turnRef.current;
+    const abort = new AbortController();
+    abortRef.current = abort;
     cancelSpeech();
     setReading(false);
     setOpen(true);
@@ -646,6 +657,7 @@ export function CoachPanel({
         onTruncated: (reason) => {
           cutReason = reason;
         },
+        signal: abort.signal,
       });
       const answer = full || acc;
       if (turn === turnRef.current && autoRead && answer.trim()) speakNewSentences(answer, true);
@@ -675,9 +687,9 @@ export function CoachPanel({
     }
   };
 
-  /** Arrête la génération en cours : le flux backend se termine seul, ses jetons sont ignorés. */
+  /** Arrête la génération en cours : la requête est coupée chez le fournisseur. */
   const stopGeneration = () => {
-    turnRef.current += 1;
+    abandonTurn();
     cancelSpeech();
     setBusy(false);
   };
@@ -1006,6 +1018,8 @@ export function CoachPanel({
 
   /** Nouvelle discussion : vide le fil (la prochaine question renvoie tout le contexte). */
   const newChat = () => {
+    abandonTurn();
+    setBusy(false);
     cancelSpeech();
     setReading(false);
     setThread([]);
@@ -1027,7 +1041,7 @@ export function CoachPanel({
     if (locked || sendingRef.current) return;
     cancelSpeech();
     setReading(false);
-    turnRef.current += 1;
+    abandonTurn();
     chatIdRef.current = chat.id;
     chatIdCache.set(resetKey, chat.id);
     savedLenRef.current = chat.turns.length;

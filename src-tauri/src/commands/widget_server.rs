@@ -51,10 +51,26 @@ const TICK: Duration = Duration::from_millis(50);
 /// Champs quasi statiques envoyés à part, seulement quand ils changent.
 const TRACK_KEYS: [&str; 4] = ["track_points", "track_dists", "pit_lane_points", "sector_dists"];
 /// Réglages de l'app transmis aux widgets (lecture seule).
-const SETTING_KEYS: [&str; 5] = ["spotter_key_coach", "map_north_up", "tier_source", "community_url", "track_notes"];
+/// `pit_*` : perte au stand du circuit, pour compter les arrêts à venir comme l'app
+/// (`PIT_LOSS_KEYS`, `src/lib/storedPitLoss.ts`).
+const SETTING_KEYS: [&str; 11] = [
+    "spotter_key_coach",
+    "map_north_up",
+    "tier_source",
+    "community_url",
+    "track_notes",
+    "pit_loss_manual",
+    "pit_loss_map",
+    "pit_loss_history_map",
+    "pit_loss_community_map",
+    "pit_lane_loss_map",
+    "pit_lane_community_map",
+];
 /// Évènements de l'app relayés tels quels aux widgets.
 /// `race-event` : départ, stands, damier, meilleur tour, record perso (Atelier, opt-in).
-const RELAYED_EVENTS: [&str; 5] = ["coach-voice", "coach-corner", "radio-subtitle", "race-event", "brake-points"];
+/// `pit-loss-config` : perte au stand mise à jour en course.
+const RELAYED_EVENTS: [&str; 6] =
+    ["coach-voice", "coach-corner", "radio-subtitle", "race-event", "brake-points", "pit-loss-config"];
 const WS_GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 #[derive(Debug, Clone, Serialize)]

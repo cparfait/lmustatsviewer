@@ -98,6 +98,15 @@ export function resetStint(st: StintState): void {
   st.lastLiftLap = -1;
 }
 
+/**
+ * La piste a changé (pluie, ou piste qui sèche) : les vitesses de passage d'avant ne se
+ * comparent plus. Les mesures repartent de zéro ; une alerte déjà dite ne se redit pas, et
+ * le délai du lift & coast continue.
+ */
+export function rebaseStint(st: StintState): void {
+  for (const acc of st.corners.values()) acc.vmins = [];
+}
+
 /** Médiane d'un tableau non vide (copie triée). */
 function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);

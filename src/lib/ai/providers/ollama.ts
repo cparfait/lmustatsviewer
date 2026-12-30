@@ -195,12 +195,10 @@ export const ollamaProvider: AIProvider = {
       const c = JSON.parse(line) as OllamaChatResponse;
       if (c.error) return { kind: "error", message: c.error };
       const text = c.message?.content;
-      if (text) return { kind: "text", text };
       // `done_reason: "length"` = budget de sortie épuisé, réponse tronquée.
-      if (c.done && c.done_reason && c.done_reason !== "stop") {
-        return { kind: "stop", reason: c.done_reason };
-      }
-      return null;
+      const cut = c.done && c.done_reason && c.done_reason !== "stop" ? c.done_reason : undefined;
+      if (text) return { kind: "text", text, ...(cut ? { stop: cut } : {}) };
+      return cut ? { kind: "stop", reason: cut } : null;
     } catch {
       return null;
     }

@@ -12,6 +12,21 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 30 décembre : fin des corrections de l'audit
+
+- [ ] « Mets 20 litres », puis « et change les pneus », puis « oui » : les deux au menu.
+- [ ] Safety car, stands fermés : « stands fermés » au lieu de « box » ; à l'ouverture, « box » est dit.
+- [ ] Une réponse coupée par « voiture à gauche » est redite ensuite.
+- [ ] « Tais-toi », puis « tu peux reparler » : la voix revient.
+- [ ] Course au temps : « dernier tour » annoncé une fois, au bon tour.
+- [ ] Stop-and-go avec énergie au menu : remise à zéro, puis remise en place après la purge.
+- [ ] Drive-through : la perte au stand affichée ne bouge pas. Un vrai arrêt la met à jour, overlays compris.
+- [ ] Après un contact, le coach continue de parler aux virages suivants.
+- [ ] La pluie arrive : ni « que d'habitude », ni « pneus fatigués ».
+- [ ] « Stop » pendant une réponse du Coach IA : elle s'arrête tout de suite.
+- [ ] App fermée : `lmu_cache.db-wal` vide ou absent. Un fichier `…-hebdo.db` dans `backups/`.
+- [ ] Overlays à 144 images/s : mouvements fluides, ni trop vifs ni en retard.
+
 ## 29 décembre : cinq corrections
 
 - [ ] En essais, « ne me parle plus des voitures arrêtées » : plus d'annonce, le reste de la radio continue. En course, elles reviennent.

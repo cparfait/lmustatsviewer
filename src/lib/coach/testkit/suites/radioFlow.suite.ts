@@ -10,7 +10,24 @@ import { cancelHeldAnswer, holdAnswer, HOLD_MAX_MS, shouldHold } from "@/lib/eng
 import type { DriverSnapshot } from "@/lib/engineer/focus";
 import { parseRules, pickSessionSetup, slotOfSession, slotsOf, toggleRule, type SessionSetupRule } from "@/lib/sessionSetups";
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Minuterie de `holdAnswer` avancée à la main : aucun délai réel, donc rien qui dépende du PC. */
+function manualTimer() {
+  const before = { set: globalThis.setInterval, clear: globalThis.clearInterval };
+  const live = new Map<number, () => void>();
+  let id = 0;
+  globalThis.setInterval = ((f: () => void) => (live.set(++id, f), id)) as never;
+  globalThis.clearInterval = ((i: number) => void live.delete(i)) as never;
+  return {
+    tick: async () => {
+      for (const f of [...live.values()]) f();
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    },
+    restore: () => {
+      globalThis.setInterval = before.set;
+      globalThis.clearInterval = before.clear;
+    },
+  };
+}
 const LONG = "Ton écart avec la voiture de devant est de deux secondes quatre, il perd du temps au dernier secteur.";
 
 export async function run(): Promise<void> {
@@ -34,27 +51,29 @@ export async function run(): Promise<void> {
   ok(!shouldHold(free, LONG, now), "ligne droite longue : tout de suite");
   ok(!shouldHold(null, LONG, now), "pas de trame : tout de suite");
 
+  const timer = manualTimer();
+  try {
   // Libérée au premier créneau libre, avec la réponse recalculée.
   let said: string[] = [];
   let snap: DriverSnapshot = { ...busy, at: Date.now() };
   holdAnswer({ text: LONG, snapshot: () => snap, speak: (s) => said.push(s), recompute: async () => "recalculée" });
-  await wait(450);
+  await timer.tick();
   eq(said, [], "toujours au freinage : on attend");
   snap = { ...free, at: Date.now() };
-  await wait(450);
+  await timer.tick();
   eq(said, ["recalculée"], "créneau libre : réponse recalculée");
 
   // Recalcul vide ou en échec : réponse d'origine.
   said = [];
   holdAnswer({ text: LONG, snapshot: () => null, speak: (s) => said.push(s), recompute: async () => { throw new Error("x"); } });
-  await wait(450);
+  await timer.tick();
   eq(said, [LONG], "recalcul en échec : réponse d'origine");
 
   // Nouvelle question : l'ancienne réponse ne part pas.
   said = [];
   holdAnswer({ text: LONG, snapshot: () => ({ ...busy, at: Date.now() }), speak: (s) => said.push(s) });
   cancelHeldAnswer();
-  await wait(450);
+  await timer.tick();
   eq(said, [], "annulée par une nouvelle question");
 
   // Attente maximale : elle part quand même.
@@ -66,9 +85,12 @@ export async function run(): Promise<void> {
     speak: (s) => said.push(s),
     now: () => (clock++ === 0 ? 0 : HOLD_MAX_MS + 1),
   });
-  await wait(450);
+  await timer.tick();
   eq(said, [LONG], "attente maximale dépassée : réponse dite");
   cancelHeldAnswer();
+  } finally {
+    timer.restore();
+  }
 
   section("Radio — setups par séance");
   eq([0, 1, 4, 5, 8, 9, 10, 13].map(slotOfSession), ["practice", "practice", "practice", "quali", "quali", "warmup", "race", "race"], "séances rF2");

@@ -39,13 +39,13 @@ const BESIDE: [string, string][] = [
 ];
 
 /** Voix du navigateur simulée : `said` = phrases commencées ; `end()` finit celle en cours. */
-function fakeSpeech() {
+export function fakeSpeech(yearsAgo = 20) {
   const g = globalThis as unknown as Record<string, unknown>;
   const before = { window: g.window, utt: g.SpeechSynthesisUtterance, now: Date.now };
   const said: string[] = [];
   let cur: { text: string; onend: (() => void) | null } | null = null;
   // Heure simulée loin dans le passé (le banc de rejeu se place au 1er janvier 2026) : aucun silence radio posé ici ne dure dans les suites suivantes.
-  let shift = -20 * 365 * 86_400_000;
+  let shift = -yearsAgo * 365 * 86_400_000;
   g.SpeechSynthesisUtterance = class {
     onend: (() => void) | null = null;
     onerror: (() => void) | null = null;

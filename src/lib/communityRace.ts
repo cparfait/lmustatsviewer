@@ -138,11 +138,3 @@ export function communityCarSync(course: string, cls: string, vehicleName: strin
   if (!liveries && isTauri()) void ownLiveries().then((l) => (liveriesNow = l));
   return pickCommunityCar(communityRaceSync(course, cls), vehicleName, liveriesNow);
 }
-
-/** Vide le cache (tests). */
-export function resetCommunityRace(): void {
-  cache.clear();
-  resolved.clear();
-  liveries = null;
-  liveriesNow = [];
-}

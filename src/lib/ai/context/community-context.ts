@@ -67,12 +67,14 @@ export function summarizeCommunityReference(args: {
   ownTag?: string | null;
   /** Meilleurs secteurs de tous les pilotes (serveur), le pilote compris ; absent = lignes reçues. */
   bestSectors?: { s1: number | null; s2: number | null; s3: number | null } | null;
+  /** Classement pluie (le titre disait « dry » dans tous les cas, A-15). */
+  wet?: boolean;
 }): string {
   const { best, mine, car, pos, ownTag } = args;
   const rows = args.rows.filter((r) => !ownTag || r.driver.tag !== ownTag);
   const lines: string[] = [];
   lines.push(
-    `## Community reference (shared LMU Stats Viewer database — ${pos.drivers} drivers on this combo, dry & clean aids, game version ${pos.version})`,
+    `## Community reference (shared LMU Stats Viewer database — ${pos.drivers} drivers on this combo, ${args.wet ? "wet" : "dry"} & clean aids, game version ${pos.version})`,
   );
   lines.push(
     `Your best ${formatTime(best)} → leaderboard rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%) · community best ${formatTime(best - pos.gap_best)} (gap ${signed(pos.gap_best)}) · to median ${signed(pos.gap_median)}`,
@@ -266,6 +268,7 @@ export async function communityReferenceData(args: CommunityRefArgs): Promise<Co
     rows,
     ownTag,
     bestSectors: top?.best_sectors ?? null,
+    wet: args.wet,
   });
   const own = rows.filter((r) => !ownTag || r.driver.tag !== ownTag);
   return { text, pos, step: nextStepOf(best, sectors, own) };

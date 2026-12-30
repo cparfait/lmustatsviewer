@@ -157,3 +157,72 @@ pub fn coach_parse_ld(path: String) -> Result<Vec<LdChannel>, AppError> {
     let bytes = std::fs::read(&path)?;
     parse_ld(&bytes).map_err(AppError::Parse)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::motec_export::{write_ld, LdOutChannel, LdOutMeta};
+
+    fn channel(name: &str, unit: &str, data: &[f32]) -> LdOutChannel {
+        LdOutChannel { name: name.into(), unit: unit.into(), freq: 50, data: data.to_vec() }
+    }
+
+    /// Un seul canal entier, écrit à la main : décalage 5, échelle 2, 1 décimale.
+    fn int_file(elem: u16, raw: &[u8], n: u32) -> Vec<u8> {
+        let mut b = vec![0u8; 0x100];
+        b[0x08..0x0C].copy_from_slice(&0x40u32.to_le_bytes());
+        let m = 0x40;
+        b[m + 0x08..m + 0x0C].copy_from_slice(&0x100u32.to_le_bytes());
+        b[m + 0x0C..m + 0x10].copy_from_slice(&n.to_le_bytes());
+        for (o, v) in [(0x12, 3u16), (0x14, elem), (0x16, 10), (0x18, 5), (0x1A, 1), (0x1C, 2), (0x1E, 1)] {
+            b[m + o..m + o + 2].copy_from_slice(&v.to_le_bytes());
+        }
+        b[m + 0x20..m + 0x24].copy_from_slice(b"Gear");
+        b.extend_from_slice(raw);
+        b
+    }
+
+    #[test]
+    fn reads_back_what_the_app_exports() {
+        let file = write_ld(
+            &LdOutMeta::default(),
+            &[channel("Ground Speed", "km/h", &[0.0, 101.5, 250.25]), channel("Brake Pos", "%", &[100.0, 0.0])],
+        );
+        let ch = parse_ld(&file).unwrap();
+        assert_eq!(ch.len(), 2);
+        assert_eq!((ch[0].name.as_str(), ch[0].unit.as_str(), ch[0].freq), ("Ground Speed", "km/h", 50));
+        assert_eq!(ch[0].data, [0.0, 101.5, 250.25]);
+        assert_eq!(ch[1].data, [100.0, 0.0]);
+    }
+
+    #[test]
+    fn integer_samples_are_scaled() {
+        // brut / échelle × 10^(-décimales) + décalage : 40 / 2 / 10 + 5 = 7.
+        let mut raw = 40i16.to_le_bytes().to_vec();
+        raw.extend((-20i16).to_le_bytes());
+        assert_eq!(parse_ld(&int_file(2, &raw, 2)).unwrap()[0].data, [7.0, 4.0]);
+        assert_eq!(parse_ld(&int_file(4, &2_000_000i32.to_le_bytes(), 1)).unwrap()[0].data, [100_005.0]);
+    }
+
+    #[test]
+    fn damaged_files_do_not_hang_or_panic() {
+        assert!(parse_ld(&[]).is_err());
+        assert!(parse_ld(&[0xFF; 400]).is_err(), "pointeurs hors du fichier");
+        assert!(parse_ld(&write_ld(&LdOutMeta::default(), &[])).is_err(), "aucun canal");
+        // Fichier coupé : les échantillons présents seulement.
+        assert_eq!(parse_ld(&int_file(2, &40i16.to_le_bytes(), 500)).unwrap()[0].data.len(), 1);
+        // Liste qui boucle sur elle-même.
+        let mut looped = int_file(2, &40i16.to_le_bytes(), 1);
+        looped[0x44..0x48].copy_from_slice(&0x40u32.to_le_bytes());
+        assert_eq!(parse_ld(&looped).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn half_floats() {
+        assert_eq!(half_to_f64(0x3C00), 1.0);
+        assert_eq!(half_to_f64(0xC000), -2.0);
+        assert_eq!(half_to_f64(0x0000), 0.0);
+        assert_eq!(half_to_f64(0x3E00), 1.5);
+        assert_eq!(half_to_f64(0x7C00), 0.0, "infini : 0");
+    }
+}

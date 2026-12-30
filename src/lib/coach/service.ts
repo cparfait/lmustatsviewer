@@ -74,6 +74,7 @@ import {
 } from "./drill";
 import {
   createStintState,
+  rebaseStint,
   resetStint,
   recordStintCorner,
   fuelAdvice,
@@ -114,7 +115,7 @@ import {
   updateShortRef,
   type ShortRefState,
 } from "./shortref";
-import { refFreshness, type RefConditions, type RefMode } from "./staleness";
+import { refFreshness, WETNESS_TOL, type RefConditions, type RefMode } from "./staleness";
 import {
   createSessionHistory,
   passFromResult,
@@ -218,6 +219,10 @@ let bestCleanLapMs = Infinity;
 
 /** Réf **courte** : médiane glissante par virage des passages propres (§3.3, P3.2). */
 let shortRef: ShortRefState = createShortRefState();
+/** Humidité de la trajectoire pour laquelle « l'habitude » du pilote a été mesurée (null : pas lue). */
+let wetBase: number | null = null;
+/** Humidité au début du tour en cours : un tour entre deux pistes n'est pas une référence. */
+let lapStartWet: number | null = null;
 
 /** État des callouts prédictifs Découverte (cibles + fade, §8, P3.3). */
 let predict: PredictiveState = createPredictiveState();
@@ -430,6 +435,8 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       diag = createDiagState(); // nouvel combo → nouveaux anneaux σ
       voice = createCoachVoiceState(); // …et nouvelle file de délivrance
       shortRef = createShortRefState(); // …et nouvelle réf courte (conditions du combo)
+      wetBase = null;
+      lapStartWet = null;
       predict = createPredictiveState(); // …et nouvelles cibles prédictives (§8)
       drill = createDrillState(); // …et nouveaux compteurs de drill (§8, P4.2)
       drillPredict = createPredictiveState(); // …et nouvelles cibles « ton virage »
@@ -474,6 +481,7 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
         if (why) for (const l of silenceListeners) l(why);
       }
       maybeCaptureRef(ev.lap);
+      lapStartWet = lastData?.weather?.path_wetness_avg ?? null;
       calibrateFromLap(ev.lap);
       refreshPredictiveTargets(ev.lap);
       // Cible de classe (§12, P5.4) : à la clôture d'un tour, compare tes meilleurs
@@ -495,7 +503,8 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
     } else if (ev.type === "corner-line") {
       // Trajectoire (corde, sortie) : jugée à la fin de la zone de sortie, contre la
       // trajectoire de la réf. Le Drill a sa propre cadence : pas de conseil de ligne.
-      if (!drillActive) {
+      // Sous la pluie on ne va pas chercher la trajectoire du sec (A-6).
+      if (!drillActive && sameWetness(frame)) {
         const adv = judgeLine(lineJudge, ev.line, state.refLines[ev.line.corner_uid], {
           calibrationLaps: state.validLaps,
           level: driverLevel,
@@ -505,7 +514,7 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
     } else if (ev.type === "corner-passed") {
       runDiagnostic(ev.measurement, frame);
       // Lever de pied mesuré (essais seulement) : distance levée et temps du virage.
-      if (stintActive && inPractice(frame)) {
+      if (stintActive && inPractice(frame) && sameWetness(frame)) {
         recordLiftPass(lift, ev.measurement);
         const adv = liftAdvice(lift, ev.measurement.corner_uid);
         if (adv) queueSide({ ch: "stint", adv, at: frame.elapsed });
@@ -603,7 +612,9 @@ function runDiagnostic(measurement: CornerMeasurement, frame: CoachFrame): void 
   }
   // Progression inter-sessions (§11, P4.1) : accumule les passages propres mesurés
   // (réf présente, non muet) pour le résumé de session au débrief.
-  const pass = passFromResult(measurement, result);
+  // Piste mouillée contre réf sèche (ou l'inverse) : l'écart vient de la piste, il fausserait
+  // la progression, le bilan et le rappel de la prochaine séance (A-6).
+  const pass = sameWetness(frame) ? passFromResult(measurement, result) : null;
   if (pass) recordPass(hist, pass);
   for (const l of diagListeners) l(result, state);
 }
@@ -671,6 +682,32 @@ function liveConditions(frame: CoachFrame): RefConditions {
     compoundF: meta?.compoundF ?? "",
     compoundR: meta?.compoundR ?? "",
   };
+}
+
+/** Piste aussi mouillée (ou sèche) que pour la réf : ses temps et sa trajectoire se comparent. */
+function sameWetness(frame: CoachFrame): boolean {
+  const ref = state.ref;
+  return !ref || Math.abs(refConditions(ref).wetness - liveConditions(frame).wetness) <= WETNESS_TOL;
+}
+
+/**
+ * Pluie qui arrive, piste qui sèche : « l'habitude » du pilote, la dispersion par virage et la
+ * vitesse de début de relais viennent d'une autre piste. On repart de zéro, au lieu de dire
+ * « que d'habitude » ou « pneus fatigués » à qui ralentit sous l'eau (A-6).
+ */
+function rebaseOnTrackChange(data: LiveData): void {
+  const wet = data.weather?.path_wetness_avg;
+  if (wet == null || !Number.isFinite(wet)) return;
+  if (wetBase == null || Math.abs(wet - wetBase) <= WETNESS_TOL) {
+    wetBase ??= wet;
+    return;
+  }
+  wetBase = wet;
+  shortRef = createShortRefState();
+  diag = createDiagState();
+  voice.samples.clear();
+  if (voice.focus?.before) voice.focus = null;
+  rebaseStint(stint);
 }
 
 /** Mode de la réf dense courante (§3.3) : `fresh` par défaut, `indicative` si périmée. */
@@ -885,6 +922,10 @@ async function loadRefFor(track: string, carModel: string): Promise<void> {
   const combo = `${track}::${carModel}`;
   loadingCombo = combo;
   try {
+    // Références d'une autre version du jeu : périmées d'abord, sinon l'ancienne, plus rapide,
+    // passait toujours devant celle prise sur la version actuelle (A-7).
+    const build = lastData?.extended?.game_version ?? "";
+    if (build) await coachRef.markStale(track, carModel, build).catch(() => 0);
     const stored = await coachRef.load(track, carModel);
     // Option « détection fine des virages » : fenêtres recalculées depuis la grille
     // dense de la réf (rien n'est réécrit en base ; les virages déjà connus gardent
@@ -922,15 +963,17 @@ async function maybeCaptureRef(lap: CompletedLap): Promise<void> {
   if (!lap.eligibility.eligible || lap.lapTime <= 0) return;
   if (lap.lapTime >= sessionBestSaved) return;
   // Ne remplace une réf existante que si on est plus rapide — ou si elle n'est
-  // plus exploitable comme cible absolue. `kind === "stale"` ne suffisait pas :
-  // rien n'appelle jamais `markStale`, donc ce test était mort. Après une mise à
-  // jour du jeu qui ralentit la voiture, plus aucun tour ne battait l'ancienne
-  // réf et le coach restait bloqué en mode « que d'habitude » à vie. On s'appuie
-  // désormais sur le verdict de fraîcheur réel (build, température, gomme).
+  // plus exploitable comme cible absolue. `kind === "stale"` ne suffit pas : il ne
+  // couvre que la version du jeu (`markStale`, au chargement). On s'appuie sur le
+  // verdict de fraîcheur réel (build, température, humidité, gomme).
   const data = lastData;
   if (!data) return;
   const frame = frameFromLive(data);
   if (!frame) return;
+
+  // Averse pendant le tour : pris au sec, il serait rangé comme un tour mouillé (A-6).
+  const wet = data.weather?.path_wetness_avg;
+  if (wet != null && lapStartWet != null && Math.abs(wet - lapStartWet) > WETNESS_TOL) return;
 
   const ref = state.ref;
   const refUsable = ref != null && currentRefMode(frame) === "fresh";
@@ -983,6 +1026,8 @@ function maybeResetSession(frame: CoachFrame): void {
   resetCoachSession(state, frame);
   voice = createCoachVoiceState(); // file de délivrance + focus/dégressif
   shortRef = createShortRefState(); // « l'habitude » se rejuge dans les nouvelles conditions
+  wetBase = null;
+  lapStartWet = null;
   predict = createPredictiveState();
   drillPredict = createPredictiveState();
   resetStint(stint);
@@ -1033,6 +1078,7 @@ function onLive(data: LiveData): void {
   // redémarrage) : à traiter AVANT le pas moteur, qui va écraser `state.lapNum`.
   maybeResetSession(frame);
   state.strictLimits = strictLimitsActive;
+  rebaseOnTrackChange(data);
   const { events } = stepCoach(state, frame);
   if (events.length) dispatch(events, frame);
   if (conditionsActive && events.some((e) => e.type === "lap-completed")) noteConditions(data, frame);
@@ -1127,6 +1173,8 @@ export async function startCoachService(): Promise<void> {
   voice = createCoachVoiceState();
   silence = createSilenceState();
   shortRef = createShortRefState();
+  wetBase = null;
+  lapStartWet = null;
   predict = createPredictiveState();
   drill = createDrillState();
   drillPredict = createPredictiveState();
@@ -1206,6 +1254,8 @@ export function stopCoachService(): void {
   diag = createDiagState();
   voice = createCoachVoiceState();
   shortRef = createShortRefState();
+  wetBase = null;
+  lapStartWet = null;
   predict = createPredictiveState();
   drill = createDrillState();
   drillPredict = createPredictiveState();

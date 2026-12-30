@@ -1,24 +1,8 @@
-import { Contrast, Moon, MoonStar, Sun, SunDim, SunMedium } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { COLOR_SCHEMES, FAMILY_IDS, THEME_FAMILIES, familyOf, useTheme, type Theme, type ThemeFamily } from "@/stores/theme";
-
-const icons = {
-  light: Sun,
-  dark: Moon,
-  contrast: Contrast,
-  "light-contrast": SunMedium,
-  graphite: MoonStar,
-  ivory: SunDim,
-  "lmu-dark": Moon,
-  "lmu-light": Sun,
-};
-
-export function ThemeIcon({ theme, className }: { theme: Theme; className?: string }) {
-  const Icon = icons[theme];
-  return <Icon className={className} aria-hidden="true" />;
-}
+import { COLOR_SCHEMES, FAMILY_IDS, THEME_FAMILIES, familyOf, useTheme, type ThemeFamily } from "@/stores/theme";
 
 const familyLabels: Record<ThemeFamily, string> = {
   standard: "config.themeFamilyStandard",

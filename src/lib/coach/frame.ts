@@ -70,7 +70,7 @@ export interface CoachFrame {
   absMap: number;
   /** Anti-calage actif → tête-à-queue probable, tour muet (§6). */
   antiStall: boolean;
-  /** Magnitude du dernier impact — au-delà d'un seuil, taint (§6). */
+  /** Magnitude du dernier impact, gardée par le jeu : seul un changement est un choc (`engine.ts`, §6). */
   impact: number;
 
   /**

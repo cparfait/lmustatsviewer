@@ -17,7 +17,8 @@
  * Colonnes au format LMU : 0 gauche, 1 milieu, 2 droite.
  */
 
-import type { LiveRules, LiveStanding } from "@/lib/api";
+import type { LiveData, LiveRules, LiveStanding } from "@/lib/api";
+import { flagFromPhase } from "@/lib/engineer/calloutRules";
 
 /** Écart au-delà duquel le joueur doit recoller (m). */
 export const CATCH_UP_M = 70;
@@ -51,6 +52,17 @@ export interface FoInput {
   trackLength: number;
   /** `flags.yellow_flag_state` du scoring. */
   yellowState: number;
+}
+
+/**
+ * Voie des stands fermée : seulement pendant une neutralisation (`yellow_flag_state` 1 =
+ * en attente, 2 = fermés). Sens de ces deux valeurs à confirmer en jeu.
+ */
+export function pitsClosedNow(d: Pick<LiveData, "flags" | "rules">): boolean {
+  const ys = d.flags?.yellow_flag_state ?? 0;
+  if (!d.flags || (ys !== 1 && ys !== 2)) return false;
+  const sc = !!d.rules && d.rules.safety_car_exists && d.rules.safety_car_active;
+  return sc || flagFromPhase(d.flags.game_phase, d.flags.yellow_flag_state) === "fcy";
 }
 
 const formation = (stage: number) => stage === 0 || stage === 1;

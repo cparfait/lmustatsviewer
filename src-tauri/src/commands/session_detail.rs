@@ -222,8 +222,10 @@ pub fn get_session_detail(
     session_id: i64,
     db: State<'_, DbState>,
 ) -> Result<SessionDetail, AppError> {
-    let conn = get_conn(&db)?;
+    session_detail_in(&*get_conn(&db)?, session_id)
+}
 
+fn session_detail_in(conn: &rusqlite::Connection, session_id: i64) -> Result<SessionDetail, AppError> {
     // --- Session + infos XML ---
     let session = conn
         .query_row(
@@ -303,7 +305,7 @@ pub fn get_session_detail(
 
     // --- Tours (tous les pilotes) ---
     // Session indexée avant la colonne `et` : on la complète depuis le fichier.
-    backfill_lap_starts(&conn, session_id, &session.session_type, session.timestamp);
+    backfill_lap_starts(conn, session_id, &session.session_type, session.timestamp);
     let mut stmt_laps = conn
         .prepare(
             "SELECT driver_name, lap_num, position, lap_time, s1, s2, s3,
@@ -341,7 +343,7 @@ pub fn get_session_detail(
         .map_err(|e| AppError::Database(format!("laps collect: {e}")))?;
 
     // En ligne, le XML n'a ni carburant ni usure par tour : relevés en direct.
-    super::live_record::fill_detail(&conn, session_id, &mut results, &mut laps);
+    super::live_record::fill_detail(conn, session_id, &mut results, &mut laps);
 
     // --- Événements de flux (chat, pénalités, incidents…) ---
     let mut stmt_stream = conn
@@ -425,8 +427,10 @@ pub fn get_lap_chart_data(
     session_id: i64,
     db: State<'_, DbState>,
 ) -> Result<LapChartData, AppError> {
-    let conn = get_conn(&db)?;
+    lap_chart_in(&*get_conn(&db)?, session_id)
+}
 
+fn lap_chart_in(conn: &rusqlite::Connection, session_id: i64) -> Result<LapChartData, AppError> {
     // Infos session + résultat joueur
     let (session_type, timestamp, track, track_course, car_type, unique_car_name, car_class, result_id) =
         conn.query_row(
@@ -844,5 +848,56 @@ mod contact_tests {
         );
         assert_eq!(contact_reporter("Paul(3) reported contact (23.40) with Immovable"), Some(("Paul", false, 23.4)));
         assert_eq!(contact_reporter("Paul(3) reports new aero damage"), None);
+    }
+}
+
+#[cfg(test)]
+mod detail_tests {
+    use super::*;
+
+    /// Course à Spa (3 pilotes), sa qualif, une course à Monza notée au même événement, et une
+    /// séance plus ancienne à Spa sur un autre tracé.
+    fn base() -> rusqlite::Connection {
+        let conn = crate::db::open_test_db();
+        conn.execute_batch(
+            "INSERT INTO xml_index (id, filename, file_path, mtime) VALUES
+               (1, 'a', 'absent.xml', 0), (2, 'b', 'absent.xml', 0), (3, 'c', 'absent.xml', 0), (4, 'd', 'absent.xml', 0);
+             INSERT INTO sessions (id, xml_id, event_id, session_type, track, track_course, timestamp) VALUES
+               (1, 1, 7, 'Race', 'Spa', 'Spa', 300), (2, 2, 7, 'Qualify', 'Spa', 'Spa', 200),
+               (3, 3, 7, 'Race', 'Monza', 'Monza', 300), (4, 4, 9, 'Race', 'Spa', 'Spa Court', 100);
+             INSERT INTO results (id, session_id, driver_name, is_player, position, car_class, unique_car_name, best_lap) VALUES
+               (1, 1, 'Moi', 1, 2, 'GT3', 'A', 141.0), (2, 1, 'Autre', 0, 1, 'GT3', 'A', 139.0),
+               (3, 1, 'Zero', 0, 3, 'GT3', 'A', 0.0), (4, 1, 'Proto', 0, 4, 'Hyper', 'P', 120.0),
+               (5, 2, 'Moi', 1, 1, 'GT3', 'A', 140.0), (6, 3, 'Moi', 1, 1, 'GT3', 'A', 110.0),
+               (7, 4, 'Moi', 1, 1, 'GT3', 'A', 90.0);
+             INSERT INTO laps (result_id, session_id, driver_name, lap_num, lap_time, is_pit, is_valid, et) VALUES
+               (1, 1, 'Moi', 2, 141.0, 1, 1, 150.0), (1, 1, 'Moi', 1, NULL, 0, 0, 0.0), (2, 1, 'Autre', 1, 139.0, 0, 1, 0.0);",
+        )
+        .unwrap();
+        conn
+    }
+
+    #[test]
+    fn detail_of_one_session_only() {
+        let d = session_detail_in(&base(), 1).unwrap();
+        assert_eq!(d.results.iter().map(|r| r.driver_name.as_str()).collect::<Vec<_>>(), ["Autre", "Moi", "Zero", "Proto"]);
+        assert!(d.results[1].is_player);
+        // Même numéro d'événement sur un autre circuit : pas une séance sœur.
+        assert_eq!(d.siblings.iter().map(|s| s.id).collect::<Vec<_>>(), [1, 2], "course puis qualif");
+        let mine: Vec<_> = d.laps.iter().filter(|l| l.driver_name == "Moi").collect();
+        assert_eq!(mine.iter().map(|l| (l.lap_num, l.lap_time, l.is_pit, l.is_valid)).collect::<Vec<_>>(), [
+            (1, None, false, false),
+            (2, Some(141.0), true, true),
+        ]);
+        assert!(matches!(session_detail_in(&base(), 99), Err(AppError::NotFound(_))));
+    }
+
+    #[test]
+    fn chart_record_is_mine_on_the_same_layout() {
+        let c = lap_chart_in(&base(), 1).unwrap();
+        assert_eq!(c.laps.iter().map(|l| l.lap_num).collect::<Vec<_>>(), [1, 2], "mes tours seulement");
+        assert_eq!(c.personal_record, Some(140.0), "ni un autre pilote, ni un autre tracé");
+        assert_eq!(c.class_best, Some(139.0), "ni 0, ni une autre classe");
+        assert!(matches!(lap_chart_in(&base(), 99), Err(AppError::NotFound(_))));
     }
 }

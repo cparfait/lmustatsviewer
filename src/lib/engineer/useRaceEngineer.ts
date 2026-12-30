@@ -35,7 +35,7 @@ import {
   type VoicePriority,
 } from "@/lib/voice";
 import { inCriticalZone } from "@/lib/driving";
-import { computeStrategy, lapsBehindLeader, playerLapFraction, raceLapsLeft, stopLapsToCover } from "@/lib/strategy";
+import { computeStrategy, isFinalTimedLap, lapsBehindLeader, playerLapFraction, raceLapsLeft, stopLapsToCover } from "@/lib/strategy";
 import { adjust as adjustRated, radioLog } from "./radioFeedback";
 import { aeroDamage, AERO_CLEAR, brakePads, damagedSuspensionsOrNull, effectivePitLoss, fresh as restFresh, pitScreen, plannedStopSeconds, privateSession, WHEELS } from "@/lib/lmuRest";
 import { AlertLatch } from "./alertLatch";
@@ -64,7 +64,7 @@ import { isOnlineSession } from "./forecastGuard";
 import { engineer } from "./state";
 import { brakeAvgLimits } from "./brakes";
 import { noteMeasure } from "@/lib/liveMeasures";
-import { cliffFor, defaultWearPrior, isWetCompound, wheelWear } from "./tyres";
+import { cliffFor, crossoverPays, defaultWearPrior, isWetCompound, wheelWear } from "./tyres";
 import { carNumber, radioClass, radioName } from "./text";
 import { spotterBeforeGreen } from "@/lib/spotter";
 import { isMulticlass, scopedPosition } from "@/lib/livePosition";
@@ -116,7 +116,7 @@ import {
 import { GameMessageTracker, type GameMsg, type GameWarning } from "./gameMessages";
 import { FcyPrepWatch, StartCountdownWatch, TrackGripWatch } from "./raceDirector";
 import { DaylightWatch, HeadlightFlashWatch, HeadlightWatch, RubberWatch } from "./daylight";
-import { FrozenOrderTracker, type Column, type FoTarget } from "./frozenOrder";
+import { FrozenOrderTracker, pitsClosedNow, type Column, type FoTarget } from "./frozenOrder";
 import { EndgameWatcher } from "./endgame";
 import { CallCheck, callLine } from "./callCheck";
 import { PaceOutlook } from "./paceOutlook";
@@ -282,6 +282,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const cautionSaving = useRef(new CautionSaving());
   /** Le tour en cours a vu une neutralisation : sa conso n'est pas celle du vert. */
   const lapNeutralised = useRef(false);
+  /** Passé par les stands pendant le tour en cours (la mesure d'énergie l'écarte). */
+  const lapPitted = useRef(false);
   const fuelEnergy = useRef(new FuelEnergyWatch());
   const entryLearner = useRef(new PitEntryLearner());
   const entryReminder = useRef(new PitEntryReminder());
@@ -754,6 +756,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       cautionPit.current.reset();
       cautionSaving.current.reset();
       lapNeutralised.current = false;
+      lapPitted.current = false;
       fuelEnergy.current.reset();
       entryReminder.current.reset();
       hazards.current.reset();
@@ -909,7 +912,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const temps = tel
       ? tel.wheels.map((w) => w.temp).filter((x) => x > 0 && x < 250)
       : [];
-    if (temps.length === 4) {
+    // Aux stands l'annonce serait refusée mais notée comme dite : jugée une fois ressorti.
+    const boxed = data.standings.find((s) => s.is_player)?.in_pits ?? false;
+    if (boxed) coldWarned.current = false;
+    else if (temps.length === 4) {
       const minTemp = Math.min(...temps);
       if (minTemp < 50 && !coldWarned.current) {
         say("tyres:cold", t("live.vColdTyres"), "normal", { score: 40 });
@@ -992,6 +998,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       } else stopLog.current.exit({ onWets: onWetsNow, damage: tel.damage_total });
     }
     // Tour de sortie : de la sortie des stands jusqu'à la ligne suivante.
+    if (inPits) lapPitted.current = true;
     if (outLapPrevPits.current && !inPits) outLap.current = true;
     outLapPrevPits.current = inPits;
 
@@ -1342,8 +1349,9 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         lastLapWasOut.current = outLapDone;
         lapsSinceLapCallout.current++;
         outLap.current = false;
-        engineer.energy.push(data.extended?.virtual_energy ?? 0, lapNeutralised.current);
+        engineer.energy.push(data.extended?.virtual_energy ?? 0, lapNeutralised.current, lapPitted.current || inPits);
         lapNeutralised.current = false;
+        lapPitted.current = inPits;
         const pads = brakePads(data.rest);
         engineer.pads.push(pads ? Math.min(...pads) : null);
         const wear = wheelWear(tel?.wheels);
@@ -1377,7 +1385,17 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       if (data.weather) engineer.wetness.push(sc.session_time, data.weather.path_wetness_avg);
       const onWets = isWetCompound(tel?.front_compound) || isWetCompound(tel?.rear_compound);
       const call = tel && warmedUp && !inPits ? engineer.wetness.call(onWets, data.weather?.rain ?? 0) : null;
-      if (sustainedAlert(crossoverHold.current, call != null, now, 30000, 0) && call && crossoverSaid.current !== call) {
+      const app = useAppStore.getState();
+      const pays =
+        call != null &&
+        crossoverPays(call, {
+          stopDue: !!pw?.required,
+          lapsLeft: isRace ? (strat?.sessionLapsLeft ?? null) : null,
+          lapS: playerStanding?.best_lap_time ?? null,
+          pitLossS: effectivePitLoss(data, app.pitLossSeconds, app.pitLaneLoss),
+          warmupS: engineer.warmupFor(sc.track, playerStanding?.vehicle_class ?? "")?.s ?? null,
+        });
+      if (sustainedAlert(crossoverHold.current, call != null && pays, now, 30000, 0) && call && crossoverSaid.current !== call) {
         crossoverSaid.current = call;
         say(`tyres:crossover:${call}`, t(call === "toWets" ? "live.vTyresToWets" : "live.vTyresToSlicks"), "normal", { score: 60, retryS: 30 });
       }
@@ -1977,9 +1995,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
 
       // ── Fenêtre d'arrêt (carburant / énergie virtuelle) ──────────────────
       if (warmedUp && isRace) {
-        for (const ev of engineer.pit.update(pw, player.total_laps, player.num_pitstops, inPits)) {
+        for (const ev of engineer.pit.update(pw, player.total_laps, player.num_pitstops, inPits, pitsClosedNow(data))) {
           // La ressource qui limite est nommée, comme dans la réponse (audit M-3).
           if (ev === "box") say("pit:box", t(pw?.limitedBy === "energy" ? "live.vBoxBoxEnergy" : "live.vBoxBox"), "critical");
+          else if (ev === "boxClosed") say("pit:boxclosed", t("live.vPitsClosedBox"), "critical");
           else if (ev === "planned") say("pit:planned", t("live.vBoxPlanned"), "normal", { score: 85, retryS: 20 });
           else if (ev === "closing")
             say("pit:closing", t("live.vPitWindowClosing", { lap: pw!.lastLap }), "normal", {
@@ -2043,6 +2062,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       }
 
       // ── Dernier tour / mi-course (courses au nombre de tours) ────────────
+      if (isRace && warmedUp && !announcedFinal.current && isFinalTimedLap(sc, data.standings)) {
+        say("race:final", t("live.vFinalLap"), "normal", { score: 75, moment: "race:final" });
+        announcedFinal.current = true;
+      }
       if (sc.max_laps > 0 && sc.max_laps < 1000) {
         // Dernier tour : celui où le leader prend le drapeau (une voiture attardée le
         // reçoit avant d'avoir bouclé `max_laps` tours).

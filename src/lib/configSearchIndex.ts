@@ -149,7 +149,6 @@ export const CONFIG_SEARCH: ConfigSearchEntry[] = [
   { k: "config.cloudVoiceNumbers", tip: "config.cloudVoiceNumbersTip", cat: "radio" },
   { k: "config.cloudVoicePrepReadyBadge", cat: "radio" },
   { k: "config.cloudVoicePrep", tip: "config.cloudVoicePrepTip", cat: "radio" },
-  { k: "config.piperPrep", tip: "config.piperPrepTip", cat: "radio" },
   { k: "config.pronTitle", cat: "radio" },
   { k: "config.assetDelete", cat: "radio" },
   { k: "config.assetInstalled", cat: "radio" },

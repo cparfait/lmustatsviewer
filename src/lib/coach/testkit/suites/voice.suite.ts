@@ -35,7 +35,6 @@ import {
 import { cloudCacheMissing, cloudVoiceSnapshot, initCloudVoice, planCloudPrep, runCloudPrep, updateCloudVoice } from "@/lib/cloudVoice";
 import { applyPronunciationRules, initPronunciations, pronunciationRules } from "@/lib/pronunciation";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
-import { piperPrepSnapshot, planPiperPrep, runPiperPrep } from "@/lib/piperPrep";
 import fr from "@/i18n/fr";
 import en from "@/i18n/en";
 import es from "@/i18n/es";
@@ -574,61 +573,32 @@ async function twoVoicesSuite() {
   setCloudSegmentSource(null);
 }
 
-async function piperPrepSuite() {
-  section("voix — phrases Piper préparées");
+/** Phrases gardées sur disque par la voix locale : relues sans la refaire, même après une panne. */
+async function piperDiskSuite() {
+  section("voix — phrases locales gardées sur disque");
   await reset(false);
-  const texts = ["Phrase préparée une", "Phrase préparée deux"];
-  const plan = await planPiperPrep(texts, "fr");
-  eq(plan.missing, texts, "rien de prêt : tout est à générer");
-  eq(await runPiperPrep(plan), "done", "génération terminée");
-  eq(piperCalls, texts, "chaque phrase passe une fois dans Piper");
-  eq((await planPiperPrep(texts, "fr")).missing, [], "tout est prêt ensuite");
-
-  // Nouveau lancement : mémoire vide, disque plein. La phrase part sans appeler Piper.
-  clearSpeechCache();
-  piperCalls = [];
-  plays = [];
-  speak(texts[0], "fr", "spotter");
-  await settle();
-  await endPlayback();
-  eq(piperCalls, [], "phrase préparée : relue sur disque, sans Piper");
-  eq(plays, [`piper:${texts[0]}`], "phrase préparée : bien dite");
-
-  // Une phrase chiffrée n'est pas gardée : elle change à chaque fois.
+  const say = async (text: string) => {
+    clearSpeechCache();
+    piperCalls = [];
+    plays = [];
+    speak(text, "fr", "spotter");
+    await settle();
+    await endPlayback();
+    return piperCalls;
+  };
+  eq(await say("Je garde la phrase"), ["Jeu garde la phrase"], "première fois : voix locale, prononciation corrigée");
+  eq(await say("Je garde la phrase"), [], "ensuite : relue sur disque");
   const size = piperDisk.size;
-  speak("Carburant pour 3 tours", "fr", "spotter");
-  await settle();
-  await endPlayback();
+  await say("Carburant pour 3 tours");
   eq(piperDisk.size, size, "phrase chiffrée : pas de fichier");
-
-  // Une seule voix Piper par langue (2026-12-11) : un ancien choix enregistré est ignoré.
-  const before = piperPrepSnapshot().outcome;
-  eq(before, "done", "état de la dernière génération");
+  // Une seule voix locale par langue (2026-12-11) : un ancien choix enregistré est ignoré.
   configureVoice({ piperByLang: { fr: "autre-voix" }, speakerByLang: { fr: 1 } });
-  eq((await planPiperPrep(texts, "fr")).missing, [], "ancien choix de voix ou de locuteur ignoré : Derek garde ses phrases");
+  eq(await say("Je garde la phrase"), [], "ancien choix de voix ignoré : Derek garde ses phrases");
   configureVoice({ piperByLang: {}, speakerByLang: {} });
-
-  // Moteur en panne : arrêt rapide, et reprise de ce qui manque.
-  const more = ["Phrase a", "Phrase b", "Phrase c", "Phrase d"];
-  const failing = await planPiperPrep(more, "fr");
   piperFails = true;
-  eq(await runPiperPrep(failing), "paused", "Piper en panne : arrêt");
-  eq(piperPrepSnapshot().failed, 2, "arrêt après deux échecs d'affilée");
+  await say("Phrase jamais dite");
   piperFails = false;
-  eq((await planPiperPrep(more, "fr")).missing, more, "rien de faux gardé : tout reste à générer");
-
-  // Prononciation locale (« je » → « jeu ») : même texte et même clé qu'à la lecture.
-  const je = ["Je garde la phrase"];
-  piperCalls = [];
-  await runPiperPrep(await planPiperPrep(je, "fr"));
-  eq(piperCalls, ["Jeu garde la phrase"], "préparée avec la prononciation de la lecture");
-  clearSpeechCache();
-  piperCalls = [];
-  plays = [];
-  speak(je[0], "fr", "spotter");
-  await settle();
-  await endPlayback();
-  eq(piperCalls, [], "phrase avec « je » préparée : relue sur disque, sans Piper");
+  eq(await say("Phrase jamais dite"), ["Phrase jamais dite"], "voix en panne : rien de faux gardé");
 }
 
 async function duplicateSuite() {
@@ -803,12 +773,13 @@ export async function run() {
   installFakes();
   await initCloudVoice(JSON.stringify({ enabled: true, provider: "openai", voice: "ash" }));
   await twoVoicesSuite();
-  await piperPrepSuite();
   await duplicateSuite();
   await heardSuite();
   await tierLoadSuite();
   await coachServiceSuite();
   await tourSuite();
   await firstRunReplySuite();
+  cancelSpeech();
+  await piperDiskSuite();
   cancelSpeech();
 }

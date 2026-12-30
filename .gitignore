@@ -123,3 +123,4 @@ notes.md
 
 # Réglages personnels de Claude Code (propres à ce poste)
 .claude/settings.local.json
+.coach-tests-*

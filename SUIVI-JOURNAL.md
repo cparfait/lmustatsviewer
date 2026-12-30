@@ -3,6 +3,24 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (fin des corrections de l'audit) — Ingénieur, calculs, coach, base, tests, code mort
+
+- 📋 Demande de Cris : « Corrige tout », sauf les deux points faits par l'autre session (D-120, sortie des stands). Tous les défauts restants de `docs/audits/AUDIT-2026-12-28.md` sont traités. Les améliorations du §9 ne sont pas faites.
+- ✅ **Ingénieur** (R-10 à R-19) : réponse coupée par le spotter redite, décision d'arrêt gardée pendant une question, « je reste dehors » efface le tour prévu, pas de « box » stands fermés, « tu peux reparler », dernier tour des courses au temps, questions simples en 9 langues (`quickAsk.ts`), « et… » complète l'ordre (D-122).
+- ✅ **Énergie et usure** (E-1, C-2, C-6) : médiane de 5 tours sans les tours passés aux stands ; la mesure du relais l'emporte sur l'estimation. Arrêt pluie ou slicks conseillé seulement s'il se rembourse (gains par tour estimés, pas mesurés), et pas de pneus pluie si la piste sèche vite.
+- ✅ **Calculs** (C-3 à C-8) : perte au stand en médiane, même règle dans les overlays (D-123) ; onglet Comparaison ; 110 L à 2,2 L/tour = 50 tours ; lissage des overlays indépendant des images par seconde.
+- ✅ **Coach et IA** (A-4 à A-15) : erreur constante signalée (D-121), choc ancien, pluie, version du jeu, « Stop » coupe la requête, écarts en °F, mauvaise unité refusée, temps par virage dont la somme fait l'écart du tour.
+- ✅ **Base** (B-1) : journal vidé à la fermeture, copie par semaine (D-124).
+- ✅ **Trouvé en testant** : pendant un stop-and-go, une ligne du menu « 0% 0 laps » n'était pas remise à zéro.
+- ✅ **Tests** : 4 suites de plus (`auditEngineer3012`, `auditCalc3012`, `auditCoach3012`, `gameWrites` pour les écritures dans le jeu) et des tests Rust. `radioFlow` n'attend plus de vraies millisecondes. Deux `npm test` peuvent tourner en même temps.
+- 🧹 **Code mort** retiré : `Track3D.tsx`, `piperPrep.ts`, 7 fonctions, 5 commandes Rust, 74 textes × 10 langues, 5 fichiers à la racine. La table `coach_stats` n'est plus créée ; elle reste dans les bases existantes.
+- ℹ️ Anciens tests changés exprès : « pas de pneus » relu avec les mots de l'app et non « Aucun changement » (R-18) ; « combien de temps je perds aux stands » a sa réponse (`pitLoss`) ; tests de `piperPrep` remplacés par ceux du cache vocal.
+- ℹ️ Changelog 1.2.2 ramené à 22 lignes par fusion.
+- ⚠️ Pas changé : `lap_dist > 0.0` (`live.rs`), rien ne prouve que c'est faux. Les pertes au stand de l'historique et de la communauté mélangent encore sec et pluie.
+- ⏳ Rien essayé en jeu ni dans la fenêtre de l'app. Textes es, de, it, pt, nl, pl, ru non relus par un natif.
+
+**Prochaine étape** : Cris essaie la liste du 30 décembre de `VALIDATION-EN-JEU.md`. Avant de publier la 1.2.2 : déployer le serveur (migration 15).
+
 ### 2026-12-30 (suite de l'audit) — Driver Swap verrouillé corrigé (D-120) et sortie des stands
 
 - 📋 Demande de Cris : « Corrige tout » (les deux défauts expliqués : abandons pris pour des relais, et prévision de sortie des stands).
@@ -29,6 +47,14 @@
 - ⏳ Rien d'essayé en jeu ni dans la fenêtre de l'app (`VALIDATION-EN-JEU.md`).
 
 **Prochaine étape** : Cris essaie les phrases en essais puis en course, et le bandeau de mise à jour jeu ouvert.
+
+### 2026-12-29 (relecture de nos calculs) — Trois défauts chez nous
+
+- 📋 Relecture de notre code ; aucun code modifié, rien essayé en jeu.
+- 🔴 **Défaut avéré chez nous** : `xml_parser.rs:479` (règle verrouillée §3.2) transforme en « Driver Swap » tout DNF dont le dernier tour est un pit chronométré, **sans vérifier `<Swap>`**. Mesuré sur nos 162 fichiers : **50** cas, **0** relais réel, dont **36 pannes explicites** (Suspension 23, Accident 8, Engine 5). L'abandon disparaît du profil (`career.ts:24`, `queries.rs:110`). **À trancher par décision** (non modifié).
+- ⚠️ **Deux autres défauts vérifiés** : `spotter.ts:86` compte les rivales déjà aux stands (incohérent avec `overlayPit.ts:80`) ; `useRaceEngineer.ts:1378` conseille une gomme sans regarder tours restants ni perte au stand. Plus 4 points mineurs (DNFReason jeté `xml_parser.rs:642`, temps mal réparti entre virages `analysis.ts:90`, lissage overlays lié au FPS `useOverlayData.ts:142`, pneus pluie sur piste qui sèche `tyres.ts:313`).
+
+**Prochaine étape** : faire trancher par Cris la règle Driver Swap (§3.2) — piste : exiger un `<Swap>`/`DriverChange` à plusieurs noms et un `DNFReason` sans panne, en gardant un vrai relais reconnu ; aucune course avec relais réel dans les fichiers actuels pour vérifier le cas positif.
 
 ### 2026-12-28 (fenêtre blanche de l'app de dev) — Cache d'affichage abîmé
 
@@ -61,7 +87,8 @@
 - ✅ Essayés sur une clé d'essai de l'utilisateur : activer, deux fois, couper, deux fois, réglage d'un autre outil laissé en place, relance. Une faute volontaire que Windows laissait passer est arrêtée sur l'écriture. 145 tests Rust passés avec la vérification : 3,1 s au lieu de 2,6 s.
 - ✅ Vérification activée sur le PC de Cris à 10 h 45. App 1.2.1 installée ouverte sans le jeu, plus de 4 min : vérifiée, stable, 110 Mo, environ 0,5 % du processeur (fenêtre réduite).
 - ⚠️ À ce démarrage, Piper a dépassé son délai deux fois (8 s puis 20 s), cause non prouvée. Processeur à 100 % (exports vidéo). Hors de l'app, même vitesse avec et sans la vérification. Un retard pareil le 26/12, sans elle.
-- ⏳ Pas essayés : l'app avec le jeu, et couper la vérification pour de vrai.
+- ✅ App de dev avec la vérification, du 28/12 11 h 45 au 29/12 0 h 56 (arrêt du PC) : 13 h dont deux passages en piste à Spa, hors ligne, sans plantage ni alerte.
+- ⏳ Pas essayés : en ligne avec un changement de séance (cas du 27/12), l'app installée en piste, et couper la vérification pour de vrai.
 - ⚠️ L'image mémoire complète peut contenir les clés d'accès : ne pas la partager, ne pas la ranger dans le dépôt.
 
 **Prochaine étape** : la vérification est active ; Cris roule jusqu'au plantage, puis lance `memcheck-off.ps1`. Lire alors l'image dans `%LOCALAPPDATA%\CrashDumps`.

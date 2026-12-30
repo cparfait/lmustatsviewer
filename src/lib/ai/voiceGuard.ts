@@ -82,17 +82,50 @@ export function sentences(text: string): string[] {
 
 // ── Chiffres ────────────────────────────────────────────────────────────────
 
+/** Grandeur d'un nombre, quand son unité est écrite juste après (9 langues). */
+export type NumKind = "vol" | "temp" | "pct" | "time" | "laps" | "speed" | "dist" | "pressure";
+
+/**
+ * Unités lues derrière un nombre, dans l'ordre d'essai. « ° » seul (angle ou température) n'en
+ * fait pas partie : dans le doute, la réponse passe. « La 14 s'arrête », « la 14 m'a doublé » :
+ * une lettre suivie d'une apostrophe n'est pas une unité.
+ */
+const UNIT_AFTER: [NumKind, RegExp][] = [
+  ["temp", /^\s?(?:°\s?[cf]|degr(?:[ée]s?|ees?)|grad(?:os?|i)?|graus?|graden|stop(?:ni|nie|ień)|градус\p{L}*)(?![\p{L}'’])/iu],
+  ["pct", /^\s?(?:%|pour ?cents?|per ?cento?|percent|por ?cient?o|por cento|prozent|procent\p{L}*|процент\p{L}*)(?![\p{L}'’])/iu],
+  ["speed", /^\s?(?:km\/h|kph|mph|км\/ч|kilom[eè]tres?[ -](?:heure|par heure|per hour)|miles per hour)(?![\p{L}'’])/iu],
+  ["pressure", /^\s?(?:kpa|psi|bars?)(?![\p{L}'’])/iu],
+  ["vol", /^\s?(?:l|litres?|liters?|litros?|litr[oiy]|litrów|gal|gall?ons?|gallonen|galones|gall?oni|galões|л|литр\p{L}*)(?![\p{L}'’])/iu],
+  ["laps", /^\s?(?:tours?|laps?|vueltas?|runden?|gir[io]|voltas?|rond(?:e|en|es|jes?)|okrąże\p{L}*|круг\p{L}*)(?![\p{L}'’])/iu],
+  ["time", /^\s?(?:s|ms|secs?|min|seconde?s?|segundos?|second[oi]|sekunde?n?|sekund\p{L}*|seconden|minut\p{L}*|с(?=\s*(?:[.,;:!?]|$))|сек|секунд\p{L}*|минут\p{L}*)(?![\p{L}'’])/iu],
+  ["dist", /^\s?(?:m|km|ft|m[eè]tres?|met(?:er|ers|ros?|ri)|metr\p{L}*|kilom[eè]t\p{L}*|feet|miles?|м|км|метр\p{L}*)(?![\p{L}/'’])/iu],
+];
+
+function kindAfter(text: string, start: number, end: number): NumKind | null {
+  const rest = text.slice(end, end + 24);
+  // « +2L » : deux tours d'écart (les litres s'écrivent avec une espace).
+  if (/^L(?!\p{L})/u.test(rest) && /[+-]/.test(text[start - 1] ?? "")) return "laps";
+  return UNIT_AFTER.find(([, re]) => re.test(rest))?.[0] ?? null;
+}
+
+export interface NumRef {
+  raw: string;
+  value: number;
+  decimals: number;
+  kind?: NumKind | null;
+}
+
 /** Nombres d'un texte en valeurs (un temps m:ss.xxx devient des secondes). */
-export function numbersIn(text: string): { raw: string; value: number; decimals: number }[] {
-  const out: { raw: string; value: number; decimals: number }[] = [];
+export function numbersIn(text: string): NumRef[] {
+  const out: NumRef[] = [];
   const re = /(\d+):(\d{2}(?:[.,]\d+)?)|\d+(?:[.,]\d+)?/g;
   for (const m of text.matchAll(re)) {
     if (m[1] != null) {
       const sec = m[2].replace(",", ".");
-      out.push({ raw: m[0], value: Number(m[1]) * 60 + Number(sec), decimals: (sec.split(".")[1] ?? "").length });
+      out.push({ raw: m[0], value: Number(m[1]) * 60 + Number(sec), decimals: (sec.split(".")[1] ?? "").length, kind: "time" });
     } else {
       const s = m[0].replace(",", ".");
-      out.push({ raw: m[0], value: Number(s), decimals: (s.split(".")[1] ?? "").length });
+      out.push({ raw: m[0], value: Number(s), decimals: (s.split(".")[1] ?? "").length, kind: kindAfter(text, m.index, m.index + m[0].length) });
     }
   }
   return out.filter((n) => isFinite(n.value));
@@ -102,12 +135,21 @@ export function numbersIn(text: string): { raw: string; value: number; decimals:
  * Le nombre de la réponse vient-il des sources ? Égal, ou arrondi à sa propre précision
  * (« 1,2 s » pour 1.234 ; « 85 % » pour 84.6), ou même chiffre au signe près. Les petits
  * entiers (0 à 3 : « deux crans », « 3 tours propres ») ne prouvent rien et passent.
+ *
+ * Même grandeur aussi, quand les deux unités sont écrites : « il te reste 31 litres » passait
+ * parce que la piste était à 31 °C (A-12). Une unité absente d'un côté ne prouve rien contre.
  */
-export function numberSupported(n: { value: number; decimals: number }, sources: number[]): boolean {
+export function numberSupported(n: { value: number; decimals: number; kind?: NumKind | null }, sources: readonly SourceNum[]): boolean {
   if (n.decimals === 0 && n.value >= 0 && n.value <= 3) return true;
   const tol = 0.5 * Math.pow(10, -n.decimals) + 1e-9;
-  return sources.some((s) => Math.abs(Math.abs(s) - n.value) <= tol);
+  return sources.some((s) => {
+    const src: { value: number; kind?: NumKind | null } = typeof s === "number" ? { value: s } : s;
+    return Math.abs(Math.abs(src.value) - n.value) <= tol && (!n.kind || !src.kind || n.kind === src.kind);
+  });
 }
+
+/** Nombre reçu par l'IA, avec sa grandeur si elle est écrite. */
+export type SourceNum = number | NumRef;
 
 // ── Promesses et actions ────────────────────────────────────────────────────
 
@@ -457,7 +499,7 @@ export function startsWithYes(sentence: string, lang: string): boolean {
 }
 
 /** Un fait du contexte (ou un chiffre sourcé de la réponse) appuie-t-il la cause ? */
-export function causeSupported(cause: Cause, sources: string, answer: string, srcNums: number[]): boolean {
+export function causeSupported(cause: Cause, sources: string, answer: string, srcNums: readonly SourceNum[]): boolean {
   // La réponse cite une mesure reçue (pas un petit entier) : elle s'appuie sur un fait.
   if (numbersIn(answer).some((n) => (n.decimals > 0 || n.value > 3) && numberSupported(n, srcNums))) return true;
   const f = factsFrom(sources);
@@ -479,7 +521,7 @@ export function causeSupported(cause: Cause, sources: string, answer: string, sr
 }
 
 /** Indices des phrases qui confirment à tort la cause demandée (vide = rien à redire). */
-export function falsePremise(i: GuardInput, srcNums: number[]): number[] {
+export function falsePremise(i: GuardInput, srcNums: readonly SourceNum[]): number[] {
   const cause = causeAsked(i.question);
   if (!cause) return [];
   const list = sentences(i.answer);
@@ -560,7 +602,7 @@ export interface GuardInput {
 }
 
 /** Fautes de la réponse, phrase par phrase (vide = rien à redire). */
-export function sentenceFaults(sentence: string, srcNums: number[], facts?: GuardFacts): GuardVerdict | null {
+export function sentenceFaults(sentence: string, srcNums: readonly SourceNum[], facts?: GuardFacts): GuardVerdict | null {
   for (const n of numbersIn(sentence)) {
     if (!numberSupported(n, srcNums)) return { reason: "number", detail: n.raw };
   }
@@ -637,7 +679,7 @@ export function checkVoiceAnswer(i: GuardInput): GuardVerdict | null {
   if (other) return { reason: "target", detail: other };
   const unit = unitMismatch(i.answer, i.question);
   if (unit) return { reason: "unit", detail: unit };
-  const srcNums = numbersIn(`${i.sources}\n${i.question}`).map((n) => n.value);
+  const srcNums = numbersIn(`${i.sources}\n${i.question}`);
   const facts = factsFrom(i.sources);
   const premise = falsePremise(i, srcNums);
   const list = sentences(i.answer);
@@ -660,7 +702,7 @@ export function repairVoiceAnswer(i: GuardInput): string | null {
   const v = checkVoiceAnswer(i);
   if (!v) return i.answer;
   if (v.reason === "language" || v.reason === "emptyAck" || v.reason === "target" || v.reason === "unit") return null;
-  const srcNums = numbersIn(`${i.sources}\n${i.question}`).map((n) => n.value);
+  const srcNums = numbersIn(`${i.sources}\n${i.question}`);
   const facts = factsFrom(i.sources);
   const premise = falsePremise(i, srcNums);
   const kept: string[] = [];

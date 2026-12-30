@@ -229,7 +229,6 @@ const BASE: LexDef[] = [
       ...cross(["waar kom ik", "waar komen we"], ["terug", "terug op de baan", "weer op de baan", "eruit", "er uit", "buiten", "uit na de stop", "uit na de pitstop"]),
       ...cross(["op welke positie", "op welke plaats", "op welke plek"], ["kom ik terug", "kom ik eruit", "kom ik weer op de baan"]),
       ...cross(["waar lig ik", "waar zit ik", "waar rijd ik"], ["na de stop", "na de pitstop"]),
-      ...cross(["hoeveel tijd verlies ik", "hoeveel verlies ik"], ["in de pits", "met een stop", "bij een stop", "met een pitstop", "bij een pitstop"]),
     ],
   },
   { id: "pit", family: "pit", exact: ["pitstop"] },

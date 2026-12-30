@@ -50,6 +50,8 @@ export interface PitLaneSample {
   inGarage: boolean;
   /** Neutralisation (drapeau jaune sur tout le circuit, voiture de sécurité) : facultatif. */
   caution?: boolean;
+  /** Piste mouillée : un arrêt n'est comparé qu'à des tours de la même piste. Facultatif. */
+  wet?: boolean;
   /** Vitesse (km/h) ; `NaN` si la télémétrie manque. */
   speedKmh: number;
   totalLaps: number;
@@ -65,7 +67,7 @@ export interface PitLaneMeasure {
 }
 
 export type PitLaneEvent =
-  | { kind: "measured"; measures: PitLaneMeasure[] }
+  | { kind: "measured"; measures: PitLaneMeasure[]; wet: boolean }
   /** Arrêt chiffré au premier tour propre. */
   | { kind: "pending" }
   /** Passage non mesurable : par le garage, ou valeur hors plage. */
@@ -75,6 +77,8 @@ export type PitLaneEvent =
 interface Chain {
   laps: number[];
   stopped: number[];
+  /** Tours sur piste mouillée ; null avant le premier tour bouclé. */
+  wet: boolean | null;
 }
 
 const median = (xs: number[]): number => {
@@ -107,7 +111,11 @@ export class PitLaneTracker {
   private lapGarage = false;
   private lapCaution = false;
   private chainCaution = false;
+  private lapWet = false;
+  /** La piste a changé (sec / mouillé) pendant le bloc : perte non comparable. */
+  private chainMixed = false;
   private clean: number[] = [];
+  private cleanWet = false;
   private chain: Chain | null = null;
   private chainBroken = false;
   private inLane = false;
@@ -120,7 +128,10 @@ export class PitLaneTracker {
     this.lapGarage = false;
     this.lapCaution = false;
     this.chainCaution = false;
+    this.lapWet = false;
+    this.chainMixed = false;
     this.clean = [];
+    this.cleanWet = false;
     this.chain = null;
     this.chainBroken = false;
     this.inLane = false;
@@ -141,6 +152,7 @@ export class PitLaneTracker {
       this.chain = null;
       this.chainBroken = false;
       this.chainCaution = false;
+      this.chainMixed = false;
       this.inLane = s.inPits;
       return null;
     }
@@ -149,7 +161,7 @@ export class PitLaneTracker {
 
     // ── Voie des stands : arrêts et temps immobile ──
     if (s.inPits && !prev.inPits && !s.inGarage && !prev.inGarage) {
-      this.chain ??= { laps: [], stopped: [] };
+      this.chain ??= { laps: [], stopped: [], wet: null };
       this.chain.stopped.push(0);
       this.inLane = true;
     } else if (!s.inPits) {
@@ -163,6 +175,7 @@ export class PitLaneTracker {
     if (s.inPits) this.lapPits = true;
     if (s.inGarage) this.lapGarage = true;
     if (s.caution) this.lapCaution = true;
+    if (s.wet) this.lapWet = true;
 
     // ── Passage de la ligne ──
     if (s.totalLaps > prev.totalLaps) {
@@ -173,14 +186,19 @@ export class PitLaneTracker {
         this.chain = null;
         this.chainBroken = false;
         this.chainCaution = false;
+        this.chainMixed = false;
       } else if (this.lapPits || this.chain) {
         if (this.chain) {
           if (known) this.chain.laps.push(lapTime);
           else this.chainBroken = true;
           if (this.lapCaution) this.chainCaution = true;
+          if (this.chain.wet != null && this.chain.wet !== this.lapWet) this.chainMixed = true;
+          this.chain.wet = this.lapWet;
         }
       } else if (known && prev.totalLaps >= 1 && !this.lapCaution) {
         // Tour propre (le premier tour de la séance n'est jamais représentatif).
+        if (this.lapWet !== this.cleanWet) this.clean = [];
+        this.cleanWet = this.lapWet;
         this.clean.push(lapTime);
         if (this.clean.length > REF_LAPS) this.clean.shift();
       }
@@ -190,34 +208,37 @@ export class PitLaneTracker {
         this.chain = null;
         if (this.chainBroken) event = null;
         // Sous neutralisation, tout le peloton ralentit : la perte n'est pas comparable.
-        else if (this.chainCaution) event = { kind: "skipped", garage: false };
+        else if (this.chainCaution || this.chainMixed) event = { kind: "skipped", garage: false };
         else event = this.settle(c);
         this.chainBroken = false;
         this.chainCaution = false;
+        this.chainMixed = false;
       }
       // Blocs en attente : chiffrés dès qu'un tour normal existe.
       const ref = referenceLap(this.clean);
-      if (ref != null && this.pending.length && !event) {
-        const all = this.pending.flatMap((c) => measureChain(c.laps, c.stopped, ref) ?? []);
-        this.pending = [];
-        event = all.length ? { kind: "measured", measures: all } : { kind: "skipped", garage: false };
+      const same = this.pending.filter((c) => !!c.wet === this.cleanWet);
+      if (ref != null && same.length && !event) {
+        const all = same.flatMap((c) => measureChain(c.laps, c.stopped, ref) ?? []);
+        this.pending = this.pending.filter((c) => !same.includes(c));
+        event = all.length ? { kind: "measured", measures: all, wet: this.cleanWet } : { kind: "skipped", garage: false };
       }
       this.lapStart = s.et;
       this.lapPits = s.inPits;
       this.lapGarage = s.inGarage;
       this.lapCaution = !!s.caution;
+      this.lapWet = !!s.wet;
     }
     return event;
   }
 
   private settle(c: Chain): PitLaneEvent {
-    const ref = referenceLap(this.clean);
+    const ref = !!c.wet === this.cleanWet ? referenceLap(this.clean) : null;
     if (ref == null) {
       this.pending.push(c);
       if (this.pending.length > MAX_PENDING) this.pending.shift();
       return { kind: "pending" };
     }
     const m = measureChain(c.laps, c.stopped, ref);
-    return m ? { kind: "measured", measures: m } : { kind: "skipped", garage: false };
+    return m ? { kind: "measured", measures: m, wet: !!c.wet } : { kind: "skipped", garage: false };
   }
 }

@@ -1231,6 +1231,12 @@ export default {
       "Calma, {{name}}, sou seu engenheiro, não seu saco de pancadas | Respira, {{name}}. Xingar não vai te dar um décimo | Vou fingir que o rádio chiou aí, {{name}} | Que lindo, {{name}}. Essa vai para os erros de gravação da temporada | Se você fala assim com seus pneus, não admira que eles desistam, {{name}} | {{name}}, guarda essa energia para a próxima frenagem | Opa, {{name}}. Rápido, cortem o microfone dos patrocinadores | Entendido, {{name}}. Não vou repassar isso para ninguém | {{name}}, a direção de prova pode estar ouvindo. Só avisando | Você sabe que estou do seu lado, {{name}}?",
     insultBackReplies:
       "Fecha essa boca de merda e aprende a dirigir, inútil. | Vai se foder, você e o seu talento de bosta. | Idiota, eu? E você é o quê, além de um erro de elenco com volante? | Você tem dois neurônios, e eles brigam pelo volante. | Você é um desastre ambulante, e olha que desastre é rápido. | Some daqui, babaca, você já é a vergonha do paddock. | Se burrice desse cavalos, você nem precisava de motor. | Quanto custou esse volante? Porque o piloto não veio junto. | Vai à merda, {{name}}. Já vi cone dirigir melhor que você. | Poupa a saliva, otário, vai precisar dela para chorar na chegada. | Aguento um inútil o dia inteiro, e ainda é ele que grita, porra. | O seu cérebro ficou na garagem, e olha, fez muito bem.",
+    insultBackIdioms:
+      "Você é burro feito uma porta | Você tirou a carteira na rifa | Você dirige mal pra cacete | Você se acha o rei da cocada preta | Você não serve nem para varrer o box | Você só fala merda | Você é um zero à esquerda | Você não dá uma dentro | Você enche o saco de todo mundo | Você é um mala sem alça | Vai ver se eu estou na esquina | Você não sabe porra nenhuma | Você é uma piada | Você dá pena | Você é ruim de doer | Você tem titica na cabeça | Muito papo e pouca ação | Você não vale um tostão furado | Você é um peso morto | Vai catar coquinho",
+    insultBackFacts:
+      "Você está em P# de # | Você está a # s do melhor da sua classe | A sua última volta foi # s mais lenta que a sua melhor | Você nem cumpriu a sua punição",
+    insultBackNames:
+      "babaca | idiota | otário | seu merda | imbecil | palhaço | cuzão | seu bosta",
     insultWarn: "{{name}}, último aviso. Mais uma e é drive-through.",
     insultButInfo: "… Enfim, aqui está a informação:",
     voiceHintModel: "Coach indisponível: verifique o modelo do coach nas configurações",

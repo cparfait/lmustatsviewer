@@ -1396,6 +1396,12 @@ export default {
     insultReplies: "Spokojnie, {{name}}, jestem twoim inżynierem, nie workiem treningowym | Oddychaj, {{name}}. Przekleństwa nie znajdą ci dziesiątej | Udam, że radio zatrzeszczało, {{name}} | Pięknie, {{name}}. To trafia do zestawienia wpadek na koniec sezonu | Jak tak mówisz do opon, to nic dziwnego, że się poddają, {{name}} | {{name}}, zachowaj tę energię na następną strefę hamowania | Uwaga, {{name}}. Szybko, wyłączcie mikrofon sponsorom | Przyjęte, {{name}}. Nikomu tego nie przekażę | {{name}}, dyrekcja wyścigu może słuchać. Tak tylko mówię | Wiesz, że jestem po twojej stronie, {{name}}?",
     insultBackReplies:
       "Zamknij ten cholerny ryj i naucz się jeździć, patałachu. | Pieprz się, ty i twój gówniany talent. | Idiota, ja? A ty kim jesteś, poza pomyłką z kierownicą? | Masz dwie szare komórki i obie biją się o kierownicę. | Jesteś chodzącą katastrofą, tylko że katastrofy są szybkie. | Spadaj, dupku, i tak jesteś wstydem całego paddocku. | Gdyby głupota dawała konie, silnik byłby ci zbędny. | Ile kosztowała ta kierownica? Bo kierowcy w zestawie nie było. | Wal się, {{name}}. Pachołki jeżdżą lepiej od ciebie. | Oszczędzaj ślinę, debilu, przyda ci się do płaczu na mecie. | Męczę się z nieudacznikiem cały dzień, a to on się drze, kurwa. | Twój mózg został w garażu i szczerze mówiąc, dobrze zrobił.",
+    insultBackIdioms:
+      "Jesteś głupi jak but | Prawko znalazłeś w chipsach | Masz dwie lewe ręce | Jeździsz jak ostatnia łamaga | Gówno wiesz | Pieprzysz głupoty | Uważasz się za mistrza | Masz siano w głowie | Wrzód na dupie z ciebie | Jesteś kulą u nogi | Nie nadajesz się nawet do zamiatania boksu | Dużo gadasz, mało robisz | Jesteś zerem | Spadaj na drzewo | Wkurwiasz cały zespół | Robisz z siebie pośmiewisko | Masz klapki na oczach | Nie ogarniasz | Gadasz od rzeczy | Szkoda na ciebie prądu",
+    insultBackFacts:
+      "Jesteś P# na # | Tracisz # s do najlepszego w swojej klasie | Twoje ostatnie okrążenie było # s wolniejsze od najlepszego | Nawet nie odbyłeś swojej kary",
+    insultBackNames:
+      "dupku | idioto | palancie | debilu | kretynie | gnojku | pajacu | łajzo",
     insultWarn: "{{name}}, ostatnie ostrzeżenie. Jeszcze raz i będzie przejazd przez aleję serwisową.",
     insultButInfo: "… W każdym razie, oto informacja:",
     voiceHintModel: "Trener niedostępny: sprawdź model trenera w ustawieniach",

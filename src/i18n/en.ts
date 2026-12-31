@@ -1230,6 +1230,12 @@ export default {
       "Easy {{name}}, I'm your engineer, not your punching bag | Breathe, {{name}}. Swearing won't find you a tenth | I'll pretend the radio crackled there, {{name}} | Lovely, {{name}}. That one goes in the end-of-season blooper reel | If you talk to your tyres like that, no wonder they give up, {{name}} | {{name}}, save that energy for the next braking zone | Whoa, {{name}}. Quick, cut the sponsors' mic | Copy that, {{name}}. Not passing it on to anyone | {{name}}, race control might be listening. Just saying | You know I'm on your side, {{name}}?",
     insultBackReplies:
       "Shut your damn mouth and learn to drive, you wanker. | Go fuck yourself, and take your shitty talent with you. | Me, an idiot? And what are you, apart from a casting mistake with a steering wheel? | You've got two brain cells, and they're fighting over the wheel. | You're a walking disaster, except disasters are fast. | Piss off, asshole, you're already the shame of the paddock. | If stupidity made horsepower, you wouldn't need an engine. | How much was that wheel? Because the driver clearly wasn't included. | Fuck off, {{name}}. I've seen cones drive better than you. | Save your breath, moron, you'll need it to cry at the finish. | I'm stuck with a useless bastard all day, and he's the one shouting. | Your brain stayed in the garage, and honestly, good call.",
+    insultBackIdioms:
+      "You're thick as a brick | You couldn't drive a nail into butter | You're a waste of space | You're all mouth and no trousers | You've got your head up your arse | The lights are on but nobody's home | You're not the sharpest tool in the box | You couldn't find your arse with both hands | You're full of shit | You're a complete joke | You talk out of your arse | You think you're hot shit | You drive like shit | You're a pain in the arse | You're about as useful as a chocolate teapot | Get over yourself | You're out of your depth | You're dead weight | You haven't got a clue | Go take a long walk off a short pier",
+    insultBackFacts:
+      "You're P# out of # | You're # s off the best in your class | Your last lap was # s slower than your best | You haven't even served your penalty",
+    insultBackNames:
+      "you wanker | asshole | you moron | dickhead | you prick | you muppet | dumbass | you piece of shit | you tosser | jackass",
     insultWarn: "{{name}}, final warning. One more and it's a drive-through.",
     insultButInfo: "… Anyway, here's the info:",
     voiceHintModel: "Coach unavailable: check the coach model in the settings",

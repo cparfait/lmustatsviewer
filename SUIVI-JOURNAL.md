@@ -3,6 +3,14 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-31 (réponses de l'ingénieur) — Textes plus naturels dans les 10 langues
+
+- ✅ Textes et consigne des réponses du Coach IA revus ; température réglable par appel (Ollama seulement). Notes gardées hors du dépôt (`docs/prive/`).
+- ✅ Tests adaptés dans `radio.suite.ts` et `speaker.suite.ts`. Réponses habituelles inchangées (`test:regressions`).
+- ⏳ Pas écouté à la voix.
+
+**Prochaine étape** : écouter Nina et Derek dans l'app.
+
 ### 2026-12-30 (fenêtre) — Clic droit maintenu pour déplacer l'app
 
 - 📋 Cris : « un clic droit maintenu sur l'app pour la déplacer pourrait être utile ».

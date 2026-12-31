@@ -1230,6 +1230,12 @@ export default {
       "Tranquilo {{name}}, soy tu ingeniero, no tu saco de boxeo | Respira, {{name}}. Los insultos no te dan ni una décima | Haré como si la radio hubiera fallado, {{name}} | Precioso, {{name}}. Esto va para las tomas falsas de fin de temporada | Si les hablas así a tus neumáticos, normal que se rindan, {{name}} | {{name}}, guarda esa energía para la próxima frenada | Uy, {{name}}. Rápido, cortad el micro de los patrocinadores | Recibido, {{name}}. No se lo cuento a nadie | {{name}}, puede que dirección de carrera esté escuchando. Solo lo digo | ¿Sabes que estoy de tu lado, {{name}}?",
     insultBackReplies:
       "Cierra la puta boca y aprende a conducir, inútil. | Vete a la mierda, tú y tu talento de pacotilla. | ¿Idiota yo? ¿Y tú qué eres, aparte de un error de casting con volante? | Tienes dos neuronas, y se pelean por ver cuál lleva el volante. | Eres un desastre andante, y eso que los desastres van rápido. | Lárgate, gilipollas, ya eres la vergüenza del paddock. | Si la estupidez diera caballos, no te haría falta motor. | ¿Cuánto te costó ese volante? Porque el piloto no venía incluido. | Vete a cagar, {{name}}. He visto conos conducir mejor que tú. | Ahorra saliva, imbécil, la vas a necesitar para llorar en la meta. | Aguanto a un inútil todo el día, y encima es él quien grita, joder. | Tu cerebro se quedó en el garaje, y la verdad, hizo bien.",
+    insultBackIdioms:
+      "Eres más tonto que una piedra | No tienes ni puta idea | Te crees la hostia | Te ha tocado el carné en una tómbola | Conduces como el culo | No vales ni para tacos de escopeta | No das pie con bola | Eres un cero a la izquierda | Hablas por hablar | Me estás tocando los cojones | Tienes serrín en la cabeza | Vete a freír espárragos | Das pena | Eres un manta | No te aguanta ni Dios | Eres un puto desastre | Mucho ruido y pocas nueces | Te falta un hervor | No pintas nada aquí | Tienes la cabeza de adorno",
+    insultBackFacts:
+      "Vas P# de # | Estás a # s del mejor de tu clase | Tu última vuelta es # s más lenta que tu mejor | Ni siquiera has cumplido tu sanción",
+    insultBackNames:
+      "gilipollas | imbécil | capullo | payaso | cabrón | inútil de mierda | idiota | pringado",
     insultWarn: "{{name}}, último aviso. Uno más y es drive-through.",
     insultButInfo: "… Bueno, te doy la info de todos modos:",
     voiceHintModel: "Coach no disponible: revisa el modelo del coach en la configuración",

@@ -1230,6 +1230,12 @@ export default {
       "Calma {{name}}, sono il tuo ingegnere, non il tuo sacco da boxe | Respira, {{name}}. Gli insulti non ti fanno guadagnare nemmeno un decimo | Faccio finta che la radio abbia gracchiato, {{name}} | Che finezza, {{name}}. Questa finisce nelle papere di fine stagione | Se parli così alle tue gomme, capisco perché mollano, {{name}} | {{name}}, tieni questa energia per la prossima frenata | Ehi, {{name}}. Presto, spegnete il microfono degli sponsor | Ricevuto, {{name}}. Non lo dico a nessuno | {{name}}, la direzione gara potrebbe ascoltare. Lo dico e basta | Lo sai che sono dalla tua parte, {{name}}?",
     insultBackReplies:
       "Chiudi quella cazzo di bocca e impara a guidare, incapace. | Vaffanculo, tu e il tuo talento di merda. | Coglione io? E tu cosa sei, a parte un errore di casting con un volante? | Hai due neuroni, e litigano per chi tiene il volante. | Sei un disastro ambulante, e almeno i disastri vanno veloci. | Levati dai coglioni, stronzo, sei già la vergogna del paddock. | Se la stupidità desse cavalli, non ti servirebbe il motore. | Quanto hai pagato quel volante? Perché il pilota non era incluso. | Vai a cagare, {{name}}. Ho visto coni guidare meglio di te. | Risparmia il fiato, idiota, ti servirà per piangere all'arrivo. | Sopporto un incapace tutto il giorno, ed è lui che urla, cazzo. | Il tuo cervello è rimasto in garage, e francamente ha fatto bene.",
+    insultBackIdioms:
+      "Sei scemo come una capra | Hai preso la patente con i punti del supermercato | Guidi da cani | Non capisci un cazzo | Ti credi chissà chi | Hai la testa piena di segatura | Mi hai rotto le palle | Sei una pippa | Sei la palla al piede della squadra | Parli a vanvera | Fai pena | Non vali un cazzo | Hai due mani sinistre | Hai le fette di salame sugli occhi | Sei tutto fumo e niente arrosto | Vai a quel paese | Non ne azzecchi una | Fai ridere i polli | Non sei buono neanche a spazzare i box | Sei una barzelletta",
+    insultBackFacts:
+      "Sei P# su # | Sei a # s dal migliore della tua classe | Il tuo ultimo giro è # s più lento del tuo migliore | Non hai nemmeno scontato la penalità",
+    insultBackNames:
+      "stronzo | coglione | idiota | pezzo di merda | buffone | testa di cazzo | imbecille | sfigato",
     insultWarn: "{{name}}, ultimo avvertimento. Ancora uno ed è drive-through.",
     insultButInfo: "… Va be', ti do comunque l'informazione:",
     voiceHintModel: "Coach non disponibile: controlla il modello del coach nelle impostazioni",

@@ -1231,6 +1231,12 @@ export default {
       "Calma, {{name}}, sou o teu engenheiro, não o teu saco de pancada | Respira, {{name}}. Praguejar não te vai dar uma décima | Vou fingir que o rádio chiou aí, {{name}} | Que bonito, {{name}}. Essa vai para os apanhados da temporada | Se falas assim com os teus pneus, não admira que desistam, {{name}} | {{name}}, guarda essa energia para a próxima travagem | Epá, {{name}}. Depressa, cortem o microfone dos patrocinadores | Recebido, {{name}}. Não vou passar isso a ninguém | {{name}}, a direção de prova pode estar a ouvir. Só para avisar | Sabes que estou do teu lado, {{name}}?",
     insultBackReplies:
       "Fecha essa boca de merda e aprende a conduzir, inútil. | Vai-te foder, tu e o teu talento de merda. | Idiota, eu? E tu és o quê, além de um erro de casting com volante? | Tens dois neurónios, e andam à bulha pelo volante. | És um desastre ambulante, e olha que os desastres são rápidos. | Desaparece, cabrão, já és a vergonha do paddock. | Se a estupidez desse cavalos, nem precisavas de motor. | Quanto custou esse volante? É que o piloto não vinha incluído. | Vai à merda, {{name}}. Já vi cones a conduzir melhor do que tu. | Poupa a saliva, palerma, vais precisar dela para chorar na meta. | Aturo um inútil o dia todo, e ainda é ele que grita, porra. | O teu cérebro ficou na garagem, e olha, fez muito bem.",
+    insultBackIdioms:
+      "És burro que nem uma porta | Saiu-te a carta na farinha Amparo | Conduzes mal como o caraças | Tens a mania que és bom | Não serves nem para varrer a box | Só dizes merda | És um zero à esquerda | Não dás uma para a caixa | Já me encheste o saco | Vai ver se chove | Não percebes um caralho disto | És uma anedota | Metes dó | És um nabo ao volante | Tens a cabeça cheia de serradura | Muita parra e pouca uva | Não vales um chavo | És um peso morto | Vai dar banho ao cão | Vai pentear macacos",
+    insultBackFacts:
+      "Vais em P# de # | Estás a # s do melhor da tua classe | A tua última volta foi # s mais lenta do que a melhor | Nem sequer cumpriste a tua penalização",
+    insultBackNames:
+      "cabrão | idiota | palerma | seu merdas | imbecil | palhaço | otário | parvalhão",
     insultWarn: "{{name}}, último aviso. Mais uma e é drive-through.",
     insultButInfo: "… Enfim, aqui está a informação:",
     voiceHintModel: "Coach indisponível: verifica o modelo do coach nas definições",

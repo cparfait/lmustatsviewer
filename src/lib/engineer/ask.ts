@@ -24,7 +24,7 @@ import { effectivePitLoss } from "@/lib/lmuRest";
 import { announceAnswer, announceLocal, cancelSpeech, dropPendingDecisions, repeatLast } from "@/lib/voice";
 import { dictLang } from "@/i18n/dicts";
 import { womanSpeaks } from "@/lib/speaker";
-import { banterFacts, banterMessages, cleanComeback, echoes, goodComeback, isUncensoredModel, pickFact, type BanterTurn } from "@/lib/engineer/banter";
+import { banterFacts, banterMessages, cleanComeback, echoes, goodComeback, isUncensoredModel, pickLine, pickName, type BanterTurn } from "@/lib/engineer/banter";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
 import { getProvider } from "@/lib/ai/providers";
 import { aiUnitText } from "@/lib/ai/aiUnits";
@@ -239,8 +239,10 @@ const COMEBACK_MS = 6000;
 async function askComeback(said: string, name: string, lang: string, t: TFunction): Promise<{ text: string; viaAi: boolean }> {
   const target = resolveVoiceTarget(useAppStore.getState());
   const ready = t("coach.insultBackReplies", { name });
+  const list = (key: string) => splitVariants(t(`coach.${key}`));
+  const [idioms, names] = [list("insultBackIdioms"), list("insultBackNames")];
   const cars = (await live.getData().catch(() => null))?.standings ?? [];
-  const facts = banterFacts(cars);
+  const facts = banterFacts(cars, list("insultBackFacts"));
   const start = Date.now();
   quarrel = quarrel.filter((x) => start - x.at < 3 * 60_000).slice(-6);
   let text = "";
@@ -248,13 +250,14 @@ async function askComeback(said: string, name: string, lang: string, t: TFunctio
     // Modèle pas encore en mémoire : le premier essai a le délai normal d'une réponse.
     const left = i ? COMEBACK_MS - (Date.now() - start) : AI_ANSWER_MS;
     if (left <= 0) break;
-    const fact = pickFact(facts, quarrel);
+    const line = pickLine(facts, idioms, quarrel);
+    const swear = pickName(names, said, quarrel, lang);
     // Deux échanges suffisent au fil : au-delà, un petit modèle se recopie.
-    const ask = banterMessages({ name, woman: womanSpeaks(lang), language: LANG_NAME[dictLang(lang)] ?? "English", said, fact, examples: splitVariants(ready), past: quarrel.slice(-2) });
-    const raw = await withTimeout(chat(target.provider, target.model, target.apiKey, ask, 90, true, { use: "radio" }), left).catch(() => null);
+    const ask = banterMessages({ name, woman: womanSpeaks(lang), language: LANG_NAME[dictLang(lang)] ?? "English", said, line, swear, examples: splitVariants(ready), past: quarrel.slice(-2) });
+    const raw = await withTimeout(chat(target.provider, target.model, target.apiKey, ask, 90, true, { use: "radio", temperature: 0.7 }), left).catch(() => null);
     if (raw === null) break;
-    const line = cleanComeback(stripMd(raw).trim(), lang);
-    if (goodComeback(line, { said, fact, past: quarrel, lang })) text = line;
+    const reply = cleanComeback(stripMd(raw).trim(), lang);
+    if (goodComeback(reply, { said, line, past: quarrel, lang })) text = reply;
   }
   const viaAi = !!text;
   // Toute prête : la suivante si elle renvoie l'injure du pilote.

@@ -170,7 +170,7 @@ export const ollamaProvider: AIProvider = {
         num_predict: maxTokens + (reflect ? OLLAMA_THINK_HEADROOM : 1024),
         num_ctx: ollamaNumCtx(),
         // JSON (audit) : température basse, des propositions stables d'un essai à l'autre.
-        ...(opts?.json ? { temperature: 0.3 } : {}),
+        ...(opts?.json ? { temperature: 0.3 } : opts?.temperature ? { temperature: opts.temperature } : {}),
       },
     };
   },

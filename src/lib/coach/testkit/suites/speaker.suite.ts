@@ -58,6 +58,11 @@ export function run(): void {
   section("Répliques toutes prêtes : 12 par langue, toutes dicibles");
   for (const [lang, dict] of [["fr", fr], ["en", en], ["es", es], ["de", de], ["it", it], ["pt", pt], ["pt-PT", ptPT], ["ru", ru], ["pl", pl], ["nl", nl]] as const) {
     const lines = splitVariants((dict as unknown as Dict).coach.insultBackReplies as string);
+    const idioms = splitVariants((dict as unknown as Dict).coach.insultBackIdioms as string);
+    const [facts, names] = ["insultBackFacts", "insultBackNames"].map((k) => splitVariants((dict as unknown as Dict).coach[k] as string));
+    eq(facts.map((l) => l.split("#").length - 1), [2, 1, 1, 0], `${lang} : phrases de course complètes`);
+    ok(names.length >= 8 && [...facts, ...names].every((l) => keepDecent(l, lang) === l), `${lang} : gros mots dicibles`);
+    ok(idioms.length >= 20 && idioms.every((l) => keepDecent(l, lang) === l), `${lang} : expressions dicibles`);
     eq([lines.length, lines.filter((l) => keepDecent(l, lang) !== l).length], [12, 0], `${lang} : le filtre n'en retire aucune`);
   }
 
@@ -65,6 +70,6 @@ export function run(): void {
   ok(womanSpeaks("fr") && /Nina, a woman/.test(speakerBrief("fr")), "Nina : l'IA le sait");
   initVoicePersona("derek");
   ok(!womanSpeaks("fr") && speakerBrief("fr") === "", "Derek : prompts inchangés");
-  const who = (woman: boolean) => banterMessages({ name: "Alex", woman, language: "French", said: "ta gueule", fact: "", examples: [], past: [] })[0].content;
-  ok(who(true).includes("You are a woman") && who(false).includes("You are a man"), "répartie : homme ou femme");
+  const who = (woman: boolean) => banterMessages({ name: "Alex", woman, language: "French", said: "ta gueule", line: "Tu fais pitié", swear: "", examples: [], past: [] })[0].content;
+  ok(who(true).includes("on the radio: a woman") && who(false).includes("on the radio: a man"), "répartie : homme ou femme");
 }

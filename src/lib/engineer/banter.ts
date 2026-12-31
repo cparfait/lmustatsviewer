@@ -14,37 +14,53 @@ export function isUncensoredModel(model: string): boolean {
   return UNCENSORED.test(model);
 }
 
-/** Ce que le jeu dit du pilote, à retourner contre lui : jamais un chiffre inventé. Vide hors séance. */
-export function banterFacts(cars: readonly LiveStanding[]): string[] {
+/**
+ * Ce que le jeu dit du pilote, à retourner contre lui : jamais un chiffre inventé. Vide hors séance.
+ * `lines` : les quatre phrases de `coach.insultBackFacts` (rang, écart à la classe, dernier tour, pénalité).
+ */
+export function banterFacts(cars: readonly LiveStanding[], lines: readonly string[]): string[] {
   const me = cars.find((c) => c.is_player);
-  if (!me) return [];
+  if (!me || lines.length < 4) return [];
+  const say = (i: number, ...n: (string | number)[]) => n.reduce<string>((s, x) => s.replace("#", String(x)), lines[i]);
   const rivals = cars.filter((c) => c.vehicle_class === me.vehicle_class);
   const out: string[] = [];
-  if (rivals.length > 2 && me.class_position > 0) out.push(`he is P${me.class_position} out of ${rivals.length} in his class`);
+  if (rivals.length > 2 && me.class_position > 0) out.push(say(0, me.class_position, rivals.length));
   const best = Math.min(...rivals.map((c) => c.best_lap_time).filter((x) => x > 0));
-  if (me.best_lap_time > 0 && me.best_lap_time - best >= 0.5)
-    out.push(`his best lap is ${(me.best_lap_time - best).toFixed(1)} seconds slower than the best of his class`);
+  if (me.best_lap_time > 0 && me.best_lap_time - best >= 0.5) out.push(say(1, (me.best_lap_time - best).toFixed(1)));
   if (me.last_lap_time > 0 && me.best_lap_time > 0 && me.last_lap_time - me.best_lap_time >= 1)
-    out.push(`his last lap was ${(me.last_lap_time - me.best_lap_time).toFixed(1)} seconds slower than his own best`);
-  if (me.num_penalties > 0) out.push(`penalties he still has to serve: ${me.num_penalties}`);
+    out.push(say(2, (me.last_lap_time - me.best_lap_time).toFixed(1)));
+  if (me.num_penalties > 0) out.push(say(3));
   return out;
 }
 
 const numbers = (s: string) => (s.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(",", "."));
-
-/** Une munition une fois sur deux, jamais un chiffre déjà servi dans la dispute. */
-export function pickFact(facts: readonly string[], past: readonly BanterTurn[], rand: () => number = Math.random): string {
-  const used = new Set(past.flatMap((x) => numbers(x.reply)));
-  const fresh = facts.filter((f) => !used.has(numbers(f)[0] ?? ""));
-  return fresh.length && rand() < 0.5 ? fresh[Math.floor(rand() * fresh.length) % fresh.length] : "";
+const longWords = (s: string) => plain(s).trim().split(" ").filter((w) => w.length >= 4);
+/** La phrase se retrouve dans la réplique : son chiffre, ou la moitié de ses mots. */
+function holds(reply: string, line: string): boolean {
+  const n = numbers(line);
+  if (n.length) return numbers(reply).includes(n[0]);
+  const back = plain(reply);
+  const asked = longWords(line);
+  return asked.filter((w) => back.includes(` ${w} `)).length >= asked.length / 2;
 }
 
-/** Un angle par réponse : sans lui, le modèle refait toujours la même blague. */
-const ANGLES = [
-  "his total lack of talent", "his empty head", "his ridiculous ego", "how useless he is to the team", "his pathetic excuses",
-  "his career going nowhere", "how much of a joke he is in the paddock", "how pathetic his insult is", "the money he wasted on his gear",
-  "a humiliating comparison with a garage tool", "how he will be crying at the finish", "how nobody wants him in a car",
-];
+/**
+ * La phrase à lui lancer : un fait de course une fois sur trois, sinon une expression courante de la
+ * langue, jamais déjà servie dans la dispute. Un thème donné en anglais était traduit mot à mot
+ * (« t'es un marteau pincé »).
+ */
+export function pickLine(facts: readonly string[], idioms: readonly string[], past: readonly BanterTurn[], rand: () => number = Math.random): string {
+  const fresh = (l: readonly string[]) => l.filter((x) => !past.some((p) => holds(p.reply, x)));
+  const one = (l: readonly string[]) => (l.length ? l[Math.floor(rand() * l.length) % l.length] : "");
+  return (rand() < 0.3 && one(fresh(facts))) || one(fresh(idioms)) || one(idioms);
+}
+
+/** Le gros mot à placer : ni celui du pilote, ni un déjà servi. Sans lui, « putain » finissait chaque phrase. */
+export function pickName(names: readonly string[], said: string, past: readonly BanterTurn[], lang: string, rand: () => number = Math.random): string {
+  const used = past.map((p) => plain(p.reply)).join(" ");
+  const free = names.filter((n) => !echoes(n, said, lang) && !used.includes(plain(n)));
+  return free.length ? free[Math.floor(rand() * free.length) % free.length] : "";
+}
 
 export interface BanterTurn {
   said: string;
@@ -59,8 +75,10 @@ export interface BanterAsk {
   language: string;
   /** L'injure, telle qu'entendue. */
   said: string;
-  /** Vrai chiffre à lui renvoyer (`pickFact`), ou vide. */
-  fact: string;
+  /** Phrase à lui lancer, dans sa langue (`pickLine`). */
+  line: string;
+  /** Gros mot à placer (`pickName`), ou vide. */
+  swear: string;
   /** Répliques toutes prêtes de la langue : le ton à suivre, jamais à recopier. */
   examples: readonly string[];
   /** Derniers échanges, du plus ancien au plus récent : une vraie dispute, pas des répliques isolées. */
@@ -74,23 +92,18 @@ export interface BanterAsk {
  */
 export function banterMessages(o: BanterAsk): AIMessage[] {
   const rand = o.rand ?? Math.random;
-  const one = <T,>(l: readonly T[]) => l[Math.floor(rand() * l.length) % l.length];
   const start = o.examples.length ? Math.floor(rand() * o.examples.length) : 0;
   const examples = [...o.examples.slice(start), ...o.examples.slice(0, start)].slice(0, 6);
   return [
     {
       role: "system",
       content: [
-        `You are ${o.name}'s race engineer, on the radio: filthy mouth, razor-sharp comebacks. ${o.name} is talking TO YOU and just insulted YOU.`,
-        `You are a ${o.woman ? "woman" : "man"}: every word about yourself agrees with that. ${o.name} may use the wrong gender, you do not.`,
-        `React the way a real person would: you heard it, you take it personally, you hit back at ${o.name}. It is a quarrel between two people.`,
-        `ONE spoken line, 5 to 22 words, natural ${o.language}, correct grammar, informal "you".`,
-        `NEVER repeat or rephrase ${o.name}'s insult or words: bring something new. Answer only the insult.`,
-        "Be brutal and vulgar: hit HARDER than he did, humiliate him, with at least one real swear word aimed at him. This is not friendly teasing: no thanks, no compliment, no politeness, no softening, no apology.",
-        "End on the punchline. Write any number in digits.",
-        "Never give race information, help or advice. Never invent an incident or a number.",
-        "Never about origin, skin, religion, gender, sexuality, disability, body or family. No threat, no wish of harm. No emoji, no quotes, no explanation.",
-        o.fact ? `This time, use this true fact against him, without changing it: ${o.fact}.` : `This time, go for: ${one(ANGLES)}.`,
+        `You are ${o.name}'s race engineer, on the radio: a ${o.woman ? "woman" : "man"}, filthy mouth, sharp comebacks. ${o.name} just insulted YOU. Hit back at ${o.name}, harder, as in a real quarrel between two people.`,
+        `ONE short spoken line, 4 to 14 words, the way native ${o.language} speakers really talk, correct grammar, informal "you". Words about yourself agree with a ${o.woman ? "woman" : "man"}.`,
+        `Say this to ${o.name}: "${o.line}". Keep its words and its numbers. Around it, add only ${o.swear ? `"${o.swear}" and maybe ` : ""}a few very common words that fit what ${o.name} just said.`,
+        "Never invent a comparison, an image or a word. Never translate an English expression. If unsure, say less.",
+        `NEVER repeat or rephrase ${o.name}'s insult. Answer only the insult: no thanks, no politeness, no apology, no race information, help or advice.`,
+        "Never about origin, skin, religion, gender, sexuality, disability, body or family. Nothing sexual, no threat, no wish of harm. Write any number in digits. No emoji, no quotes, no explanation.",
         ...(examples.length ? ["", "The tone to match (never copy these):", ...examples.map((e) => `- ${e}`)] : []),
       ].join("\n"),
     },
@@ -109,9 +122,11 @@ export function echoes(reply: string, said: string, lang: string): boolean {
 }
 
 /** Dicible : ni écho de l'injure, ni redite d'une réplique récente, ni chiffre que le jeu n'a pas donné. */
-export function goodComeback(reply: string, o: { said: string; fact: string; past: readonly BanterTurn[]; lang: string }): boolean {
+export function goodComeback(reply: string, o: { said: string; line: string; past: readonly BanterTurn[]; lang: string }): boolean {
   if (!reply || echoes(reply, o.said, o.lang)) return false;
-  const known = numbers(o.fact);
+  // Sans la phrase demandée, un petit modèle invente la sienne : c'est là que la langue déraille.
+  if (!holds(reply, o.line)) return false;
+  const known = numbers(o.line);
   if (numbers(reply).some((n) => !known.includes(n))) return false;
   const words = (s: string) => new Set(plain(s).trim().split(" ").filter((w) => w.length >= 4));
   const mine = words(reply);
@@ -126,7 +141,8 @@ export function goodComeback(reply: string, o: { said: string; fact: string; pas
 export function cleanComeback(raw: string, lang: string): string {
   const line = raw.split(/\n+/).map((l) => l.trim()).find(Boolean) ?? "";
   const bare = line.replace(/^\p{L}+(?: \p{L}+)?\s*:\s*(?=[«"“])/u, "").replace(/^[«"“„\s]+|[»"”“\s]+$/g, "");
-  return keepDecent(bare, lang);
+  const said = keepDecent(bare, lang);
+  return said && said[0].toUpperCase() + said.slice(1) + (/[.!?…]$/.test(said) ? "" : ".");
 }
 
 /**

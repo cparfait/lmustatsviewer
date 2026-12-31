@@ -121,6 +121,8 @@ export interface ChatOptions {
    * (2026-12-05) : en réfléchissant, il épuisait tout le budget et rendait un texte vide.
    */
   json?: boolean;
+  /** Ollama seulement : plus bas, le modèle s'écarte moins de la consigne (répartie, D-133). */
+  temperature?: number;
   /**
    * Unités du pilote (D-97). Par défaut, valeurs converties et consigne ajoutée ; `keep` :
    * consigne seule (réglages du garage, écrits comme le jeu) ; `off` : messages inchangés

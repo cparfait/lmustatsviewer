@@ -3,6 +3,14 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-31 (utilisation de l'IA) — « Tout remettre à zéro » toujours visible (D-132)
+
+- 📋 Cris : « on doit pouvoir remettre tout à zéro ».
+- ✅ Le bouton « Effacer l'historique » était caché quand le compteur était vide, et laissait celui de la voix en ligne. Il devient « Tout remettre à zéro » : toujours là, grisé quand tout est à zéro, voix en ligne comprise (`AiUsagePanel.tsx`, `resetCloudVoiceUsage`). 10 langues.
+- ✅ Essayé dans un navigateur avec un faux historique : refus, confirmation, remise à zéro.
+
+**Prochaine étape** : essais de `VALIDATION-EN-JEU.md` (31 décembre), puis publication (rapport d'audit §8).
+
 ### 2026-12-31 (corrections de l'audit) — Tous les défauts du rapport corrigés
 
 - 📋 Cris : « corrige tout ».
@@ -15,6 +23,7 @@
 - ✅ Contrôles : app 41 975 tests, 0 échec ; serveur 133 ; typage 0 erreur ; lint 24 avertissements, comme avant ; interface compilée. Rust non modifié. Réponses comparées à `b13f4a1` : 87 084 essais, 10 changées, toutes par R-6 (constats qui coupaient la radio). Six anciens tests changent exprès : relais avec un tour de marge (3), ordre et prix des modèles Claude (2), « add 20, no 30 » (1).
 - ✅ Vu dans un navigateur : fenêtre des nouveautés, overlays Classement et Relatif dans les 10 langues.
 - ⚠️ Écarts avec le rapport : §10.
+- ✅ `cargo audit` lancé : aucune faille hors des exceptions relues. À faire : `arrow-data` 58.4.1, exception `zbus` à retirer (rapport §11).
 - ⏳ Rien essayé en jeu ni dans l'app, aucune voix écoutée. Paquets de phrases de Nina à régénérer.
 
 **Prochaine étape** : essais de `VALIDATION-EN-JEU.md` (31 décembre), puis publication (rapport §8).

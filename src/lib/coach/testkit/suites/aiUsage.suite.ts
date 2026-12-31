@@ -7,6 +7,7 @@ import type { AiUsageRow } from "@/lib/api";
 import { measuredModel, tokensCost } from "@/lib/ai/costEstimate";
 import { PAID_PRICES } from "@/lib/ai/bench/paid";
 import { getProvider } from "@/lib/ai/providers";
+import { cloudVoiceSnapshot, noteCloudFallback, resetCloudVoiceUsage } from "@/lib/cloudVoice";
 import type { AIMessage } from "@/lib/ai/types";
 import { estimateTokens, groupUsage, quotaLeft, UsageMeter, usageOf, callRow } from "@/lib/ai/usage";
 import { LearnedPhrases } from "@/lib/engineer/didYouMean";
@@ -151,7 +152,17 @@ async function missed(): Promise<void> {
   ok(posts.length === 3 && posts.every((b) => b.length <= 50), "envoyée par lots de 50");
 }
 
+async function voiceReset(): Promise<void> {
+  section("utilisation IA — tout remettre à zéro (D-132)");
+  noteCloudFallback();
+  ok(cloudVoiceSnapshot().usage.fallbacks > 0, "voix en ligne : comptée");
+  await resetCloudVoiceUsage().catch(() => {});
+  const u = cloudVoiceSnapshot().usage;
+  eq([u.chars, u.requests, u.cacheHits, u.fallbacks], [0, 0, 0, 0], "compteur de la voix en ligne remis à zéro aussi");
+}
+
 export async function run(): Promise<void> {
+  await voiceReset();
   tokens();
   cost();
   await missed();

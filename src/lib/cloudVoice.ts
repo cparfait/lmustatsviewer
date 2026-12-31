@@ -329,6 +329,13 @@ function bumpUsage(patch: Partial<Omit<CloudVoiceUsage, "month">>) {
   }
 }
 
+/** Compteur du mois remis à zéro par le joueur (« Tout remettre à zéro », D-132). */
+export async function resetCloudVoiceUsage(): Promise<void> {
+  usage = freshUsage();
+  emit();
+  await config.set("voice_cloud_usage", JSON.stringify(usage));
+}
+
 /** Piper a parlé à la place de la voix en ligne (appelé par `voice.ts`). */
 export function noteCloudFallback() {
   bumpUsage({ fallbacks: 1 });

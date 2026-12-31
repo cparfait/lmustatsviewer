@@ -10,10 +10,10 @@ import { aiUsage, isTauri, type AiUsageRow } from "@/lib/api";
 import { formatCost } from "@/lib/ai/costEstimate";
 import { getProvider } from "@/lib/ai/providers";
 import { groupUsage, localDay, onAiUsage, quotaLeft, type UsageTotal } from "@/lib/ai/usage";
-import { cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
+import { cloudVoiceSnapshot, resetCloudVoiceUsage, subscribeCloudVoice } from "@/lib/cloudVoice";
 import { estimateCostUsd } from "@/lib/cloudVoicePrep";
 import { cn } from "@/lib/utils";
-import { confirmDialog } from "@/stores/dialogs";
+import { confirmDialog, toastError } from "@/stores/dialogs";
 
 type Period = "day" | "month" | "all";
 const PERIODS: Period[] = ["day", "month", "all"];
@@ -63,6 +63,17 @@ export function AiUsagePanel() {
     if (!(await confirmDialog({ title: t("aiUsage.reset"), message: t("aiUsage.resetAsk", { what }), confirmLabel: t("aiUsage.reset"), destructive: true }))) return;
     await aiUsage.clear(only).then(() => aiUsage.list()).then(setRows).catch(() => {});
   };
+  /** Tout, depuis le début, compteur de la voix en ligne compris. */
+  const resetAll = async () => {
+    if (!(await confirmDialog({ title: t("aiUsage.clear"), message: t("aiUsage.clearAsk"), confirmLabel: t("aiUsage.clear"), destructive: true }))) return;
+    try {
+      await aiUsage.clear();
+      setRows([]);
+      await resetCloudVoiceUsage();
+    } catch (e) {
+      toastError(String(e));
+    }
+  };
   const resetButton = (what: string, only: { day?: string; provider?: string; model?: string }) => (
     <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" title={t("aiUsage.reset")} aria-label={`${t("aiUsage.reset")} : ${what}`} onClick={() => void reset(what, only)}>
       <Trash2 className="h-3.5 w-3.5" />
@@ -85,20 +96,11 @@ export function AiUsagePanel() {
             </button>
           ))}
         </div>
-        {rows.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 text-xs text-muted-foreground"
-            onClick={() => void (async () => {
-              if (!(await confirmDialog({ title: t("aiUsage.clear"), message: t("aiUsage.clearAsk"), confirmLabel: t("aiUsage.clear"), destructive: true }))) return;
-              await aiUsage.clear().then(() => setRows([])).catch(() => {});
-            })()}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            {t("aiUsage.clear")}
-          </Button>
-        )}
+        {/* Toujours visible, grisé quand tout est déjà à zéro : caché, on le croyait absent. */}
+        <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={!rows.length && !v.chars} onClick={() => void resetAll()}>
+          <Trash2 className="h-3.5 w-3.5" />
+          {t("aiUsage.clear")}
+        </Button>
       </div>
 
       {!all ? (

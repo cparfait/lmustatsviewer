@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 /*
  * La fenêtre principale n'a plus la barre de titre de Windows (D-118) : l'en-tête de l'app la
  * remplace. On la déplace par toute zone vide de l'en-tête (`data-tauri-drag-region`), et les
- * boutons Réduire / Agrandir / Fermer sont ici.
+ * boutons Réduire / Agrandir / Fermer sont ici. Le clic droit maintenu, n'importe où, la déplace aussi.
  */
 
 /** Traits fins de 10 px, comme les boutons de Windows. */
@@ -95,6 +95,89 @@ export function mountWindowControls() {
   const host = document.createElement("div");
   document.body.appendChild(host);
   createRoot(host).render(<WindowControls />);
+  moveWindowOnRightDrag();
+}
+
+/**
+ * Clic droit maintenu n'importe où dans la fenêtre, puis souris bougée de plus de 4 px : la fenêtre
+ * suit. En deçà, c'est un clic droit ordinaire. Windows ne sait déplacer une fenêtre qu'au bouton
+ * gauche (`startDragging`) : on la place nous-mêmes, une position à la fois.
+ */
+function moveWindowOnRightDrag() {
+  const win = getCurrentWindow();
+  // Le menu du clic droit ne s'ouvre pas au relâchement d'un déplacement.
+  let swallowMenu = false;
+  window.addEventListener(
+    "contextmenu",
+    (e) => {
+      if (!swallowMenu) return;
+      swallowMenu = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
+
+  window.addEventListener(
+    "pointerdown",
+    (down) => {
+      if (down.button !== 2 || down.pointerType !== "mouse" || document.fullscreenElement) return;
+      const x0 = down.screenX;
+      const y0 = down.screenY;
+      let origin: { x: number; y: number } | null = null;
+      let moving = false;
+      let ended = false;
+      let target: { x: number; y: number } | null = null;
+      let sending = false;
+      // Agrandie, la fenêtre reste où elle est (comme la barre de titre de Windows, sans la réduire).
+      Promise.all([win.outerPosition(), win.isMaximized()])
+        .then(([pos, maximized]) => {
+          if (!maximized && !ended) origin = { x: pos.x, y: pos.y };
+        })
+        .catch(() => {});
+
+      const send = () => {
+        if (sending || !target) return;
+        const { x, y } = target;
+        target = null;
+        sending = true;
+        win
+          .setPosition(new PhysicalPosition(x, y))
+          .catch(() => {})
+          .finally(() => {
+            sending = false;
+            send();
+          });
+      };
+      const move = (m: PointerEvent) => {
+        if (!(m.buttons & 2)) return stop();
+        if (!origin) return;
+        const dx = m.screenX - x0;
+        const dy = m.screenY - y0;
+        if (!moving) {
+          if (Math.hypot(dx, dy) <= 4) return;
+          moving = true;
+          swallowMenu = true;
+          document.documentElement.setPointerCapture?.(m.pointerId);
+        }
+        const ratio = window.devicePixelRatio || 1;
+        target = { x: Math.round(origin.x + dx * ratio), y: Math.round(origin.y + dy * ratio) };
+        send();
+      };
+      const stop = () => {
+        ended = true;
+        window.removeEventListener("pointermove", move, true);
+        window.removeEventListener("pointerup", stop, true);
+        window.removeEventListener("pointercancel", stop, true);
+        window.removeEventListener("blur", stop);
+      };
+      window.addEventListener("pointermove", move, true);
+      window.addEventListener("pointerup", stop, true);
+      window.addEventListener("pointercancel", stop, true);
+      window.addEventListener("blur", stop);
+    },
+    true,
+  );
 }
 
 /** Souris bougée de plus de 4 px bouton enfoncé : on déplace la fenêtre. En deçà, c'est un clic. */

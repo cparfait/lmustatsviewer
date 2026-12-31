@@ -129,12 +129,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "app",
             text: {
-              en: "Window: the app header replaces the Windows title bar. Updates: searched every 6 hours, never installed during a game. Tools opened with LMU: DisplayMagician, TinyPedal, OBS and others are found.",
-              fr: "Fenêtre : l'en-tête remplace la barre de titre Windows. Mises à jour : cherchées toutes les 6 h, jamais installées en jeu. Outils ouverts avec LMU : DisplayMagician, TinyPedal, OBS… sont reconnus.",
-              es: "Ventana: la cabecera sustituye la barra de título de Windows. Actualizaciones: cada 6 h, nunca durante el juego. Herramientas abiertas con LMU: reconoce DisplayMagician, TinyPedal, OBS…",
-              de: "Fenster: Die Kopfzeile ersetzt die Windows-Titelleiste. Updates: Suche alle 6 Std., nie Installation im Spiel. Mit LMU gestartete Tools: DisplayMagician, TinyPedal, OBS … werden erkannt.",
-              it: "Finestra: l'intestazione sostituisce la barra del titolo di Windows. Aggiornamenti: ogni 6 ore, mai durante il gioco. Strumenti aperti con LMU: riconosce DisplayMagician, TinyPedal, OBS…",
-              pt: "Janela: o cabeçalho substitui a barra de título do Windows. Atualizações: a cada 6 h, nunca durante o jogo. Ferramentas abertas com o LMU: reconhece DisplayMagician, TinyPedal, OBS…",
+              en: "Window: the header replaces the title bar; hold right-click to move it. Updates every 6 h, never during a game. Tools opened with LMU: DisplayMagician, TinyPedal, OBS and others are found.",
+              fr: "Fenêtre : l'en-tête remplace la barre Windows ; clic droit maintenu pour la déplacer. Mises à jour toutes les 6 h, jamais en jeu. Outils ouverts avec LMU : DisplayMagician, TinyPedal, OBS… reconnus.",
+              es: "Ventana: la cabecera sustituye la barra de Windows; mantén el clic derecho para moverla. Actualizaciones cada 6 h, nunca en juego. Reconoce DisplayMagician, TinyPedal, OBS… abiertos con LMU.",
+              de: "Fenster: Kopfzeile statt Titelleiste, mit gehaltener rechter Maustaste verschieben. Updates alle 6 Std., nie im Spiel. Mit LMU gestartete Tools wie DisplayMagician, TinyPedal, OBS werden erkannt.",
+              it: "Finestra: l'intestazione sostituisce la barra di Windows; tasto destro premuto per spostarla. Aggiornamenti ogni 6 ore, mai in gioco. Riconosce DisplayMagician, TinyPedal, OBS… aperti con LMU.",
+              pt: "Janela: o cabeçalho substitui a barra do Windows; segure o botão direito para movê-la. Atualizações a cada 6 h, nunca em jogo. Reconhece DisplayMagician, TinyPedal, OBS… abertos com o LMU.",
             },
           },
           {

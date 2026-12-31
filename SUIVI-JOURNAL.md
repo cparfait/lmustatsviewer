@@ -3,6 +3,17 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-30 (fenêtre) — Clic droit maintenu pour déplacer l'app
+
+- 📋 Cris : « un clic droit maintenu sur l'app pour la déplacer pourrait être utile ».
+- ✅ `WindowControls.tsx` : clic droit n'importe où dans la fenêtre principale, puis souris bougée de plus de 4 px → la fenêtre suit. En deçà, clic droit ordinaire ; le menu du clic droit ne s'ouvre pas à la fin d'un déplacement. Rien en plein écran ni fenêtre agrandie. Overlays non concernés.
+- ✅ `startDragging` de Windows ne suit que le bouton gauche : la position est posée à la main (`setPosition`, une à la fois), permission `core:window:allow-set-position` ajoutée.
+- ✅ Changelog 1.2.2 : fusionné dans la ligne « Fenêtre » (la version est déjà à 22 lignes).
+- ✅ `tsc` et `npm test` verts. `test:regressions` : 1 ancien test en échec et 1 suite non exécutable, dus à d'autres changements non commités, pas à celui-ci.
+- ⏳ Pas essayé dans l'app ; à vérifier sur deux écrans d'échelle différente (le décalage est calculé avec l'échelle de l'écran de départ).
+
+**Prochaine étape** : Cris essaie le déplacement au clic droit dans l'app.
+
 ### 2026-12-30 (voix, Derek et Nina) — L'ingénieur s'accorde avec sa voix (D-133)
 
 - 📋 Cris : « il faut faire la différence entre masculin et féminin entre Derek et Nina pour les réponses ».

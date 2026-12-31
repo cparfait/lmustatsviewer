@@ -8,31 +8,10 @@ import { toUnit, unitDigits, unitName, unitNum } from "@/lib/units";
 import { lapsBehindLeader } from "@/lib/strategy";
 import { Panel } from "@/components/overlay/ui";
 import { computeFuelToFinish } from "@/components/overlay/format";
-import type { LiveData } from "@/lib/api";
-import { EMPTY_LAP_RATE, ratePerLap, stepLapRate, type LapRateState } from "@/lib/overlayCalc";
+import { veRate } from "@/lib/overlayEnergy";
 import { saverTargets } from "@/lib/overlayPit";
 import type { WidgetProps } from "./types";
 import { SEMANTIC } from "@/components/overlay/look";
-
-/** Suivi de l'énergie virtuelle par tour, partagé par la fenêtre (survit au masquage). */
-let veKey = "";
-let veState: LapRateState = EMPTY_LAP_RATE;
-
-/** Énergie virtuelle consommée par tour (fraction 0-1), ou null tant qu'inconnue. */
-function veRate(data: LiveData): number | null {
-  const ve = data.extended?.virtual_energy ?? 0;
-  const sc = data.session;
-  const p = data.player;
-  if (!sc || !p || ve <= 0) return null;
-  if (sc.track === "Sample") return 0.048;
-  const key = `${sc.track}|${sc.session}`;
-  if (key !== veKey) {
-    veKey = key;
-    veState = EMPTY_LAP_RATE;
-  }
-  veState = stepLapRate(veState, p.total_laps, ve);
-  return ratePerLap(veState);
-}
 
 /** Une ressource : quantité, réserve en barre, consommation et tours qu'elle tient. */
 function Resource({

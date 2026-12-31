@@ -336,7 +336,7 @@ function providers() {
   ok(!!voice.system[0].cache_control, "prompt système mis en cache");
   ok(!("output_config" in (claude.fallbackBody!(voice) as object)), "option refusée : relance sans elle");
   ok(!("output_config" in (claude.buildBody(msgs, "claude-haiku-4-5", 160) as object)), "ancien modèle : option non envoyée");
-  eq(claude.fallbackModels.slice(0, 3).map((m) => m.id), ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"], "modèles de secours à jour");
+  eq(claude.fallbackModels.slice(0, 3).map((m) => m.id), ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"], "modèles de secours à jour");
 }
 
 function bench() {

@@ -108,8 +108,8 @@ export function digestEntry(entry: ChangelogEntry, maxPlain = MAX_PLAIN_ITEMS): 
 }
 
 /**
- * Résumé d'une version corrective (`patch`, D-98) : ses quelques ajouts, toutes ses corrections,
- * le reste compté par type.
+ * Résumé d'une version corrective (`patch`, D-98) : ses quelques ajouts et ses lignes marquées
+ * `featured`, toutes ses corrections, le reste compté par type.
  */
 export function fixesDigest(entry: ChangelogEntry): {
   added: ChangelogItem[];
@@ -123,7 +123,12 @@ export function fixesDigest(entry: ChangelogEntry): {
     for (const s of entry.sections.filter((x) => x.kind === kind)) {
       if (kind === "fixed") fixes.push(...s.items);
       else if (kind === "added") added.push(...s.items);
-      else if (s.items.length) rest[kind] = (rest[kind] ?? 0) + s.items.length;
+      else {
+        const lit = s.items.filter((it) => normalizeItem(it).featured);
+        added.push(...lit);
+        const n = s.items.length - lit.length;
+        if (n) rest[kind] = (rest[kind] ?? 0) + n;
+      }
     }
   return { added, fixes, rest };
 }

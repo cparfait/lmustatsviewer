@@ -66,7 +66,8 @@ export function run(): void {
     tyres: { kind: "change", axle: "all" },
     repair: "none",
   }, "EN plein + 4 pneus + pas de réparation");
-  eq(p("Add 20 no 30 litres", "en")?.fuel, { kind: "litres", value: 30 }, "EN correction");
+  eq(p("Put 20 no 30 litres", "en")?.fuel, { kind: "litres", value: 30 }, "EN correction");
+  eq(p("Add 20 no 30 litres", "en")?.fuel, { kind: "more", value: 30, unit: "l" }, "EN correction, « add » : en plus de l'ordre qui attend");
   eq(p("Half a tank and softs", "en"), { fuel: { kind: "pct", value: 50 }, tyres: { kind: "change", axle: "all", compound: "soft" } }, "EN half tank + softs");
   eq(p("Everything but the fuel", "en")?.fuel, { kind: "none" }, "EN everything but fuel");
   eq(p("If it rains give me wets", "en"), null, "EN condition");

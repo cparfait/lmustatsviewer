@@ -3,7 +3,7 @@
  * message détaillé de l'écran, l'ingénieur une phrase radio courte.
  */
 
-export type AiErrorKind = "model" | "key" | "quota" | "rate" | "server" | "network" | "refusal" | "empty" | "other";
+export type AiErrorKind = "model" | "key" | "quota" | "rate" | "server" | "network" | "refusal" | "empty" | "tooLong" | "other";
 
 /** Préfixes posés par `coach.ts` : réponse refusée ou vide malgré un appel réussi. */
 export const REFUSED = "AI_REFUSED";
@@ -22,6 +22,11 @@ export function isPromptTooLong(msg: string): boolean {
 /** Demande plus grosse que la limite du service (Groq : 413 « Request too large »). */
 export function isRequestTooLarge(msg: string): boolean {
   return /HTTP 413|request too large/i.test(msg);
+}
+
+/** Demande plus longue que ce que le modèle peut lire, dit par chaque fournisseur à sa façon. */
+function isContextFull(msg: string): boolean {
+  return /prompt (?:is )?too long|context[_ ]length|maximum context|context window|input token count.*exceed|too many (?:input )?tokens/i.test(msg);
 }
 
 /**
@@ -46,6 +51,7 @@ export function aiErrorKind(msg: string): { kind: AiErrorKind; code?: string } {
   if (/no longer available|not found for API version|model.*(not found|does not exist)/i.test(msg)) {
     return { kind: "model" };
   }
+  if (isRequestTooLarge(msg) || isContextFull(msg)) return { kind: "tooLong" };
   const m = /HTTP (\d{3})/.exec(msg);
   if (m) {
     const code = m[1];

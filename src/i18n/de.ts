@@ -286,7 +286,7 @@ export default {
     fromPrep: "Training",
     fromCommunity: "Community",
     lapHint: "Deine durchschnittliche Rennpace, nicht deine Bestzeit (m:ss.s).",
-    stintLapsAuto: "Berechnet: {{n}} Runden (Tank ÷ Verbrauch). Leer lassen, um die Berechnung zu behalten.",
+    stintLapsAuto: "Berechnet: {{n}} Runden (Tank ÷ Verbrauch, 1 Runde Reserve). Leer lassen, um die Berechnung zu behalten.",
     stintLapsHint: "Oder Verbrauch und Tankgröße eingeben für eine automatische Berechnung.",
     pitLossHint: "Boxeneinfahrt, Stopp und Ausfahrt, in Sekunden.",
     fuel: "Verbrauch (L/Runde)",
@@ -1266,6 +1266,7 @@ export default {
     errServer: "Serverfehler beim Anbieter (HTTP {{code}}).",
     errNetwork: "Anbieter nicht erreichbar (Netzwerk / lokaler Dienst gestoppt?).",
     errRefusal: "Das Modell hat die Antwort verweigert oder der Filter des Anbieters hat sie blockiert. Formuliere die Frage um oder wähle ein anderes Modell unter Konfiguration → KI-Coach.",
+    errTooLong: "Zu lang für dieses Modell. Stell eine kürzere Frage oder wähle ein anderes Modell unter Einstellungen → KI-Coach.",
     warnEmptyCut:
       "Keine Antwort: Das Modell hat sein Budget verbraucht, bevor es etwas geschrieben hat (oft ein Modell, das lange „nachdenkt“). Versuch es erneut oder wähle ein anderes Modell unter Konfiguration → KI-Coach.",
     warnTruncated:
@@ -3753,6 +3754,7 @@ export default {
     aiFreeFallbackDesc: "Wiederholt die Anfrage bei einem anderen deiner kostenlosen Anbieter, immer mit einem kostenlosen Modell. Aus: Der Fehler wird angezeigt, wie bisher.",
     aiFreeLimits: "Gratisangebot: {{limits}}.",
     aiFreeLimitsUnpublished: "Limits nicht veröffentlicht",
+    aiLimit: { req_min: "{{n}} Anfragen/Min.", req_hour: "{{n}} Anfragen/Stunde", req_day: "{{n}} Anfragen/Tag", req_month: "{{n}} Anfragen/Monat", tokens_min: "{{n}} Tokens/Min.", oneAtATime: "1 Anfrage gleichzeitig", perModel: "pro Modell", noKey: "ohne Schlüssel", perModelNoKey: "pro Modell, ohne Schlüssel", freeModels: ":free-Modelle" },
     aiFreeNoKey: "Funktioniert ohne Konto und ohne Schlüssel; ein kostenloser Schlüssel hebt nur die Limits an.",
     aiFreeNoKeyShort: "ohne Schlüssel",
     aiFreeKeyNeeded: "Kostenlosen Schlüssel auf der Website des Anbieters erstellen, ohne Kreditkarte.",
@@ -4174,6 +4176,7 @@ export default {
     coachGhostDesc: "Lädt eine Referenzrunde (.duckdb oder MoTeC .ld) als vorrangige Referenz für das aktuelle Combo.",
     coachGhostTip: "Eine importierte Runde (eine gute Runde von dir aus einer anderen Session oder eine geteilte Referenzrunde) wird zur höchstrangigen Referenz für das aktive Strecke×Auto-Combo: Der Coach vergleicht deine Kurven mit dieser Runde statt mit deiner besten. Formate: .duckdb (die Telemetrie der App, empfohlen — es wird die schnellste Runde der Datei verwendet) oder MoTeC .ld. Erfordert eine laufende Session, um das Combo zu kennen.",
     ghostImport: "Runde importieren",
+    ghostFile: "Telemetriedatei",
     ghostNoCombo: "Kein aktives Combo: starte zuerst eine Session (Live-Seite).",
     ghostImportOk: "Ghost importiert: {{corners}} Kurven, Runde {{time}} s.",
     ghostImportErr: "Ghost-Import fehlgeschlagen (unlesbare Datei?).",
@@ -5085,6 +5088,7 @@ export default {
     recheck: "Erneut prüfen",
   },
   updater: {
+    later: "Später",
     checking: "Suche nach Updates…",
     upToDate: "Die Anwendung ist aktuell.",
     error: "Update-Prüfung fehlgeschlagen.",

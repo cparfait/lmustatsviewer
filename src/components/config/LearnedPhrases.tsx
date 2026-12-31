@@ -1,11 +1,12 @@
 /** Tournures du pilote retenues après un « oui » (`engineer/didYouMean.ts`) : à relire, à oublier. */
 import { useEffect, useReducer } from "react";
 import { useTranslation } from "react-i18next";
+import { quoted } from "@/lib/quotes";
 import { X } from "lucide-react";
 import { learnedPhrases } from "@/lib/engineer/didYouMean";
 
 export function LearnedPhrases() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   useEffect(() => learnedPhrases.subscribe(refresh), []);
   const items = learnedPhrases.items;
@@ -19,7 +20,7 @@ export function LearnedPhrases() {
           return (
             <li key={`${x.lang}:${x.norm}`} className="flex items-center gap-2 text-xs">
               <span className="min-w-0 flex-1 truncate">
-                « {x.norm} » <span className="text-muted-foreground">→ {topic}</span>
+                {quoted(x.norm, i18n.language)} <span className="text-muted-foreground">→ {topic}</span>
               </span>
               <button
                 type="button"

@@ -80,7 +80,7 @@ export const googleProvider: AIProvider = {
   // Offre mixte : gratuite sur une clé sans facturation, payante sinon → jamais
   // prise par la bascule automatique (pas de modèle sûrement gratuit).
   // Google ne publie plus ses limites par modèle (à lire dans AI Studio).
-  freeTier: { limits: "", partial: true },
+  freeTier: { limits: [], partial: true },
   keyUrl: "https://aistudio.google.com/app/apikey",
 
   // La clé passe par l'en-tête `x-goog-api-key` et NON par l'URL. En paramètre
@@ -112,7 +112,8 @@ export const googleProvider: AIProvider = {
       .map((m) => m.content)
       .join("\n\n");
     const contents = messages
-      .filter((m) => m.role !== "system")
+      // Un tour vide (réponse arrêtée avant le premier mot) ferait refuser toute la demande.
+      .filter((m) => m.role !== "system" && m.content.trim())
       .map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
         parts: [{ text: m.content }],

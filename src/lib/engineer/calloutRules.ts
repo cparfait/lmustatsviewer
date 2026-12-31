@@ -7,19 +7,11 @@ import type { Tr } from "@/i18n";
 import { appLog, config } from "@/lib/api";
 import { lapVoiceText } from "@/lib/lapVoiceText";
 import type { SpotCall } from "./proximity";
+import type { FlagKind } from "./neutralised";
 import { engineer } from "./state";
 import type { VigieEvent } from "./vigie";
 
-export type FlagKind = "green" | "yellow" | "fcy" | "stopped" | "over" | "none";
-
-export function flagFromPhase(phase: number, yellow: number): FlagKind {
-  if (phase === 6) return "fcy";
-  if (phase === 7) return "stopped";
-  if (phase === 8) return "over";
-  if (yellow > 0 && yellow !== 6) return "yellow";
-  if (phase === 5) return "green";
-  return "none";
-}
+export { flagFromPhase, type FlagKind } from "./neutralised";
 
 /**
  * Le vert mérite-t-il d'être annoncé ? Oui pour une relance (après jaune, FCY ou drapeau

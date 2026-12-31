@@ -21,7 +21,7 @@ import { appLog, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { chooseEnergy, energyItem, energyNeed, energyOptions } from "@/lib/pitMenu";
 import { computeStrategy, lapsBehindLeader, playerLapFraction } from "@/lib/strategy";
 import { energyPerLap } from "./answers";
-import { orderSize, parsePitOrder, pressUnitOf, unclearParts, type AdjustOrder, type AdjustPart, type PitOrder, type PressUnit, type Wheel } from "./pitRequest";
+import { namesFuel, orderSize, parsePitOrder, pressUnitOf, unclearParts, type AdjustOrder, type AdjustPart, type PitOrder, type PressUnit, type Wheel } from "./pitRequest";
 import { VariantPicker } from "./variants";
 import { playerAtWheel } from "./driverSwap";
 import { loadRatio, pickRatioOption, RATIO_MARGIN } from "./fuelRatio";
@@ -753,6 +753,11 @@ export async function preparePitCommand(
   if (cmd === "pitUndo") return lastUndo.length ? { text: "", changes: lastUndo } : { text: t("live.pitCmdNothingToUndo") };
   if (cmd === "pitOrder") return preparePitRequest(parsePitOrder(norm, o.lang ?? "en"), menu, data, norm, t, o);
   if (cmd === "pitNextStop") return prepareNextStop(menu, data, t);
+  // « Rajoute 10 litres » : en plus de l'ordre qui attend, s'il y en a un.
+  if (o.pending?.length && (cmd === "pitFuelAdd" || cmd === "pitEnergy")) {
+    const order = parsePitOrder(norm, o.lang ?? "en");
+    if (order?.fuel?.kind === "more") return preparePitRequest(order, menu, data, norm, t, o);
+  }
   const plan = planPitCommand(cmd, menu, pitCtxFrom(data, norm, o.reserveLaps));
   if ("error" in plan) {
     return {
@@ -762,7 +767,11 @@ export async function preparePitCommand(
   const notes: PitNote[] = plan.note ? [{ key: plan.note }] : [];
   // « 40 litres et (…) les pneus » : le sujet pas compris est dit, au lieu d'être tu.
   notes.push(...unclearNotes(parsePitOrder(norm, o.lang ?? "en"), norm, o.lang, t));
-  const changes = [...plan.changes, ...stillPending(plan.changes, norm, o)];
+  // « Juste de l'essence » sur un ordre qui attend : son essence reste. « Décoche les pneus » : tout le reste.
+  const fuelOnly = cmd === "pitTyresNone" && namesFuel(norm, o.lang ?? "en");
+  const kept =
+    cmd === "pitTyresNone" ? (o.pending ?? []).filter((p) => (fuelOnly ? pitPartOf(p.name) === "fuel" : !["tyres", "pressures"].includes(pitPartOf(p.name)))) : stillPending(plan.changes, norm, o);
+  const changes = [...plan.changes, ...kept];
   return notes.length ? { text: "", changes, notes: notesText(notes, t) } : { text: "", changes };
 }
 
@@ -1051,8 +1060,41 @@ function planLess(order: Extract<NonNullable<PitOrder["fuel"]>, { kind: "less" }
   if (r) out.notes.push(r);
 }
 
+/** Ligne d'essence ou d'énergie réglée par l'ordre qui attend, avec son unité. */
+export function pendingFuel(pending: readonly PitChange[] | undefined): { change: PitChange; unit: "l" | "pct" } | null {
+  const c = pending?.find((p) => pitPartOf(p.name) === "fuel" && !/ratio/i.test(p.name));
+  return c ? { change: c, unit: /energy/i.test(c.name) ? "pct" : "l" } : null;
+}
+
+/**
+ * « Rajoute 10 litres », « 10 % de plus » : la quantité de l'ordre qui attend, plus celle-ci
+ * (audit du 31/12, R-4). Pas d'essence dans l'ordre : la quantité dite, comme avant.
+ */
+function planMore(order: Extract<NonNullable<PitOrder["fuel"]>, { kind: "more" }>, menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan): void {
+  const alone = order.unit === "l" ? ({ kind: "litres", value: order.value } as const) : ({ kind: "pct", value: order.value } as const);
+  const ve = energyItem(menu);
+  const item = ve ?? items(menu, /^fuel:?$/i)[0];
+  const index = ctx.pending?.find((c) => c.name === item?.name)?.index;
+  if (!item || index == null) return planFuel(alone, menu, ctx, out);
+  if (ve) {
+    if (order.unit === "l") return planFuel(alone, menu, ctx, out);
+    const level = Math.max(energyOptions(ve).find((o) => o.index === index)?.frac ?? 0, ctx.energyNow ?? 0);
+    return planFuel({ kind: "pct", value: Math.min(100, level * 100 + order.value) }, menu, ctx, out);
+  }
+  const more = order.unit === "l" ? order.value : ctx.capacityL ? (order.value / 100) * ctx.capacityL : null;
+  if (more == null) {
+    out.notes.push({ key: "live.pitCmdNoData" });
+    return;
+  }
+  const v = numericOptions(item).find((o) => o.index === index)?.v ?? 0;
+  const now = ctx.fuelAtBox ?? ctx.fuelNow ?? 0;
+  const added = item.options.some((o) => /^\s*\+/.test(o)) ? v : Math.max(0, v - now);
+  planFuel({ kind: "litres", value: added + more }, menu, ctx, out);
+}
+
 function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan): void {
   if (order.kind === "less") return planLess(order, menu, ctx, out);
+  if (order.kind === "more") return planMore(order, menu, ctx, out);
   const ve = energyItem(menu);
   if (ve) {
     // Voiture à énergie virtuelle : le stand se règle en % d'énergie (niveau visé).
@@ -1479,7 +1521,7 @@ export async function preparePitOrderFrom(
   data: LiveData | null,
   norm: string,
   t: TFunction,
-  o: { allowed: boolean; reserveLaps: number; lang?: string; pending?: PitChange[] },
+  o: { allowed: boolean; reserveLaps: number; lang?: string; pending?: PitChange[]; amend?: boolean },
 ): Promise<{ text: string; changes?: PitChange[]; notes?: string }> {
   let menu: PitMenuItem[];
   try {
@@ -1498,7 +1540,7 @@ async function preparePitRequest(
   data: LiveData | null,
   norm: string,
   t: TFunction,
-  o: { reserveLaps: number; lang?: string; pending?: PitChange[] },
+  o: { reserveLaps: number; lang?: string; pending?: PitChange[]; amend?: boolean },
 ): Promise<{ text: string; changes?: PitChange[]; notes?: string }> {
   if (!order) return { text: t("live.pitCmdNoOption") };
   // « Change 2 pneus » : quatre roues changées en silence serait faux ; on demande lesquels.
@@ -1512,8 +1554,8 @@ async function preparePitRequest(
   plan.notes.push(...unclearNotes(order, norm, o.lang, t));
   const notes = [boxAck, notesText(plan.notes, t)].filter(Boolean).join(". ");
   if (!plan.changes.length) return { text: notes || t("live.pitCmdNoOption") };
-  // « Enlève 10 litres » corrige l'ordre en attente : ses autres réglages restent.
-  const kept = order.fuel?.kind === "less" ? (o.pending ?? []).filter((p) => !plan.changes.some((c) => c.name === p.name) && !(order.tyres && pitPartOf(p.name) === "tyres")) : stillPending(plan.changes, norm, o);
+  // « Enlève 10 litres », « rajoute 10 litres », « 35 en fait » corrigent l'ordre en attente : ses autres réglages restent.
+  const kept = o.amend || order.fuel?.kind === "less" || order.fuel?.kind === "more" ? (o.pending ?? []).filter((p) => !plan.changes.some((c) => c.name === p.name) && !(order.tyres && pitPartOf(p.name) === "tyres")) : stillPending(plan.changes, norm, o);
   return { text: "", changes: [...plan.changes, ...kept], notes };
 }
 

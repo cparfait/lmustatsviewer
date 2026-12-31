@@ -27,6 +27,7 @@ const PAIRS: Record<string, [string, string][]> = {
   ],
   it: [
     ["non ne sono sicuro", "non ne sono sicura"],
+    ["non sono riuscito", "non sono riuscita"],
     ["sono il tuo ingegnere", "sono la tua ingegnera"],
     ["coglione io", "cogliona io"],
   ],
@@ -39,9 +40,16 @@ const PAIRS: Record<string, [string, string][]> = {
     ["sou seu engenheiro", "sou sua engenheira"],
     ["sou o teu engenheiro", "sou a tua engenheira"],
     ["obrigado", "obrigada"],
+    ["estou atento", "estou atenta"],
+    ["estou sempre atento", "estou sempre atenta"],
   ],
   pl: [
+    ["jestem twoim inżynierem wyścigowym", "jestem twoją inżynierką wyścigową"],
     ["jestem twoim inżynierem", "jestem twoją inżynierką"],
+    ["zostawiłbym", "zostawiłabym"],
+    ["wróciłbym", "wróciłabym"],
+    ["założyłbym", "założyłabym"],
+    ["dałbym", "dałabym"],
     ["widziałem", "widziałam"],
     ["zmierzyłem", "zmierzyłam"],
     ["zrozumiałem", "zrozumiałam"],
@@ -83,9 +91,35 @@ export function feminine(text: string, lang: string): string {
   return out;
 }
 
-/** À ajouter au prompt d'une réponse parlée : vide pour Derek, dont les prompts ne changent pas. */
+const escapeRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** `feminine` sans toucher aux mots insérés (`vars` : note du pilote, nom) : ils ne sont pas de l'ingénieur. */
+export function feminineAround(text: string, lang: string, vars: readonly unknown[]): string {
+  const kept = vars.filter((v): v is string => typeof v === "string" && v !== text && feminine(v, lang) !== v);
+  if (!kept.length) return feminine(text, lang);
+  return text
+    .split(new RegExp(`(${kept.map(escapeRx).join("|")})`))
+    .map((part, i) => (i % 2 ? part : feminine(part, lang)))
+    .join("");
+}
+
+/**
+ * Texte dit par la voix du PC. Voix en ligne activée : la phrase est écrite pour Allan, mais en
+ * repli c'est Nina qui la dit si elle est choisie.
+ */
+export function localGender(text: string, lang: string): string {
+  return voicePersona() === "nina" && cloudVoiceSnapshot().settings.enabled && ninaSpeaks(lang) ? feminine(text, lang) : text;
+}
+
+/**
+ * À ajouter au prompt d'une réponse parlée : vide pour Derek, dont les prompts ne changent pas.
+ * Russe et polonais : leurs prompts demandent d'éviter toute forme au passé avec un genre, la
+ * consigne le garde et ne dit que le genre à prendre s'il en faut un.
+ */
 export function speakerBrief(lang: string): string {
-  return womanSpeaks(lang)
-    ? "\n\nYou are Nina, a woman. Whenever you talk about yourself, use the feminine forms of the language you answer in (adjectives, participles, past tenses). The driver's gender does not change."
-    : "";
+  if (!womanSpeaks(lang)) return "";
+  const slavic = /^(ru|pl)/i.test(lang);
+  return slavic
+    ? "\n\nYou are Nina, a woman. Still avoid gendered forms as asked above; if one about yourself cannot be avoided, use the feminine. The driver's gender stays unknown."
+    : "\n\nYou are Nina, a woman. Whenever you talk about yourself, use the feminine forms of the language you answer in (adjectives, participles, past tenses). The driver's gender does not change.";
 }

@@ -286,7 +286,7 @@ export default {
     fromPrep: "prove",
     fromCommunity: "community",
     lapHint: "Il tuo passo medio di gara, non il giro migliore (m:ss.s).",
-    stintLapsAuto: "Calcolato: {{n}} giri (serbatoio ÷ consumo). Lascia vuoto per mantenere il calcolo.",
+    stintLapsAuto: "Calcolato: {{n}} giri (serbatoio ÷ consumo, 1 giro di margine). Lascia vuoto per mantenere il calcolo.",
     stintLapsHint: "Oppure inserisci consumo e serbatoio per un calcolo automatico.",
     pitLossHint: "Ingresso, sosta e uscita dai box, in secondi.",
     fuel: "Consumo (L/giro)",
@@ -1043,7 +1043,7 @@ export default {
     extras: {
       vsBestLap: "sul tuo miglior giro",
       vsTrackBest: "rispetto al tuo record sul circuito",
-      left: "rimanente",
+      left: "alla fine",
       lapN: "Giro {{n}}",
       cars_one: "{{count}} auto",
       cars_other: "{{count}} auto",
@@ -1266,6 +1266,7 @@ export default {
     errServer: "Errore del server del provider (HTTP {{code}}).",
     errNetwork: "Provider irraggiungibile (rete assente / servizio locale arrestato?).",
     errRefusal: "Il modello ha rifiutato di rispondere oppure il filtro del fornitore ha bloccato la risposta. Riformula la domanda o scegli un altro modello in Impostazioni → Coach IA.",
+    errTooLong: "Troppo lungo per questo modello. Fai una domanda più breve o scegli un altro modello in Configurazione → Coach IA.",
     warnEmptyCut:
       "Nessuna risposta: il modello ha esaurito il suo budget prima di scrivere (spesso un modello che «ragiona» a lungo). Riprova, o scegli un altro modello in Impostazioni → Coach IA.",
     warnTruncated:
@@ -3752,6 +3753,7 @@ export default {
     aiFreeFallbackDesc: "Ripete la richiesta con un altro dei tuoi fornitori gratuiti, sempre su un modello gratuito. Disattivato: compare l'errore, come prima.",
     aiFreeLimits: "Piano gratuito: {{limits}}.",
     aiFreeLimitsUnpublished: "limiti non pubblicati",
+    aiLimit: { req_min: "{{n}} rich./min", req_hour: "{{n}} rich./ora", req_day: "{{n}} rich./giorno", req_month: "{{n}} rich./mese", tokens_min: "{{n}} token/min", oneAtATime: "1 richiesta alla volta", perModel: "per modello", noKey: "senza chiave", perModelNoKey: "per modello, senza chiave", freeModels: "modelli :free" },
     aiFreeNoKey: "Funziona senza account né chiave; una chiave gratuita alza solo i limiti.",
     aiFreeNoKeyShort: "senza chiave",
     aiFreeKeyNeeded: "Crea una chiave gratuita sul sito del fornitore, senza carta di credito.",
@@ -4169,6 +4171,7 @@ export default {
     coachGhostDesc: "Carica un giro di riferimento (.duckdb o MoTeC .ld) come riferimento prioritario per la combinazione attuale.",
     coachGhostTip: "Un giro importato (un tuo buon giro di un'altra sessione, o un giro di riferimento condiviso) diventa il riferimento di massima priorità per la combinazione circuito×vettura attiva: il coach confronta le tue curve con quel giro invece che con il tuo miglior giro. Formati: .duckdb (la telemetria dell'app, consigliato — viene usato il giro più veloce del file) o MoTeC .ld. Richiede una sessione attiva per conoscere la combinazione.",
     ghostImport: "Importa un giro",
+    ghostFile: "File di telemetria",
     ghostNoCombo: "Nessuna combinazione attiva: avvia prima una sessione (pagina Live).",
     ghostImportOk: "Ghost importato: {{corners}} curve, giro da {{time}} s.",
     ghostImportErr: "Importazione del ghost non riuscita (file illeggibile?).",
@@ -5080,6 +5083,7 @@ export default {
     recheck: "Verifica di nuovo",
   },
   updater: {
+    later: "Più tardi",
     checking: "Ricerca aggiornamenti in corso…",
     upToDate: "L'applicazione è aggiornata.",
     error: "Controllo degli aggiornamenti non riuscito.",

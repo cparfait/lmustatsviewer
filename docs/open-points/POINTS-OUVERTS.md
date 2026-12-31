@@ -4,6 +4,11 @@
 > se font dans `SUIVI.md` §7 ; ce fichier garde le détail et l'historique de chaque point.
 > Marqueurs : ⏳ ouvert · ✅ fait · 🔴 risque/danger · ℹ️ information · 🔒 verrouillé.
 
+- ✅ **Audit du 2026-12-31, avant la 1.2.2** — [rapport](../audits/AUDIT-2026-12-31.md) corrigé le jour même (§10). Reste :
+  1. ⏳ Publication : date et `dev` du changelog, `version.json`, serveur à déployer avant l'app.
+  2. ⏳ Essais en jeu : `VALIDATION-EN-JEU.md`, section du 31 décembre.
+  3. ⏳ Choix de Cris : page Classements au tutoiement (U-5, page verrouillée 🔒).
+  4. ⏳ Régénérer les paquets de phrases de Nina (`scripts/piper-pack`) : leurs phrases accordées au féminin n'y sont pas encore.
 - ⏳ **Audit du 2026-12-28** — [rapport](../audits/AUDIT-2026-12-28.md). Les 8 points graves et les ordres au stand (R-5 à R-9) sont corrigés. À faire :
   1. ⏳ Le reste du rapport : R-10 à R-19, E-1, C-2 à C-8, A-4 à A-15, B-1, tests et code mort. Essais en piste : `VALIDATION-EN-JEU.md`, section du 28 décembre.
   2. ⏳ Deux choix de Cris, §8 : erreur répétée à chaque tour (A-4), deux ordres de stand de suite.

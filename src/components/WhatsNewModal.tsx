@@ -24,13 +24,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Check, Download, Heart, Loader2, Sparkles, Wrench } from "lucide-react";
+import { ArrowRight, Check, Download, Heart, Loader2, Sparkles, Wrench, Languages } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 import { APP_VERSION, CHANGELOG, normalizeItem, pickLang, type ChangelogEntry, type ChangelogItem } from "@/lib/changelog";
 import { SECTION_META, leadSep, splitItem } from "@/lib/changelogView";
+import { readsEnglishLog, translateEntries } from "@/lib/changelogTranslate";
 import { afterUpdateStep, digestEntry, fixesDigest, isUpgrade, pendingEntries } from "@/lib/whatsNew";
 import { autoRunUpdateTasks, pendingUpdateTasks, runUpdateTask, usePostUpdateRuns, type UpdateTask } from "@/lib/postUpdate";
 import { toastError, toastSuccess } from "@/stores/dialogs";
@@ -185,6 +186,12 @@ function WhatsNewModal() {
 
         {/* Pied */}
         <ModalFooter>
+          {readsEnglishLog(lang) && entries.length > 0 && (
+            <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => void translateEntries(entries, lang)}>
+              <Languages className="h-3.5 w-3.5" />
+              {t("changelog.translate")}
+            </Button>
+          )}
           <a
             href={DISCORD_URL}
             target="_blank"

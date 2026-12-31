@@ -141,6 +141,8 @@ export function UpdateBanner() {
               <Button
                 size="sm"
                 variant="ghost"
+                title={t("updater.later")}
+                aria-label={t("updater.later")}
                 onClick={() => {
                   dismissed.current = state.update.version;
                   setState({ k: "hidden" });

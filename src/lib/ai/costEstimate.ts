@@ -44,6 +44,11 @@ const MEASURED: Record<string, MeasuredModel> = {
   "claude-sonnet-5-6": { label: "Claude Sonnet 5.6", price: [2, 10], question: 0.01171, remark: 0.004552, analysis: 0.05685, followUp: 0.03941 },
 };
 
+/** Prix publiés de modèles jamais mesurés : le coût d'un appel se compte, une séance ne s'estime pas. */
+const PRICES: Record<string, readonly [number, number]> = {
+  "claude-opus-5-6": [4, 20],
+};
+
 export type CostTier = "low" | "mid" | "high";
 /** Un exemple par gamme de prix. */
 export const COST_TIERS: { tier: CostTier; model: MeasuredModel }[] = [
@@ -96,7 +101,10 @@ export function peakHoursText(m: MeasuredModel, lang: string, now = new Date()):
  */
 export function tokensCost(id: string, providerId: string, input: number, output: number, now = new Date()): number | null {
   const m = measuredModel(id, providerId);
-  if (!m) return null;
+  if (!m) {
+    const p = Object.hasOwn(PRICES, modelKey(id)) ? PRICES[modelKey(id)] : null;
+    return p ? (input * p[0] + output * p[1]) / 1e6 : null;
+  }
   const h = now.getUTCHours();
   const week = now.getUTCDay() >= 1 && now.getUTCDay() <= 5;
   const peak = week && (m.peakUtc ?? []).some(([a, b]) => h >= a && h < b);

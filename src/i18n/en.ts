@@ -286,7 +286,7 @@ export default {
     fromPrep: "practice",
     fromCommunity: "community",
     lapHint: "Your average race pace, not your best lap (m:ss.s).",
-    stintLapsAuto: "Calculated: {{n}} laps (tank ÷ consumption). Leave empty to keep it.",
+    stintLapsAuto: "Calculated: {{n}} laps (tank ÷ consumption, 1 lap in reserve). Leave empty to keep it.",
     stintLapsHint: "Or enter consumption and tank size for an automatic calculation.",
     pitLossHint: "Pit entry, stop and exit, in seconds.",
     fuel: "Consumption (L/lap)",
@@ -1266,6 +1266,7 @@ export default {
     errServer: "Provider server error (HTTP {{code}}).",
     errNetwork: "Provider unreachable (network down / local service stopped?).",
     errRefusal: "The model declined to answer, or the provider's filter blocked the reply. Rephrase the question, or pick another model in Settings → AI Coach.",
+    errTooLong: "Too long for this model. Ask a shorter question, or pick another model in Settings → AI Coach.",
     warnEmptyCut:
       "No answer: the model used up its budget before writing anything (often a model that “thinks” at length). Try again, or pick another model in Configuration → AI Coach.",
     warnTruncated:
@@ -3752,6 +3753,7 @@ export default {
     aiFreeFallbackDesc: "Replays the request with another of your free providers, always on a free model. Off: the error shows, as before.",
     aiFreeLimits: "Free tier: {{limits}}.",
     aiFreeLimitsUnpublished: "limits not published",
+    aiLimit: { req_min: "{{n}} req/min", req_hour: "{{n}} req/hour", req_day: "{{n}} req/day", req_month: "{{n}} req/month", tokens_min: "{{n}} tokens/min", oneAtATime: "1 request at a time", perModel: "per model", noKey: "no key", perModelNoKey: "per model, no key", freeModels: ":free models" },
     aiFreeNoKey: "Works without an account or key; a free key only raises the limits.",
     aiFreeNoKeyShort: "no key",
     aiFreeKeyNeeded: "Create a free key on the provider's site, no credit card needed.",
@@ -4169,6 +4171,7 @@ export default {
     coachGhostDesc: "Load a reference lap (.duckdb, or MoTeC .ld) as the top-priority reference for the current combo.",
     coachGhostTip: "An imported lap (a good lap of yours from another session, or a shared reference lap) becomes the top-rank reference for the active track×car combo: the coach compares your corners to that lap instead of your own best. Formats: .duckdb (the app's telemetry, recommended — the fastest lap in the file is used) or MoTeC .ld. Requires an active session to know the combo.",
     ghostImport: "Import a lap",
+    ghostFile: "Telemetry file",
     ghostNoCombo: "No active combo: start a session (Live page) first.",
     ghostImportOk: "Ghost imported: {{corners}} corners, {{time}} s lap.",
     ghostImportErr: "Ghost import failed (unreadable file?).",
@@ -5080,6 +5083,7 @@ export default {
     recheck: "Check again",
   },
   updater: {
+    later: "Later",
     checking: "Checking for updates…",
     upToDate: "The application is up to date.",
     error: "Update check failed.",

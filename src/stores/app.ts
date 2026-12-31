@@ -90,7 +90,8 @@ function bootUnits(cfg: Record<string, string>) {
  * avec une version antérieure, une réindexation complète est forcée.
  */
 // 3 : carburant de départ lu au tour 1 seulement (D-114).
-const INDEX_LOGIC_VERSION = "3";
+// 4 : abandon avec cause jamais compté comme relais de pilote (D-120).
+const INDEX_LOGIC_VERSION = "4";
 
 /** Horodatage de la dernière sync silencieuse (anti-rebond du focus fenêtre). */
 let _lastQuietSync = 0;

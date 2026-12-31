@@ -49,6 +49,9 @@ export interface ModelInfo {
   contextTokens?: number;
 }
 
+/** « 10 req/min », « 8 000 tokens/min » ; `oneAtATime` : une seule demande à la fois. */
+export type FreeLimit = { n: number; of: "req" | "tokens"; per: "min" | "hour" | "day" | "month" } | "oneAtATime";
+
 /**
  * Offre gratuite permanente d'un fournisseur (sans carte bancaire). Sert à
  * l'étiquette « Gratuit » du catalogue et aux précisions affichées à l'ajout :
@@ -57,11 +60,10 @@ export interface ModelInfo {
  * ordres de grandeur, jamais comme une garantie.
  */
 export interface FreeTierInfo {
-  /**
-   * Limites indicatives, non traduites (« 30 req/min · 1 000 req/jour »). Vide : le
-   * fournisseur ne les publie pas (affiché traduit, cf. `freeLimitsText`).
-   */
-  limits: string;
+  /** Limites indicatives, écrites dans la langue du pilote par `freeLimitsText`. Vide : non publiées. */
+  limits: readonly FreeLimit[];
+  /** Précision sur ces limites : pour chaque modèle, sans clé, pour les modèles « :free ». */
+  limitsNote?: "perModel" | "noKey" | "perModelNoKey" | "freeModels";
   /** Utilisable sans compte ni clé ; une clé gratuite relève seulement les limites. */
   noKey?: boolean;
   /** Les requêtes gratuites peuvent servir à entraîner les modèles du fournisseur. */

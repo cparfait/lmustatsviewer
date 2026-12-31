@@ -283,12 +283,15 @@ export const EMPTY_LAP_RATE: LapRateState = { lap: -1, samples: [] };
 /**
  * Relève `value` quand le tour change. Une hausse (plein, changement de pneus)
  * ou un retour en arrière du compteur repart de zéro. Garde `keep` + 1 relevés.
+ * `skip` : tour neutralisé ou passé par les stands, qui use bien moins. Il ne compte pas, la
+ * moyenne d'avant reste (audit du 31/12, C-1).
  */
 export function stepLapRate(
   st: LapRateState,
   lap: number,
   value: number,
   keep = 4,
+  skip = false,
 ): LapRateState {
   if (!Number.isFinite(value)) return st;
   if (lap === st.lap) return st;
@@ -297,7 +300,30 @@ export function stepLapRate(
   if (st.lap < 0 || lap < st.lap) return { lap, samples: [] };
   const last = st.samples[st.samples.length - 1];
   if (last != null && value > last + 1e-6) return { lap, samples: [value] };
+  if (skip) return { lap, samples: last == null ? [value] : st.samples.map((x) => x - (last - value)) };
   return { lap, samples: [...st.samples, value].slice(-(keep + 1)) };
+}
+
+/**
+ * Le tour en cours a-t-il vu une neutralisation ou les stands ? Rendu à la ligne, pour le tour
+ * qui vient de finir (mêmes règles que l'ingénieur).
+ */
+export class LapQuality {
+  private lap = -1;
+  private neutral = false;
+  private pitted = false;
+  /** Tour bouclé à cette trame, sinon `null`. */
+  update(lap: number, neutral: boolean, inPits: boolean): { neutral: boolean; pitted: boolean } | null {
+    const done = this.lap >= 0 && lap > this.lap ? { neutral: this.neutral, pitted: this.pitted || inPits } : null;
+    if (lap !== this.lap) {
+      this.lap = lap;
+      this.neutral = false;
+      this.pitted = false;
+    }
+    if (neutral) this.neutral = true;
+    if (inPits) this.pitted = true;
+    return done;
+  }
 }
 
 /** Baisse moyenne par tour ; null sans au moins un tour complet mesuré. */

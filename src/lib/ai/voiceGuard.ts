@@ -399,19 +399,21 @@ function valuesAfter(src: string, label: RegExp, unit: string): number[] {
   return [...line.matchAll(new RegExp(`(-?\\d+(?:\\.\\d+)?)\\s?${unit}`, "g"))].map((m) => Number(m[1]));
 }
 
-/** Faits du contexte (pur : lit le texte reçu par l'IA). */
+/** Faits du contexte (pur : lit le texte reçu par l'IA), aussi quand il est écrit en °F et en mph (A-3). */
 export function factsFrom(sources: string): GuardFacts {
   const dmg = sources.match(/^Damage: (\d+(?:\.\d+)?)%/m);
   const car = /^## Car\s*$/m.test(sources);
   const rain = sources.match(/\brain (\d+(?:\.\d+)?)%/);
-  const wind = sources.match(/\bwind (\d+(?:\.\d+)?) ?km\/h/);
+  const wind = sources.match(/\bwind (\d+(?:\.\d+)?) ?(km\/h|mph)/);
+  const CARCASS = /^Tyre temp \(carcass\): (.+)$/m;
+  const celsius = valuesAfter(sources, CARCASS, "°C");
   return {
     damagePct: dmg ? Number(dmg[1]) : car ? 0 : null,
     penaltyPending: /^## Pending penalties\s*$/m.test(sources),
-    tyreTempsC: valuesAfter(sources, /^Tyre temp \(carcass\): (.+)$/m, "°C"),
+    tyreTempsC: celsius.length ? celsius : valuesAfter(sources, CARCASS, "°F").map((f) => ((f - 32) * 5) / 9),
     tyreRubberPct: valuesAfter(sources, /^Tyre rubber remaining: (.+)$/m, "%"),
     rainPct: rain ? Number(rain[1]) : null,
-    windKmh: wind ? Number(wind[1]) : null,
+    windKmh: wind ? Number(wind[1]) * (wind[2] === "mph" ? 1.609344 : 1) : null,
   };
 }
 

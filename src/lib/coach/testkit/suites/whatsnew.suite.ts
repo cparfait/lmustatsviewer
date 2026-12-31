@@ -99,6 +99,10 @@ export function run(): void {
   eq(fx.fixes.length, 3, "toutes les corrections montrées");
   eq(fx.added.length, 3, "les ajouts montrés");
   eq(fx.rest, {}, "rien d'autre à compter");
+  const lit: ChangelogEntry = { ...entry("1.2.2", 0, 0, 1), patch: true };
+  lit.sections.push({ kind: "changed", items: [{ text: "Fenêtre : nouvelle", featured: true }, "Autre : détail"] });
+  const lx = fixesDigest(lit);
+  eq([lx.added.length, lx.rest], [1, { changed: 1 }], "corrective : un changement important est montré, les autres comptés");
   const v120 = digestEntry(CHANGELOG.find((e) => e.version === "1.2.0")!);
   ok(
     v120.highlights.some((h) => /imperial/.test(pickLang(normalizeItem(h).text, "en"))),

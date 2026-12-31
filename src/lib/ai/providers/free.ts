@@ -18,12 +18,17 @@
  * hors-ligne : la vraie liste vient de `/models`.
  */
 
+import i18next from "i18next";
 import type { FreeTierInfo } from "../types";
 import { makeOpenAICompatProvider } from "./openai-compat";
 
 /** Limites à afficher : celles du fournisseur, ou « limites non publiées » s'il n'en donne pas. */
-export function freeLimitsText(ft: FreeTierInfo, t: (key: string) => string): string {
-  return ft.limits || t("config.aiFreeLimitsUnpublished");
+export function freeLimitsText(ft: FreeTierInfo, t: (key: string, vars?: Record<string, string>) => string, lang = i18next.language || "en"): string {
+  if (!ft.limits.length) return t("config.aiFreeLimitsUnpublished");
+  const list = ft.limits.map((l) =>
+    l === "oneAtATime" ? t("config.aiLimit.oneAtATime") : t(`config.aiLimit.${l.of}_${l.per}`, { n: new Intl.NumberFormat(lang).format(l.n) }),
+  );
+  return list.join(" · ") + (ft.limitsNote ? ` (${t(`config.aiLimit.${ft.limitsNote}`)})` : "");
 }
 
 /**
@@ -36,7 +41,7 @@ export const groqProvider = makeOpenAICompatProvider({
   chatEndpoint: "https://api.groq.com/openai/v1/chat/completions",
   modelsEndpoint: "https://api.groq.com/openai/v1/models",
   // Abaissé à la mi-décembre 2026 (30 req/min et 1 000 req/jour avant).
-  freeTier: { limits: "10 req/min · 100 req/jour · 8 000 tokens/min (par modèle)", recommended: true, perModelQuota: true, quota: { calls: 100, per: "day" } },
+  freeTier: { limits: [{ n: 10, of: "req", per: "min" }, { n: 100, of: "req", per: "day" }, { n: 8000, of: "tokens", per: "min" }], limitsNote: "perModel", recommended: true, perModelQuota: true, quota: { calls: 100, per: "day" } },
   // 7 000 tokens en entrée par minute (refus réel du 2026-12-30). Une demande de 19 219
   // caractères en fait 6 674 ; marge gardée pour un texte plus dense en chiffres.
   maxInputChars: 17_000,
@@ -55,7 +60,7 @@ export const nvidiaProvider = makeOpenAICompatProvider({
   name: "NVIDIA NIM",
   chatEndpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
   modelsEndpoint: "https://integrate.api.nvidia.com/v1/models",
-  freeTier: { limits: "", mayLog: true },
+  freeTier: { limits: [], mayLog: true },
   // Nemotron réfléchit par défaut : 400 tokens d'analyse rapide + la marge courte y
   // passaient en entier, réponse vide (essai avec clé du 2026-12-30).
   thinkingOff: { chat_template_kwargs: { enable_thinking: false } },
@@ -97,7 +102,7 @@ export const zaiProvider = makeOpenAICompatProvider({
   chatEndpoint: "https://api.z.ai/api/paas/v4/chat/completions",
   modelsEndpoint: "https://api.z.ai/api/paas/v4/models",
   freeTier: {
-    limits: "1 requête à la fois (GLM-4.7-Flash, GLM-4.6V-Flash)",
+    limits: ["oneAtATime"],
     partial: true,
     dropped: true,
     isFreeModel: (id) => ZAI_FREE_MODELS.has(id.trim().toLowerCase()),
@@ -123,7 +128,7 @@ export const cohereProvider = makeOpenAICompatProvider({
   name: "Cohere",
   chatEndpoint: "https://api.cohere.ai/compatibility/v1/chat/completions",
   modelsEndpoint: "https://api.cohere.ai/compatibility/v1/models",
-  freeTier: { limits: "20 req/min · 1 000 appels/mois", nonCommercial: true, quota: { calls: 1000, per: "month" } },
+  freeTier: { limits: [{ n: 20, of: "req", per: "min" }, { n: 1000, of: "req", per: "month" }], nonCommercial: true, quota: { calls: 1000, per: "month" } },
   maxOutput: cohereMaxOutput,
   keyUrl: "https://dashboard.cohere.com/api-keys",
   fallbackModels: [
@@ -164,7 +169,8 @@ export const ovhcloudProvider = makeOpenAICompatProvider({
   keyOptional: true,
   // Avec une clé, l'usage est facturé au token : la bascule appelle sans clé.
   freeTier: {
-    limits: "2 req/min par modèle (sans clé)",
+    limits: [{ n: 2, of: "req", per: "min" }],
+    limitsNote: "perModelNoKey",
     dropped: true,
     noKey: true,
     eu: true,
@@ -197,7 +203,8 @@ export const kiloProvider = makeOpenAICompatProvider({
   // passe alors en effort `low`, sinon ils épuisent le plafond sans répondre.
   quickNoReasoning: true,
   freeTier: {
-    limits: "200 req/heure (sans clé)",
+    limits: [{ n: 200, of: "req", per: "hour" }],
+    limitsNote: "noKey",
     noKey: true,
     mayLog: true,
     fallbackModel: "kilo-auto/free",
@@ -226,7 +233,7 @@ export const llm7Provider = makeOpenAICompatProvider({
   modelsEndpoint: "https://api.llm7.io/v1/models",
   keyOptional: true,
   freeTier: {
-    limits: "",
+    limits: [],
     dropped: true,
     noKey: true,
     keyBills: true,

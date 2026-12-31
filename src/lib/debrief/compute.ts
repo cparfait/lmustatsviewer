@@ -14,6 +14,7 @@
  */
 
 import { cleanRegularityLaps } from "@/lib/regularity";
+import { lapEndTimes } from "@/lib/leaderGaps";
 import type { LapRow, ResultRow, SessionDetail, StreamEventRow } from "@/lib/api";
 import { computeRegularity } from "@/lib/regularity";
 import { isContactOf, isPenaltyOf } from "@/lib/streamEvents";
@@ -178,23 +179,39 @@ export function sectorLosses(laps: LapRow[]): SectorLoss[] {
 }
 
 /**
+ * Heures de fin de tour de chaque pilote (`lapEndTimes`). Tours sans heure de départ écartés :
+ * une somme de chronos ne se compare pas à l'horloge des autres.
+ */
+export function driverLapEnds(laps: readonly LapRow[], finish?: ReadonlyMap<string, number | null>): Map<string, Map<number, number>> {
+  const by = new Map<string, LapRow[]>();
+  for (const l of laps) {
+    if (l.et == null) continue;
+    const arr = by.get(l.driver_name) ?? [];
+    arr.push(l);
+    by.set(l.driver_name, arr);
+  }
+  return new Map([...by].map(([d, own]) => [d, lapEndTimes(own, finish?.get(d))] as const));
+}
+
+/**
  * Position **en classe** à la fin de chaque tour, depuis l'heure de fin de tour de
  * chaque voiture de la classe (`et` + chrono, ou départ du tour suivant pour un tour sans
- * chrono). Un tour sans heure connue est sauté.
+ * chrono, ou arrivée officielle au dernier). Un tour sans heure connue est sauté.
  */
-export function classPositionsByLap(laps: LapRow[], classDrivers: Set<string>, me: string): Map<number, number> {
+export function classPositionsByLap(
+  laps: LapRow[],
+  classDrivers: Set<string>,
+  me: string,
+  finish?: ReadonlyMap<string, number | null>,
+): Map<number, number> {
   const done = new Map<number, { driver: string; at: number }[]>();
-  // Heure de départ de chaque tour, par pilote : un tour sans chrono (invalidé, à 0) finit
-  // quand le suivant commence. L'ignorer faisait gagner ou perdre des places à tort (audit T-6).
-  const startOf = new Map<string, number>();
-  for (const l of laps) if (l.et != null) startOf.set(`${l.driver_name}|${l.lap_num}`, l.et);
-  for (const l of laps) {
-    if (!classDrivers.has(l.driver_name) || l.et == null) continue;
-    const at = l.lap_time != null && l.lap_time > 0 ? l.et + l.lap_time : startOf.get(`${l.driver_name}|${l.lap_num + 1}`);
-    if (at == null) continue;
-    const arr = done.get(l.lap_num) ?? [];
-    arr.push({ driver: l.driver_name, at });
-    done.set(l.lap_num, arr);
+  for (const [driver, ends] of driverLapEnds(laps, finish)) {
+    if (!classDrivers.has(driver)) continue;
+    for (const [lap, at] of ends) {
+      const arr = done.get(lap) ?? [];
+      arr.push({ driver, at });
+      done.set(lap, arr);
+    }
   }
   const out = new Map<number, number>();
   // Une voiture qui a un tour d'avance a bouclé ce tour plus tôt : l'ordre de passage
@@ -395,8 +412,13 @@ export function computeDebrief(detail: SessionDetail): Debrief | null {
   const cls = me.car_class;
   const classRows = detail.results.filter((r) => r.car_class === cls);
   const classDrivers = new Set(classRows.map((r) => r.driver_name));
+  const finishTimes = new Map(classRows.map((r) => [r.driver_name, r.finish_time]));
   const myLaps = detail.laps.filter((l) => l.driver_name === me.driver_name).sort((a, b) => a.lap_num - b.lap_num);
   const status = statusOf(me.finish_status);
+  const outcome = (r: ResultRow) => {
+    const s = statusOf(r.finish_status);
+    return s === "dnf" || s === "dq" ? "out" : s;
+  };
 
   const classPos = pos(me.class_position);
   const gridClassPos = isRace ? pos(me.class_grid_pos) : null;
@@ -408,7 +430,7 @@ export function computeDebrief(detail: SessionDetail): Debrief | null {
   const reg = computeRegularity(myLaps);
   const losses = sectorLosses(myLaps);
   const ev = playerEvents(detail.stream ?? [], me.driver_name, myLaps);
-  const swings = isRace ? positionSwings(classPositionsByLap(detail.laps, classDrivers, me.driver_name), myLaps, ev) : [];
+  const swings = isRace ? positionSwings(classPositionsByLap(detail.laps, classDrivers, me.driver_name, finishTimes), myLaps, ev) : [];
   const wear = lastStintWear(myLaps);
   const top = isRace ? topClassStops(detail.results, cls) : { stops: null, n: 0 };
 
@@ -424,7 +446,7 @@ export function computeDebrief(detail: SessionDetail): Debrief | null {
     placesGained,
     placeSplit:
       placesGained != null
-        ? placeSplit({ me, classRows, laps: detail.laps, isOut: (r) => ["dnf", "dq"].includes(statusOf(r.finish_status)) })
+        ? placeSplit({ me, classRows, laps: detail.laps, outcome })
         : null,
     bestLap: me.best_lap && me.best_lap > 0 ? me.best_lap : null,
     optimalLap: me.optimal_lap && me.optimal_lap > 0 ? me.optimal_lap : null,

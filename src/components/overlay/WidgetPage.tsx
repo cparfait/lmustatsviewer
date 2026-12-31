@@ -68,7 +68,7 @@ function OfflineNotice({ online }: { online: boolean }) {
   }, [online]);
   if (!show) return null;
   return (
-    <div className="fixed bottom-1 left-1 rounded bg-black/70 px-2 py-1 text-[11px] text-amber-300">
+    <div className="fixed bottom-1 left-1 rounded bg-black/70 px-2 py-1 text-[12px] text-amber-300">
       {t("overlays.web.offline")}
     </div>
   );

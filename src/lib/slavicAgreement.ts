@@ -60,7 +60,7 @@ const NOUNS: Record<string, Forms[]> = {
   ],
 };
 
-const GENITIVE: Record<string, string[]> = {
+export const GENITIVE: Record<string, string[]> = {
   ru: ["около", "до", "без", "от", "из", "после", "меньше", "больше", "менее", "более"],
   pl: ["około", "do", "bez", "od", "z", "niż", "poniżej", "powyżej"],
 };
@@ -69,13 +69,16 @@ const ACCUSATIVE: Record<string, string[]> = {
   pl: ["za", "przez", "o", "na", "w", "jeszcze"],
 };
 
-/** Forme voulue pour un nombre entier ou décimal déjà écrit en chiffres. */
-function pick(f: Forms, num: string, lang: string, before: string): string {
+/**
+ * Forme voulue pour un nombre entier ou décimal déjà écrit en chiffres. Après 1, un complément
+ * d'objet déjà accordé reste tel quel : « ты теряешь 1 десятую » (V-5, audit du 31/12).
+ */
+function pick(f: Forms, num: string, lang: string, before: string, word: string): string {
   if (/[.,]/.test(num)) return f[2];
   const n = Number(num);
   const one = lang === "ru" ? n % 10 === 1 && n % 100 !== 11 : n === 1;
   if (GENITIVE[lang].includes(before)) return one ? f[2] : f[4];
-  if (one) return ACCUSATIVE[lang].includes(before) ? f[1] : f[0];
+  if (one) return ACCUSATIVE[lang].includes(before) || word === f[1] ? f[1] : f[0];
   const few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
   return few ? f[3] : f[4];
 }
@@ -102,6 +105,6 @@ export function agreeCounts(text: string, lang: string): string {
   const { rx, byWord } = ruleOf(l);
   return text.replace(rx, (_all, before: string | undefined, num: string, gap: string, word: string) => {
     const f = LABEL_BEFORE.test(before ?? "") ? undefined : byWord.get(word.toLowerCase());
-    return `${before ? `${before} ` : ""}${num}${gap}${f ? pick(f, num, l, (before ?? "").toLowerCase()) : word}`;
+    return `${before ? `${before} ` : ""}${num}${gap}${f ? pick(f, num, l, (before ?? "").toLowerCase(), word.toLowerCase()) : word}`;
   });
 }

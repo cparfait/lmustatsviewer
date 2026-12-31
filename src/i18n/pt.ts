@@ -287,7 +287,7 @@ export default {
     fromPrep: "treino",
     fromCommunity: "comunidade",
     lapHint: "Seu ritmo médio de corrida, não sua melhor volta (m:ss.s).",
-    stintLapsAuto: "Calculado: {{n}} voltas (tanque ÷ consumo). Deixe vazio para mantê-lo.",
+    stintLapsAuto: "Calculado: {{n}} voltas (tanque ÷ consumo, 1 volta de margem). Deixe vazio para mantê-lo.",
     stintLapsHint: "Ou informe consumo e tamanho do tanque para um cálculo automático.",
     pitLossHint: "Entrada no box, parada e saída, em segundos.",
     fuel: "Consumo (L/volta)",
@@ -1044,7 +1044,7 @@ export default {
     extras: {
       vsBestLap: "em relação à sua melhor volta",
       vsTrackBest: "em relação ao seu recorde na pista",
-      left: "restante",
+      left: "até o fim",
       lapN: "Volta {{n}}",
       cars_one: "{{count}} carro",
       cars_other: "{{count}} carros",
@@ -1267,6 +1267,7 @@ export default {
     errServer: "Erro no servidor do provedor (HTTP {{code}}).",
     errNetwork: "Provedor inacessível (rede fora / serviço local parado?).",
     errRefusal: "O modelo se recusou a responder ou o filtro do provedor bloqueou a resposta. Reformule a pergunta ou escolha outro modelo em Configuração → Coach de IA.",
+    errTooLong: "Longo demais para este modelo. Faça uma pergunta mais curta ou escolha outro modelo em Configurações → Coach IA.",
     warnEmptyCut:
       "Sem resposta: o modelo gastou seu orçamento antes de escrever qualquer coisa (geralmente um modelo que “pensa” longamente). Tente de novo ou escolha outro modelo em Configuração → Coach de IA.",
     warnTruncated:
@@ -1981,6 +1982,7 @@ export default {
     recheck: "Verificar de novo",
   },
   updater: {
+    later: "Mais tarde",
     checking: "Procurando atualizações…",
     upToDate: "O aplicativo está atualizado.",
     error: "Falha ao procurar atualizações.",
@@ -3636,6 +3638,7 @@ export default {
     aiFreeFallbackDesc: "Repete a requisição com outro dos seus provedores gratuitos, sempre em um modelo grátis. Desligado: o erro aparece, como antes.",
     aiFreeLimits: "Plano gratuito: {{limits}}.",
     aiFreeLimitsUnpublished: "limites não publicados",
+    aiLimit: { req_min: "{{n}} req/min", req_hour: "{{n}} req/hora", req_day: "{{n}} req/dia", req_month: "{{n}} req/mês", tokens_min: "{{n}} tokens/min", oneAtATime: "1 requisição por vez", perModel: "por modelo", noKey: "sem chave", perModelNoKey: "por modelo, sem chave", freeModels: "modelos :free" },
     aiFreeNoKey: "Funciona sem conta nem chave; uma chave gratuita só aumenta os limites.",
     aiFreeNoKeyShort: "sem chave",
     aiFreeKeyNeeded: "Crie uma chave gratuita no site do provedor, sem cartão de crédito.",
@@ -4053,6 +4056,7 @@ export default {
     coachGhostDesc: "Carrega uma volta de referência (.duckdb ou MoTeC .ld) como referência prioritária para o combo atual.",
     coachGhostTip: "Uma volta importada (uma boa volta sua de outra sessão ou uma volta de referência compartilhada) vira a referência de maior prioridade para o combo pista×carro ativo: o coach compara suas curvas com essa volta em vez da sua melhor. Formatos: .duckdb (a telemetria do app, recomendado — usa a volta mais rápida do arquivo) ou MoTeC .ld. Exige uma sessão ativa para saber o combo.",
     ghostImport: "Importar uma volta",
+    ghostFile: "Arquivo de telemetria",
     ghostNoCombo: "Nenhum combo ativo: inicie uma sessão (página Ao vivo) primeiro.",
     ghostImportOk: "Ghost importado: {{corners}} curvas, volta de {{time}} s.",
     ghostImportErr: "Falha ao importar o ghost (arquivo ilegível?).",

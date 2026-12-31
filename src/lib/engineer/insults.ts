@@ -106,6 +106,22 @@ export function withoutInsults(text: string, lang: string): string {
   return p.trim();
 }
 
+/** « Ta gueule », « halts maul » : grossier, mais c'est la commande « tais-toi ». */
+const SHUT_UP: Record<string, string[]> = {
+  fr: ["ta gueule", "ferme la"],
+  en: ["shut up", "shut the fuck up"],
+  es: ["callate"],
+  de: ["halt die klappe", "halts maul", "halt die fresse"],
+  it: ["stai zitto"],
+  ru: ["заткни пасть", "завали ебало", "завали хлебало"].map(latinize),
+  pl: ["zamknij ryj", "zamknij morde", "stul pysk", "stul ryj"],
+  nl: ["hou je bek", "houd je bek", "hou je muil", "hou je smoel", "bek dicht", "bek houden"],
+};
+export function wantsSilence(text: string, lang: string): boolean {
+  const p = plain(text);
+  return (SHUT_UP[lang.slice(0, 2).toLowerCase()] ?? []).some((w) => p.includes(` ${w} `));
+}
+
 /**
  * Il reste une vraie demande une fois les jurons retirés : au moins deux mots de
  * plus de deux lettres (« mais donne-moi les pneus » oui ; « ta mère la pute » non).

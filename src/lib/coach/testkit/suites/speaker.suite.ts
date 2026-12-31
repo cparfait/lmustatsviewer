@@ -11,7 +11,7 @@ import pt from "@/i18n/pt";
 import ru from "@/i18n/ru";
 import { banterMessages, keepDecent } from "@/lib/engineer/banter";
 import { splitVariants } from "@/lib/engineer/variants";
-import { feminine, speakerBrief, womanSpeaks } from "@/lib/speaker";
+import { feminine, feminineAround, speakerBrief, womanSpeaks } from "@/lib/speaker";
 import { initVoicePersona } from "@/lib/voicePersona";
 import { eq, ok, section } from "../assert";
 
@@ -37,6 +37,11 @@ export function run(): void {
     ["ru", "заезжай, когда будешь готов", "заезжай, когда будешь готов"],
     ["pl", "Nie zrozumiałem", "Nie zrozumiałam"],
     ["pl", "bądź gotowy do restartu", "bądź gotowy do restartu"],
+    ["pl", "Zostawiłbym go", "Zostawiłabym go"],
+    ["pl", "Jestem twoim inżynierem wyścigowym", "Jestem twoją inżynierką wyścigową"],
+    ["it", "Non sono riuscito a caricare il setup 2", "Non sono riuscita a caricare il setup 2"],
+    ["pt-PT", "Entendido, estou sempre atento", "Entendido, estou sempre atenta"],
+    ["pt-PT", "Motor quente, fica atento", "Motor quente, fica atento"],
     ["en", "I'm your engineer", "I'm your engineer"],
   ] as const) eq(feminine(from, lang), to, `${lang} : ${from}`);
 
@@ -44,12 +49,12 @@ export function run(): void {
   const masculine: [string, unknown, RegExp][] = [
     ["fr", fr, /(?<!\p{L})(désolé|je suis (sûr|certain|désolé|ton ingénieur)|je me suis \p{L}+é)(?!\p{L})/iu],
     ["es", es, /estoy (seguro|listo)|soy tu ingeniero(?!\p{L})/iu],
-    ["it", it, /sono (sicuro|pronto|stato|il tuo ingegnere)(?!\p{L})/iu],
+    ["it", it, /sono (sicuro|pronto|stato|riuscito|il tuo ingegnere)(?!\p{L})/iu],
     ["de", de, /ich bin dein /iu],
     ["pt", pt, /sou (o )?(seu|teu) engenheiro|(?<!\p{L})obrigado(?!\p{L})/iu],
-    ["pt-PT", ptPT, /sou (o )?(seu|teu) engenheiro|(?<!\p{L})obrigado(?!\p{L})/iu],
+    ["pt-PT", ptPT, /estou (sempre )?atento(?!\p{L})|sou (o )?(seu|teu) engenheiro|(?<!\p{L})obrigado(?!\p{L})/iu],
     ["ru", ru, /(?<!\p{L})я (бы |не |бы ничего не )?\p{L}{2,}л(?!\p{L})|(?<!\p{L})(понял|записал|запомнил)(?!\p{L})/iu],
-    ["pl", pl, /(?<!\p{L})(?!ogółem|pedałem)\p{L}+łem(?!\p{L})|twoim inżynierem/iu],
+    ["pl", pl, /(?<!\p{L})(?!ogółem|pedałem)\p{L}+ł(em|bym)(?!\p{L})|twoim inżynierem|inżynierką wyścigowym/iu],
   ];
   for (const [lang, dict, rx] of masculine)
     eq(spoken(dict).filter(([, v]) => rx.test(feminine(v, lang))).map(([k]) => k), [], `${lang} : plus rien au masculin dans la bouche de Nina`);
@@ -66,7 +71,10 @@ export function run(): void {
     eq([lines.length, lines.filter((l) => keepDecent(l, lang) !== l).length], [12, 0], `${lang} : le filtre n'en retire aucune`);
   }
 
+  eq(feminineAround("Понял. Записал: здесь я понял торможение", "ru", ["здесь я понял торможение"]), "Поняла. Записала: здесь я понял торможение", "mots du pilote gardés tels quels");
+  eq(feminineAround("Désolé Zoé, rien à dire", "fr", ["Zoé", 3, undefined]), "Désolée Zoé, rien à dire", "nom inséré : le reste s'accorde");
   initVoicePersona("nina");
+  ok(["ru", "pl"].every((l) => /avoid gendered forms/.test(speakerBrief(l))), "russe et polonais : la consigne ne contredit plus le prompt");
   ok(womanSpeaks("fr") && /Nina, a woman/.test(speakerBrief("fr")), "Nina : l'IA le sait");
   initVoicePersona("derek");
   ok(!womanSpeaks("fr") && speakerBrief("fr") === "", "Derek : prompts inchangés");

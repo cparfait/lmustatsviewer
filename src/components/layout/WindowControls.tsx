@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window";
+import { cursorPosition, getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
@@ -101,7 +101,9 @@ export function mountWindowControls() {
 /**
  * Clic droit maintenu n'importe où dans la fenêtre, puis souris bougée de plus de 4 px : la fenêtre
  * suit. En deçà, c'est un clic droit ordinaire. Windows ne sait déplacer une fenêtre qu'au bouton
- * gauche (`startDragging`) : on la place nous-mêmes, une position à la fois.
+ * gauche (`startDragging`) : on la place nous-mêmes, une position à la fois, d'après la position de
+ * la souris en pixels de l'écran donnée par Windows : juste aussi entre deux écrans d'échelle
+ * différente (U-3, audit du 31/12). `data-right-drag` : une vue 3D garde son propre clic droit.
  */
 function moveWindowOnRightDrag() {
   const win = getCurrentWindow();
@@ -121,28 +123,33 @@ function moveWindowOnRightDrag() {
   window.addEventListener(
     "pointerdown",
     (down) => {
-      if (down.button !== 2 || down.pointerType !== "mouse" || document.fullscreenElement) return;
+      if (down.button !== 2) return;
+      // Le menu du déplacement d'avant n'est jamais venu : celui-ci doit s'ouvrir.
+      swallowMenu = false;
+      if (down.pointerType !== "mouse" || document.fullscreenElement) return;
+      if (down.target instanceof Element && down.target.closest("[data-right-drag]")) return;
       const x0 = down.screenX;
       const y0 = down.screenY;
-      let origin: { x: number; y: number } | null = null;
+      /** Fenêtre moins souris, en pixels de l'écran : constant pendant tout le déplacement. */
+      let offset: { x: number; y: number } | null = null;
       let moving = false;
       let ended = false;
-      let target: { x: number; y: number } | null = null;
+      let wanted = false;
       let sending = false;
       // Agrandie, la fenêtre reste où elle est (comme la barre de titre de Windows, sans la réduire).
-      Promise.all([win.outerPosition(), win.isMaximized()])
-        .then(([pos, maximized]) => {
-          if (!maximized && !ended) origin = { x: pos.x, y: pos.y };
+      Promise.all([win.outerPosition(), win.isMaximized(), cursorPosition()])
+        .then(([pos, maximized, cursor]) => {
+          if (!maximized && !ended) offset = { x: pos.x - cursor.x, y: pos.y - cursor.y };
         })
         .catch(() => {});
 
       const send = () => {
-        if (sending || !target) return;
-        const { x, y } = target;
-        target = null;
+        if (sending || !wanted || !offset) return;
+        const { x, y } = offset;
+        wanted = false;
         sending = true;
-        win
-          .setPosition(new PhysicalPosition(x, y))
+        cursorPosition()
+          .then((c) => win.setPosition(new PhysicalPosition(Math.round(c.x + x), Math.round(c.y + y))))
           .catch(() => {})
           .finally(() => {
             sending = false;
@@ -151,17 +158,14 @@ function moveWindowOnRightDrag() {
       };
       const move = (m: PointerEvent) => {
         if (!(m.buttons & 2)) return stop();
-        if (!origin) return;
-        const dx = m.screenX - x0;
-        const dy = m.screenY - y0;
+        if (!offset) return;
         if (!moving) {
-          if (Math.hypot(dx, dy) <= 4) return;
+          if (Math.hypot(m.screenX - x0, m.screenY - y0) <= 4) return;
           moving = true;
           swallowMenu = true;
           document.documentElement.setPointerCapture?.(m.pointerId);
         }
-        const ratio = window.devicePixelRatio || 1;
-        target = { x: Math.round(origin.x + dx * ratio), y: Math.round(origin.y + dy * ratio) };
+        wanted = true;
         send();
       };
       const stop = () => {

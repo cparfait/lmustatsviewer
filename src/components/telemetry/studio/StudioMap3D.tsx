@@ -1300,7 +1300,7 @@ export function StudioMap3D(props: StudioMap3DProps) {
   if (n < 2) return <div className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">GPS —</div>;
 
   return (
-    <div className="absolute inset-0 isolate" onWheel={wheel}>
+    <div className="absolute inset-0 isolate" onWheel={wheel} data-right-drag>
       <Canvas
         shadows
         camera={{

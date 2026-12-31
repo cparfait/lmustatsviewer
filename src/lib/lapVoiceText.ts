@@ -21,7 +21,9 @@ type Tr = (key: string, vars?: Record<string, unknown>) => string;
 export function lapVoiceText(min: number, sec: string, t: Tr): string {
   if (min <= 0) {
     const [whole, frac] = sec.split(".");
-    return frac ? t("live.vLapTimeShortFrac", { sec: whole, frac }) : t("live.vLapTimeShort", { sec });
+    const said = frac ? t("live.vLapTimeShortFrac", { sec: whole, frac }) : t("live.vLapTimeShort", { sec });
+    // Français : singulier jusqu'à 2 (« 1 seconde, 4 »). Les autres langues disent « 1.4 seconds ».
+    return said.replace(/(?<!\d)([01]) secondes\b/g, "$1 seconde");
   }
   const said = sec.replace(".", t("live.lapVoiceDec"));
   return min === 1

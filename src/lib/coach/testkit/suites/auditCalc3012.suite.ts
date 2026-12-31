@@ -213,9 +213,9 @@ function sessions(): void {
 
 function planAndOverlay(): void {
   section("audit 28/12 — plan de course (C-8, T-5)");
-  eq(wholeStintLaps(110 / 2.2, null), 50, "110 L à 2,2 L/tour : 50 tours");
-  eq(wholeStintLaps(110 / 2.21, null), 49, "un peu plus gourmand : 49");
-  eq(wholeStintLaps(50, 0.05), 20, "l'énergie limite");
+  eq(wholeStintLaps(110 / 2.2, null), 49, "110 L à 2,2 L/tour : 50 tours à sec, 49 avec la marge");
+  eq(wholeStintLaps(110 / 2.21, null), 48, "un peu plus gourmand : 48");
+  eq(wholeStintLaps(50, 0.05), 19, "l'énergie limite");
   eq(wholeStintLaps(0.8, null), null, "moins d'un tour : inconnu");
   eq([0, 1, 2, 3].map((n) => nextPlannedStop(n, 2)), [0, 1, null, null], "tous les arrêts faits : le dernier n'est plus proposé");
   eq([nextPlannedStop(null, 2), nextPlannedStop(null, 0)], [0, null], "hors course : le premier");

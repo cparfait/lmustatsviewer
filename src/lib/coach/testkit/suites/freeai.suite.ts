@@ -82,7 +82,7 @@ export async function run(): Promise<void> {
   eq(PROVIDERS.filter((p) => p.freeTier?.recommended).map((p) => p.id), ["groq"], "un seul conseillé : Groq");
   ok(!kiloProvider.fallbackModels.some((m) => m.id.includes("lightning")), "Kilo : Lightning retiré");
   ok(!cohereProvider.fallbackModels.some((m) => m.id.includes("plus")), "Cohere : Command A+ retiré");
-  eq(freeLimitsText({ limits: "" }, t), "config.aiFreeLimitsUnpublished", "limites non publiées : dit en clair");
+  eq(freeLimitsText({ limits: [] }, t), "config.aiFreeLimitsUnpublished", "limites non publiées : dit en clair");
   // Bascule : le modèle de relais fait partie des modèles connus du fournisseur.
   for (const p of PROVIDERS) {
     const relay = freeFallbackModel(p);

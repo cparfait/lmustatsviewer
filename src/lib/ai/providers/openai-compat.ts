@@ -308,7 +308,8 @@ export const openrouterProvider = makeOpenAICompatProvider({
   // `openrouter/free` : routeur qui choisit lui-même un modèle gratuit disponible.
   // Offre mixte : seuls les modèles « :free » sont gratuits.
   freeTier: {
-    limits: "20 req/min · 50 req/jour (modèles :free)",
+    limits: [{ n: 20, of: "req", per: "min" }, { n: 50, of: "req", per: "day" }],
+    limitsNote: "freeModels",
     quota: { calls: 50, per: "day" },
     mayLog: true,
     partial: true,

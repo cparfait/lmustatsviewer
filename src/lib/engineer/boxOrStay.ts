@@ -32,10 +32,14 @@ const CHOICE: Record<string, Choice> = {
 /** « Je rentre ou pas ? » : le second choix tient en un mot. */
 const NOT = /^ (pas|non|not|no|nicht|nein|nao|net|nie|nee|niet) $/;
 
+/** « Les stands sont ouverts ou pas ? » demande l'état de la voie, pas s'il faut rentrer. */
+const OPEN_CLOSED =
+  / (?:ouverte?s?|fermee?s?|open(?:ed)?|closed|abiert[oa]s?|cerrad[oa]s?|offen|geoffnet|geschlossen|(?:box|boxen|boxengasse) zu|apert[oaie]|chius[oaie]|abert[oa]s?|fechad[oa]s?|otkryt\w*|zakryt\w*|otwart\w*|zamkniet\w*|dicht|gesloten) /;
+
 export function asksBoxOrStay(norm: string, lang: string): boolean {
   const c = CHOICE[(lang || "en").slice(0, 2).toLowerCase()] ?? CHOICE.en;
   const n = ` ${norm.trim()} `;
-  if (n.trim().split(" ").length > 12) return false;
+  if (n.trim().split(" ").length > 12 || OPEN_CLOSED.test(n)) return false;
   const m = c.or.exec(n);
   if (!m) return false;
   const a = n.slice(0, m.index + 1);

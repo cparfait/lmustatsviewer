@@ -32,9 +32,12 @@ const median = (xs: number[]): number => {
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 };
 
-/** Pertes des vrais arrêts : ni simple passage (C-5), ni longue réparation. */
+/**
+ * Pertes des arrêts types : ni simple passage (C-5), ni pénalité purgée, ni réparation. Le
+ * premier arrêt d'un circuit devient sa perte connue : une pénalité y restait (audit du 31/12, C-3).
+ */
 export function stopTotals(measures: readonly PitLaneMeasure[]): number[] {
-  return measures.filter((m) => m.stopped >= REAL_STOP_S && m.total <= MAX_TOTAL_S).map((m) => m.total);
+  return measures.filter((m) => !m.odd && m.stopped >= REAL_STOP_S && m.total <= MAX_TOTAL_S).map((m) => m.total);
 }
 
 /** Prévient les overlays et les pages de widget : perte au stand mise à jour. */
@@ -98,6 +101,8 @@ export function usePitLoss() {
           wet,
           speedKmh: data.telemetry?.speed_kmh ?? Number.NaN,
           totalLaps: p.total_laps,
+          penalties: me.num_penalties,
+          damage: data.telemetry?.damage_total,
         });
         if (!ev) return;
         const tt = tRef.current;

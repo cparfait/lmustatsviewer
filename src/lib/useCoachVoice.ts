@@ -312,8 +312,14 @@ export function useCoachVoice() {
         if (native) setDriverTalking(true);
         else if (!(await startCapture())) return; // relâché pendant l'ouverture du micro
         if (useAppStore.getState().pttBeeps) pttBeep("open");
-      } catch {
-        if (mine === press) capturing.current = false;
+      } catch (e) {
+        if (mine !== press) return;
+        capturing.current = false;
+        // Aucun micro, ou refusé par Windows : le pilote doit savoir que sa question est perdue.
+        console.warn("[voice] micro indisponible", e);
+        const text = radioLine(tRef.current, "coach.voiceMicMuted");
+        toastError(text);
+        announceAnswer(text, langRef.current);
       }
     };
 

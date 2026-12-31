@@ -19,6 +19,7 @@ import type { MainMenuKey } from "@/lib/mainMenu";
 import { voiceVariant } from "@/lib/cloudVoiceProviders";
 import { audioContext } from "@/lib/radioFx";
 import { sayGameName, tourPronunciation, tourVoiceEnabled } from "@/lib/tourNarration";
+import { womanSpeaks } from "@/lib/speaker";
 import { announce, cancelSpeech, normalizeForTts, pronounceFrenchJe } from "@/lib/voice";
 
 export type OnboardingVoiceStep = "welcome" | "detected" | "voice" | "shareInvite";
@@ -147,6 +148,8 @@ export async function narrateOnboarding(step: OnboardingVoiceStep, lang: string,
  */
 export async function playFirstRunReply(clip: FirstRunReply, lang: string, text: string): Promise<boolean> {
   stopOnboardingNarration();
+  // Pistes enregistrées par Derek : Nina dit ses réponses elle-même, sans mélange de voix.
+  if (womanSpeaks(lang)) return false;
   const id = seq;
   const recordedAudio = await loadTourRecording(clip, lang, text);
   if (id !== seq) return true;

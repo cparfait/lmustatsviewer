@@ -17,6 +17,12 @@ export const CHUNK_MAX = 140;
 export const MAX_WAIT_MS = 20000;
 
 /**
+ * Fin de phrase : ponctuation suivie d'un espace. « 2.3 » reste entier (V-2, audit du 31/12), et
+ * « 36. Runde » aussi : un petit nombre seul devant le point est un rang, ou se lit avec la suite.
+ */
+const SENTENCE_END = /(?<=[.!?…]["»”)]*)(?<!(?<![\p{L}\d.,:])\d{1,2}\.)\s+/u;
+
+/**
  * Découpe aux frontières de phrase (. ! ? … suivis d'un espace), en regroupant
  * les phrases courtes jusqu'à `max` caractères. Une phrase plus longue que
  * `max` reste entière (jamais coupée au milieu). Le texte n'est pas modifié :
@@ -25,7 +31,7 @@ export const MAX_WAIT_MS = 20000;
 export function splitRadio(text: string, max = CHUNK_MAX): string[] {
   const clean = text.replace(/\s+/g, " ").trim();
   if (!clean) return [];
-  const sentences = clean.match(/[^.!?…]+(?:[.!?…]+|$)(?:["»”)]*)?/g)?.map((s) => s.trim()).filter(Boolean) ?? [clean];
+  const sentences = clean.split(SENTENCE_END).filter(Boolean);
   const out: string[] = [];
   let cur = "";
   for (const s of sentences) {

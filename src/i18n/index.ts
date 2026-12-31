@@ -3,7 +3,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { agreeCounts } from "@/lib/slavicAgreement";
-import { feminine, womanSpeaks } from "@/lib/speaker";
+import { feminineAround, womanSpeaks } from "@/lib/speaker";
 import { unitsProcessor } from "@/lib/unitPhrases";
 import { onUnitsChange } from "@/lib/units";
 import { appLang, loadDictForI18n } from "./dicts";
@@ -50,7 +50,7 @@ const speakerGender = {
   process(value: string, key: string | string[], opts: { lng?: string }, translator: { language?: string }) {
     const k = Array.isArray(key) ? key[0] : key;
     const lang = opts?.lng ?? translator?.language ?? "";
-    return typeof value === "string" && k && SPOKEN.test(k) && womanSpeaks(lang) ? feminine(value, lang) : value;
+    return typeof value === "string" && k && SPOKEN.test(k) && womanSpeaks(lang) ? feminineAround(value, lang, Object.values(opts ?? {})) : value;
   },
 };
 

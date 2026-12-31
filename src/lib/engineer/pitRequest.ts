@@ -17,6 +17,7 @@
 
 import { HOURS, LAPS, QUANTITY } from "./enough";
 import { takesAway } from "./fuelLess";
+import { addsMore, amountFirst } from "./orderAmend";
 import { gallonsAsLitres, spokenLitres } from "./gallons";
 import { PIT_NL } from "./pitRequest.nl";
 import { PIT_PL } from "./pitRequest.pl";
@@ -31,7 +32,9 @@ export type FuelOrder =
   | { kind: "pct"; value: number }
   | { kind: "laps"; value: number }
   /** « Enlève 10 litres » : à retirer de ce qui est prévu (ordre en attente, sinon menu). */
-  | { kind: "less"; value: number; unit: "l" | "pct" };
+  | { kind: "less"; value: number; unit: "l" | "pct" }
+  /** « Rajoute 10 litres » : en plus de l'ordre qui attend (sans lui, la quantité seule). */
+  | { kind: "more"; value: number; unit: "l" | "pct" };
 
 export type Compound = "soft" | "medium" | "hard" | "wet" | "dry";
 
@@ -416,20 +419,20 @@ const LEX: Record<string, Lex> = {
     notOrder:
       /(^| )(se|quando|depende|voce acha|acha que|devo|deveria|ou nao|ele tem|ela tem|eles tem|o lider|meu companheiro|na ultima parada|como|quanto|quantos|quantas|quais|aguentam|aguenta|vao aguentar|por que|porque)( |$)|(chuva|slicks?|macios|medios|duros|pneus|combustivel|gasolina) ou /,
     correction: "nao|desculpa|perdao|quer dizer|melhor|digo|espera|alias",
-    full: /(^| )(enche o tanque|enche|tanque cheio|completa o tanque|abastece tudo|enche de (gasolina|combustivel))( |$)/,
+    full: /(^| )(enche o (tanque|deposito)|enche|(tanque|deposito) cheio|(completa|atesta|ateste|atestar) o (tanque|deposito)|atesta|ateste|atestar|abastece tudo|enche de (gasolina|combustivel))( |$)/,
     end: /(^| )((combustivel|gasolina|energia) (ate|para|pra) o (fim|final)|pra terminar|para terminar|ate o fim|ate o final|o suficiente pra terminar)( |$)/,
     none: /(^| )(sem (combustivel|gasolina|energia)|nao (coloca|coloque|poe|bota) (combustivel|gasolina|energia)|nada de (combustivel|gasolina)|0 (litro|litros|combustivel|gasolina)|nao abastece|nao (mexe|mexa|mexas|toca|toque) (no combustivel|na gasolina|na energia))( |$)/,
     litres: new RegExp(`(^| )${N} (l|litro|litros)( |$)`),
     pct: new RegExp(`(^| )${N} por ?cento( |$)`),
     laps: new RegExp(`(^| )(((combustivel|gasolina|energia) )?(para|pra) ${N} voltas?|${N} voltas? de (combustivel|gasolina|energia))( |$)`),
     fractions: [
-      [/(^| )(meio tanque|(a )?metade do tanque)( |$)/, 50],
+      [/(^| )(meio (tanque|deposito)|(a )?metade do (tanque|deposito))( |$)/, 50],
       // « três » arrive déjà en chiffre (normalisation).
-      [/(^| )(3|tres) quartos (de|do) tanque( |$)/, 75],
-      [/(^| )(um|1) quarto (de|do) tanque( |$)/, 25],
+      [/(^| )(3|tres) quartos (de|do) (tanque|deposito)( |$)/, 75],
+      [/(^| )(um|1) quarto (de|do) (tanque|deposito)( |$)/, 25],
     ],
     change:
-      /(^| )((troca|trocar|troque|coloca|coloque|bota|poe|monta) (os |uns |4 |2 )?(pneus|rodas|borrachas|macios|medios|duros|de chuva|slicks?)|(4|2) pneus|pneus novos|rodas novas|jogo novo)( |$)/,
+      /(^| )((troca|trocar|troque|muda|mudar|mude|mete|meter|meta|substitui|substituir|coloca|coloque|bota|poe|monta) (os |uns |4 |2 )?(pneus|rodas|borrachas|macios|medios|duros|de chuva|slicks?)|(4|2) pneus|pneus novos|rodas novas|jogo novo)( |$)/,
     front: /(^| )(pneus dianteiros|rodas dianteiras|dianteiros|so na frente|so os da frente|so a frente)( |$)/,
     rear: /(^| )(pneus traseiros|rodas traseiras|traseiros|so atras|so os de tras|so a traseira)( |$)/,
     left: /(^| )((pneus|rodas) (do lado )?esquerdos?|lado esquerdo|so (o lado )?esquerdo|so a esquerda)( |$)/,
@@ -794,6 +797,10 @@ const FUEL_WORD: Record<string, RegExp> = {
   pt: /(^| )(combustivel|gasolina|energia|litros?)( |$)/,
 };
 
+/** L'essence ou l'énergie est nommée dans la phrase. */
+export const namesFuel = (norm: string, lang: string): boolean =>
+  (slavicOf(lang)?.fuelWord ?? FUEL_WORD[(lang || "en").slice(0, 2).toLowerCase()] ?? FUEL_WORD.en).test(norm);
+
 /** Négations (mot seul) et limites de proposition, par langue. */
 const NEG: Record<string, RegExp> = {
   fr: /^(ne|n|pas|sans|jamais|besoin)$/,
@@ -914,8 +921,9 @@ const BARE_REPAIR =
  * Ordre de stand d'une phrase normalisée, ou null si elle n'en contient pas (ou si
  * c'est une question, une condition, un constat).
  */
-export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
+export function parsePitOrder(heard: string, lang: string): PitOrder | null {
   const L = lexOf(lang);
+  const rawNorm = amountFirst(heard);
   // « 10 gallons » se lit comme « 10 litres », converti à la fin.
   const said = polite(gallonsAsLitres(rawNorm, lang));
   const normIn = slavicOf(lang)?.prep(said) ?? said;
@@ -945,24 +953,29 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   const litV = numberIn(lit);
   // « Enlève 10 litres », « 10 % de moins » : à retirer de ce qui est prévu, pas à mettre.
   const adds = (w: string) => SWAP.test(w) || FILL_UP.test(w);
-  const away = (m: RegExpExecArray) => {
+  const change = (m: RegExpExecArray): "less" | "more" | null => {
     const digit = m[0].search(/\d/);
-    return takesAway(norm, m.index + digit, m[0].length - digit, lang, adds);
+    const [at, len] = [m.index + digit, m[0].length - digit];
+    return takesAway(norm, at, len, lang, adds) ? "less" : addsMore(norm, at, len, lang) ? "more" : null;
   };
   if (lit && litV != null) {
     const value = spokenLitres(litV, rawNorm);
-    push(lit.index, away(lit) ? { kind: "less", value, unit: "l" } : { kind: "litres", value });
+    const kind = change(lit);
+    push(lit.index, kind ? { kind, value, unit: "l" } : { kind: "litres", value });
   }
   const pct = lastMatch(norm, L.pct);
   const pctV = numberIn(pct);
-  if (pct && pctV != null && pctV > 0 && pctV <= 100) push(pct.index, away(pct) ? { kind: "less", value: pctV, unit: "pct" } : { kind: "pct", value: pctV });
+  if (pct && pctV != null && pctV > 0 && pctV <= 100) {
+    const kind = change(pct);
+    push(pct.index, kind ? { kind, value: pctV, unit: "pct" } : { kind: "pct", value: pctV });
+  }
   for (const [re, v] of L.fractions) push(lastAt(norm, re), { kind: "pct", value: v });
   const laps = lastMatch(norm, L.laps);
   const lapsV = numberIn(laps);
   if (laps && lapsV != null && lapsV > 0 && fuelWord) push(laps.index, { kind: "laps", value: lapsV });
   if (fuelHits.length) {
     // À position égale, le plus précis d'abord (« plein jusqu'à la fin » = fin).
-    const rank: Record<FuelOrder["kind"], number> = { end: 5, laps: 4, litres: 3, pct: 3, less: 3, none: 2, full: 1 };
+    const rank: Record<FuelOrder["kind"], number> = { end: 5, laps: 4, litres: 3, pct: 3, less: 3, more: 3, none: 2, full: 1 };
     fuelHits.sort((a, b) => a.at - b.at || rank[a.o.kind] - rank[b.o.kind]);
     order.fuel = fuelHits[fuelHits.length - 1].o;
   }

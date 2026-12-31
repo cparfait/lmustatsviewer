@@ -13,26 +13,12 @@ import {
   pickLang,
 } from "@/lib/changelog";
 import { CHANGELOG_LIMITS, KIND_ORDER, SECTION_META, groupByTheme, shortDetail, splitItem, type ThemeGroup } from "@/lib/changelogView";
+import { readsEnglishLog, translateEntries } from "@/lib/changelogTranslate";
 import { useWhatsNewStore } from "@/stores/whatsNew";
 import { useAppStore } from "@/stores/app";
 import { pendingEntries } from "@/lib/whatsNew";
 import { cn } from "@/lib/utils";
 import { TITLE_PANEL } from "@/lib/titles";
-
-const LANG_MAP: Record<string, string> = {
-  fr: "fr",
-  en: "en",
-  es: "es",
-  de: "de",
-  it: "it",
-  pt: "pt",
-  nl: "nl",
-  pl: "pl",
-  ru: "ru",
-};
-
-/** Langues de l'app sans texte dans le journal (elles lisent l'anglais) : « Traduire » toujours proposé. */
-const NO_TEXT = new Set(["nl", "pl", "ru"]);
 
 /**
  * Dev seulement : rejoue le premier lancement après une mise à jour. La dernière
@@ -42,22 +28,6 @@ const NO_TEXT = new Set(["nl", "pl", "ru"]);
 function simulateUpdate() {
   const previous = pendingEntries("0.0.0")[1]?.version ?? "0.0.0";
   void useAppStore.getState().setLastSeenVersion(previous);
-}
-
-async function translateEntry(entry: ChangelogEntry, targetLang: string) {
-  const text = entry.sections
-    .flatMap((s) => s.items.map((it) => pickLang(normalizeItem(it).text, "en")))
-    .join("\n");
-  if (!text.trim()) return;
-  const lang = LANG_MAP[targetLang] ?? "en";
-  const url = `https://translate.google.com/?sl=en&tl=${lang}&text=${encodeURIComponent(text)}&op=translate`;
-  // `window.open` est bloqué dans la webview Tauri → on passe par le plugin opener.
-  try {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(url);
-  } catch {
-    window.open(url, "_blank");
-  }
 }
 
 /** Jusqu'à ce nombre de nouveautés, les thèmes d'une version s'affichent dépliés. */
@@ -188,9 +158,9 @@ function VersionCard({
             {t("whatsNew.preview")}
           </button>
         )}
-        {(!entry.localized || NO_TEXT.has(lang)) && (
+        {(!entry.localized || readsEnglishLog(lang)) && (
           <button
-            onClick={() => translateEntry(entry, lang)}
+            onClick={() => void translateEntries([entry], lang)}
             className="flex shrink-0 items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
             title={t("changelog.translate")}
           >

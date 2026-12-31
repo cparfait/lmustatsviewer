@@ -25,7 +25,8 @@ import { announceAnswer, announceLocal, cancelSpeech, dropPendingDecisions, repe
 import { dictLang } from "@/i18n/dicts";
 import { womanSpeaks } from "@/lib/speaker";
 import { banterFacts, banterMessages, cleanComeback, echoes, goodComeback, isUncensoredModel, pickLine, pickName, type BanterTurn } from "@/lib/engineer/banter";
-import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
+import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, wantsSilence, withoutInsults } from "@/lib/engineer/insults";
+import { amendedAmount } from "@/lib/engineer/orderAmend";
 import { getProvider } from "@/lib/ai/providers";
 import { aiUnitText } from "@/lib/ai/aiUnits";
 import { askCoachVoice, chat, classifyIntent, errorMessage, extractPitOrder, friendlyError } from "@/lib/ai/coach";
@@ -85,6 +86,7 @@ import {
   PIT_CMDS,
   changesLabel,
   preparePitCommand,
+  pendingFuel,
   preparePitOrderFrom,
   type PitChange,
   type PitCmd,
@@ -231,12 +233,14 @@ let quarrel: (BanterTurn & { at: number })[] = [];
 /** Essais avant la réplique toute prête, et temps total : on n'attend pas une blague. */
 const COMEBACK_TRIES = 3;
 const COMEBACK_MS = 6000;
+/** Une question suit : sa réponse ne doit pas attendre la réplique. */
+const COMEBACK_QUICK_MS = 2500;
 
 /**
  * Réplique à une injure (D-133) : appel à part, sans prompt radio ni données de course à commenter.
  * Jamais de relais vers un autre service : l'injure ne part qu'au modèle choisi par le pilote.
  */
-async function askComeback(said: string, name: string, lang: string, t: TFunction): Promise<{ text: string; viaAi: boolean }> {
+async function askComeback(said: string, name: string, lang: string, t: TFunction, first: number): Promise<{ text: string; viaAi: boolean }> {
   const target = resolveVoiceTarget(useAppStore.getState());
   const ready = t("coach.insultBackReplies", { name });
   const list = (key: string) => splitVariants(t(`coach.${key}`));
@@ -248,7 +252,7 @@ async function askComeback(said: string, name: string, lang: string, t: TFunctio
   let text = "";
   for (let i = 0; i < COMEBACK_TRIES && !text && target.provider; i++) {
     // Modèle pas encore en mémoire : le premier essai a le délai normal d'une réponse.
-    const left = i ? COMEBACK_MS - (Date.now() - start) : AI_ANSWER_MS;
+    const left = i ? Math.min(first, COMEBACK_MS) - (Date.now() - start) : first;
     if (left <= 0) break;
     const line = pickLine(facts, idioms, quarrel);
     const swear = pickName(names, said, quarrel, lang);
@@ -675,14 +679,22 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
   // en mode « très drôle » s'il est branché, sinon phrase fixe en voix locale (Piper,
   // aucun coût). Juron + vraie question (« putain, combien d'essence ? ») : la phrase
   // fixe, « bon, je te donne quand même l'info », puis la réponse.
-  if (isInsult(heard, lang)) {
-    const rest = withoutInsults(heard, lang);
+  const swears = isInsult(heard, lang);
+  const calm = swears ? withoutInsults(heard, lang) : "";
+  const calmAsk = calm ? route(calm, lang) : null;
+  // Le juron ne passe jamais avant la conduite : une réponse à l'ordre qui attend (« non,
+  // putain » le laissait ouvert, et le « ok » suivant l'écrivait), des dégâts, une pénalité.
+  const orderOpen = !o.dryRun && (engineer.pitOrders.waiting || !!heldOrder());
+  const answersOrder =
+    !!calmAsk && orderOpen &&
+    (["yes", "no", "ackBox", "pitUndo"].includes(calmAsk.intent ?? "") || !!pitOrderAnswer(calmAsk.norm) || refusesOrder(calmAsk.norm, lang) || !!amendedAmount(calmAsk.norm, lang));
+  const silence = swears && !r.intent && !calmAsk?.intent && !hasRequest(calm) && wantsSilence(heard, lang);
+  if (calmAsk && !firstRunTest && (answersOrder || (!r.intent && !calmAsk.intent && safetyIntentOf(calmAsk.norm)))) r = calmAsk;
+  else if (swears) {
+    const rest = calm;
     // Le juron peut gêner le routeur (« putain mais donne-moi les pneus ») : on relit
     // la phrase sans lui. Une demande non reconnue suit le chemin normal (IA, supposition).
-    if (!r.intent && free && hasRequest(rest)) {
-      const r2 = route(rest, lang);
-      if (r2.intent) r = r2;
-    }
+    if (!r.intent && free && hasRequest(rest) && calmAsk?.intent) r = calmAsk;
     const target = resolveVoiceTarget(st0);
     const aiOk =
       !firstRunTest && mode !== "local" && st0.aiCoachEnabled && !!target.provider && !!target.model &&
@@ -701,7 +713,15 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
     }
     const fixed =
       rank === INSULT_WARN_AT ? t("coach.insultWarn", { name }) : radioPicker.pick("coach.insultReplies", t("coach.insultReplies", { name }));
-    const reply = back ? await askComeback(heard, name, lang, t) : null;
+    if (silence && !o.dryRun) {
+      // Même commande que « tais-toi », dite autrement.
+      if (useAppStore.getState().voiceAnnouncements) void useAppStore.getState().setVoiceAnnouncements(false, true);
+      cancelSpeech();
+      if (!back) return { text: "", via: "command" };
+    }
+    // Une vraie question attend derrière, ou la voiture roule : la réplique n'a que quelques secondes.
+    const rolling = (engineer.driver?.speedMs ?? 0) > 5;
+    const reply = back ? await askComeback(heard, name, lang, t, request ? COMEBACK_QUICK_MS : rolling ? COMEBACK_MS : AI_ANSWER_MS) : null;
     if (request) {
       insultPrefix = `${reply?.text ?? fixed} ${t("coach.insultButInfo")}`;
       // Déjà rendue : l'IA qui répondrait à la question n'a plus de remarque à faire.
@@ -730,8 +750,11 @@ What the driver said: "${free}"`,
         }
       }
       if (!gone()) {
-        if (viaAi) announceAnswer(spokenReply(text), lang);
-        else announceLocal(spokenReply(text), lang);
+        const spoken = spokenReply(text);
+        const speak = (s: string) => (viaAi ? announceAnswer(s, lang) : announceLocal(s, lang));
+        // Jamais au freinage. La relecture d'un ordre qui attend sa place passe avant.
+        if (!shouldHold(engineer.driver, spoken, Date.now())) speak(spoken);
+        else if (!heldOrder()) holdAnswer({ text: spoken, snapshot: () => engineer.driver, speak, gone });
         toastSuccess(text);
         void emit("coach-voice", { question: heard, answer: text });
       }
@@ -844,6 +867,21 @@ What the driver said: "${free}"`,
   }
 
   if (!o.dryRun && (r.intent === "ackBox" || r.intent === "stayOut" || r.intent === "pitOrder")) dropPendingDecisions();
+
+  // « 35 en fait », « non, 35 » : la quantité de l'ordre qui attend est corrigée, le reste
+  // gardé, et le tout relu. Avant le refus : « non, 35 » n'annule pas, il corrige.
+  {
+    const pending = o.dryRun ? [] : (heldOrder()?.changes ?? engineer.pitOrders.peek(orderClockS()));
+    const planned = pendingFuel(pending);
+    const amount = planned ? amendedAmount(norm, lang) : null;
+    if (planned && amount) {
+      if (data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
+      const fuel = (amount.unit ?? planned.unit) === "l" ? ({ kind: "litres", value: amount.value } as const) : ({ kind: "pct", value: amount.value } as const);
+      const prep = await preparePitOrderFrom({ fuel }, data, norm, t, { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang, pending, amend: true });
+      if (!prep.changes) return say(prep.text, "command");
+      return sayOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
+    }
+  }
 
   // Un ordre relu (ou dont la relecture attend la fin du freinage) et une phrase qui
   // commence par un refus : l'ordre est abandonné tout de suite.

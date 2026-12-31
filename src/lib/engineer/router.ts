@@ -485,7 +485,7 @@ const T: Record<string, Def[]> = {
     { id: "no", family: "command", exact: ["non", "negatif", "non merci", "pas besoin", "non non", "non annule", "annule", "annuler", "annule l ordre", "laisse tomber", "oublie", "oublie ca", "non laisse tomber", "surtout pas", "pas maintenant", "non c est faux", "c est faux", "non pas ca"] },
     { id: "radioBattle", family: "radio", idioms: ["on se bat", "je me bats", "je suis en bagarre", "mode bagarre", "laisse moi me battre", "je suis en duel"] },
     { id: "radioHome", family: "radio", idioms: ["on ramene la voiture", "je ramene la voiture", "ramener la voiture", "on assure", "on securise"] },
-    { id: "radioEssential", family: "radio", idioms: ["juste l essentiel", "que l essentiel", "seulement l essentiel", "parle moins", "moins d annonces", "moins de messages"] },
+    { id: "radioEssential", family: "radio", idioms: ["juste l essentiel", "que l essentiel", "seulement l essentiel", "parle moins", "parle moi moins", "me parle moins", "parle un peu moins", "parle moi un peu moins", "moins d annonces", "moins de messages"] },
     { id: "radioQuiet", family: "radio", idioms: ["silence radio", "tais toi jusqu au tour", "silence jusqu au tour", "ne me parle plus", "laisse moi tranquille", "plus d annonces"] },
     { id: "radioNormal", family: "radio", idioms: ["tu peux reparler", "reprends les annonces", "parle moi a nouveau", "annonces normales", "fin de la bagarre", "c est fini la bagarre", "retour a la normale"] },
     { id: "lapPrefEvery", family: "lapPref", idioms: ["mon chrono a chaque tour", "mes chronos a chaque tour", "chrono a chaque tour", "chronos a chaque tour", "dis moi chaque chrono", "donne moi chaque tour", "tous mes chronos"] },
@@ -570,7 +570,7 @@ const T: Record<string, Def[]> = {
     { id: "no", family: "command", exact: ["no", "nope", "negative", "no thanks", "cancel", "cancel it", "no cancel", "cancel that", "forget it", "forget that", "never mind", "don t", "don t do it", "not now", "wrong"] },
     { id: "radioBattle", family: "radio", idioms: ["we re fighting", "we are fighting", "i m in a battle", "i am in a battle", "battle mode", "let me race"] },
     { id: "radioHome", family: "radio", idioms: ["bring it home", "bring the car home", "bringing it home", "just bring it home"] },
-    { id: "radioEssential", family: "radio", idioms: ["just the essentials", "essentials only", "only the essentials", "talk less", "less talking", "fewer calls"] },
+    { id: "radioEssential", family: "radio", idioms: ["just the essentials", "essentials only", "only the essentials", "talk less", "talk to me less", "speak less", "talk a bit less", "less talking", "fewer calls"] },
     { id: "radioQuiet", family: "radio", idioms: ["radio silence", "quiet until lap", "be quiet until", "stop talking", "leave me alone", "no more calls"] },
     { id: "radioNormal", family: "radio", idioms: ["you can talk again", "resume calls", "talk to me again", "back to normal", "normal calls", "battle is over"] },
     { id: "lapPrefEvery", family: "lapPref", idioms: ["lap times every lap", "every lap time", "tell me every lap", "each lap time", "all my lap times", "all lap times", "all the lap times"] },
@@ -655,9 +655,9 @@ const T: Record<string, Def[]> = {
     { id: "no", family: "command", exact: ["no", "negativo", "no gracias", "cancela", "cancelalo", "no cancela", "olvidalo", "dejalo", "ahora no", "mejor no"] },
     { id: "radioBattle", family: "radio", idioms: ["estoy peleando", "estamos peleando", "modo batalla", "estoy en una pelea", "dejame pelear"] },
     { id: "radioHome", family: "radio", idioms: ["llevamos el coche a casa", "llevar el coche a casa", "asegurar el coche", "aseguramos"] },
-    { id: "radioEssential", family: "radio", idioms: ["solo lo esencial", "lo esencial", "habla menos", "menos mensajes"] },
+    { id: "radioEssential", family: "radio", idioms: ["solo lo esencial", "lo esencial", "habla menos", "hablame menos", "habla 1 poco menos", "menos mensajes"] },
     { id: "radioQuiet", family: "radio", idioms: ["silencio de radio", "silencio hasta la vuelta", "callate hasta la vuelta", "no me hables", "dejame tranquilo"] },
-    { id: "radioNormal", family: "radio", idioms: ["puedes volver a hablar", "vuelve a hablar", "mensajes normales", "vuelta a la normalidad", "se acabo la pelea"] },
+    { id: "radioNormal", family: "radio", idioms: ["puedes volver a hablar", "ya puedes hablar", "puedes hablar de nuevo", "puedes hablar otra vez", "vuelve a hablar", "mensajes normales", "vuelta a la normalidad", "se acabo la pelea"] },
     { id: "lapPrefEvery", family: "lapPref", idioms: ["tiempos en cada vuelta", "dime cada tiempo", "todos mis tiempos"] },
     { id: "lapPrefEvery", family: "lapPref", exact: ["cada vuelta", "en cada vuelta"] },
     { id: "lapPrefBest", family: "lapPref", idioms: ["solo mis mejores vueltas", "solo las mejores vueltas", "solo mis records"] },
@@ -740,7 +740,7 @@ const T: Record<string, Def[]> = {
     { id: "no", family: "command", exact: ["nein", "negativ", "nein danke", "abbrechen", "abbruch", "nein abbrechen", "vergiss es", "lass es", "lieber nicht", "jetzt nicht", "falsch"] },
     { id: "radioBattle", family: "radio", idioms: ["wir kampfen", "ich kampfe", "kampfmodus", "ich bin im zweikampf", "lass mich kampfen"] },
     { id: "radioHome", family: "radio", idioms: ["bring das auto heim", "auto nach hause bringen", "wir bringen es nach hause", "sicher ins ziel"] },
-    { id: "radioEssential", family: "radio", idioms: ["nur das wesentliche", "nur das notigste", "weniger funk", "rede weniger"] },
+    { id: "radioEssential", family: "radio", idioms: ["nur das wesentliche", "nur das notigste", "weniger funk", "rede weniger", "red weniger", "sprich weniger", "weniger reden", "rede etwas weniger", "sprich etwas weniger"] },
     { id: "radioQuiet", family: "radio", idioms: ["funkstille", "ruhe bis runde", "still bis runde", "lass mich in ruhe", "keine ansagen mehr"] },
     { id: "radioNormal", family: "radio", idioms: ["du kannst wieder reden", "ansagen wieder an", "zuruck zum normalen", "der kampf ist vorbei"] },
     { id: "lapPrefEvery", family: "lapPref", idioms: ["rundenzeiten jede runde", "sag mir jede rundenzeit", "alle rundenzeiten"] },
@@ -825,7 +825,7 @@ const T: Record<string, Def[]> = {
     { id: "no", family: "command", exact: ["no", "negativo", "no grazie", "annulla", "no annulla", "lascia perdere", "lascia stare", "dimentica", "non ora", "meglio di no", "sbagliato"] },
     { id: "radioBattle", family: "radio", idioms: ["sto lottando", "stiamo lottando", "modalita battaglia", "sono in lotta", "lasciami lottare"] },
     { id: "radioHome", family: "radio", idioms: ["portiamo a casa la macchina", "porta a casa la macchina", "portiamola a casa", "portare a casa la macchina"] },
-    { id: "radioEssential", family: "radio", idioms: ["solo l essenziale", "l essenziale", "parla meno", "meno messaggi"] },
+    { id: "radioEssential", family: "radio", idioms: ["solo l essenziale", "l essenziale", "parla meno", "parlami meno", "parla 1 po meno", "meno messaggi"] },
     { id: "radioQuiet", family: "radio", idioms: ["silenzio radio", "zitto fino al giro", "silenzio fino al giro", "non parlarmi", "lasciami in pace"] },
     { id: "radioNormal", family: "radio", idioms: ["puoi riparlare", "riprendi gli annunci", "torna a parlare", "annunci normali", "la battaglia e finita"] },
     { id: "lapPrefEvery", family: "lapPref", idioms: ["tempi a ogni giro", "dimmi ogni tempo", "tutti i miei tempi"] },
@@ -882,7 +882,7 @@ const T: Record<string, Def[]> = {
     { id: "pace", family: "pace", idioms: ["minha ultima volta", "ultima volta", "minha melhor volta", "melhor volta", "meu ritmo", "meu tempo de volta", "tempo de volta", "meu tempo", "meu melhor tempo", "minha media"], subjects: ["ritmo", "cronometro", "tempos"], cues: ["meu", "qual", "como"] },
     { id: "stopsDone", family: "pit", idioms: ["quantas paradas eu fiz", "quantas paradas fiz", "quantas paradas ja fiz", "quantas paradas eu ja fiz", "quantas paradas fizemos", "quantas paragens fiz", "quantas paragens ja fiz", "quantos pit stops eu fiz", "quantos pit stops fiz", "quantos pit stops ja fiz", "quantos pits eu fiz", "quantas vezes eu parei", "quantas vezes parei", "quantas vezes ja parei", "paradas feitas", "paragens feitas"] },
     { id: "stops", family: "pit", idioms: ["quantas paradas", "numero de paradas", "quantos pit stops", "quantos pits", "quantas vezes eu paro", "quantas vezes vou parar", "quantas vezes tenho que parar", "quantas paradas faltam"] },
-    { id: "pitWindow", family: "pit", idioms: ["quando eu paro", "quando paro", "quando devo parar", "quando tenho que parar", "quando eu tenho que parar", "quando vou parar", "quando entro no box", "quando entro nos boxes", "quando eu entro", "janela de parada", "janela de pit", "janela do pit", "ate quando", "em que volta eu paro", "em que volta eu entro", "que volta eu paro", "quando a gente para", "quando paramos", "tenho que parar", "devo parar", "entro quando", "eu entro quando", "paro quando", "eu paro quando", "quando e a minha parada", "quando e a minha paragem"] },
+    { id: "pitWindow", family: "pit", idioms: ["quando eu paro", "quando paro", "quando e que paro", "quando e que eu paro", "quando e que entro", "quando e que paramos", "quando e que devo parar", "quando e que tenho de parar", "quando tenho de parar", "quando devo parar", "quando tenho que parar", "quando eu tenho que parar", "quando vou parar", "quando entro no box", "quando entro nos boxes", "quando eu entro", "janela de parada", "janela de pit", "janela do pit", "ate quando", "em que volta eu paro", "em que volta eu entro", "que volta eu paro", "quando a gente para", "quando paramos", "tenho que parar", "devo parar", "entro quando", "eu entro quando", "paro quando", "eu paro quando", "quando e a minha parada", "quando e a minha paragem"] },
     { id: "pit", family: "pit", idioms: ["se eu parar", "se eu entrar", "se eu entrar no box", "se eu for pro box", "se a gente parar", "onde eu volto", "onde eu saio", "em que posicao eu volto", "em que posicao eu saio", "volto onde", "saio onde"] },
     { id: "fuel", family: "fuel", idioms: ["quanto combustivel", "quanto de combustivel", "quanta gasolina", "quanto de gasolina", "voltas de combustivel", "voltas de gasolina", "da pra terminar", "da para terminar", "combustivel suficiente", "suficiente pra terminar", "meu consumo", "quanto estou gastando", "quanto to gastando", "consumo por volta", "quanto tem no tanque"], subjects: ["combustivel", "gasolina", "fuel", "tanque", "litros", "autonomia", "consumo", "galones", "galoes"], cues: ["quanto", "quanta", "quantas", "resta", "sobra", "falta", "da", "suficiente", "qual", "tem"] },
     { id: "tyreTemp", family: "tyres", idioms: ["temperatura dos pneus", "temperatura do pneu", "temperatura pneus", "pneus quentes", "pneus frios", "pneu quente", "pneu frio", "pneus na temperatura", "temperatura da borracha"] },
@@ -912,7 +912,7 @@ const T: Record<string, Def[]> = {
     { id: "no", family: "command", exact: ["nao", "negativo", "nao obrigado", "cancela", "nao cancela", "deixa pra la", "deixa", "esquece", "agora nao", "melhor nao", "errado"] },
     { id: "radioBattle", family: "radio", idioms: ["estou brigando", "to brigando", "estamos brigando", "modo batalha", "modo briga", "estou numa briga", "me deixa brigar", "deixa eu brigar"] },
     { id: "radioHome", family: "radio", idioms: ["leva o carro pra casa", "levar o carro pra casa", "vamos levar o carro pra casa", "leva o carro ate o fim", "levar o carro ate o final", "trazer o carro inteiro"] },
-    { id: "radioEssential", family: "radio", idioms: ["so o essencial", "apenas o essencial", "o essencial", "fala menos", "menos mensagens", "menos conversa"] },
+    { id: "radioEssential", family: "radio", idioms: ["so o essencial", "apenas o essencial", "o essencial", "fala menos", "fala me menos", "fala comigo menos", "fala 1 pouco menos", "menos mensagens", "menos conversa"] },
     { id: "radioQuiet", family: "radio", idioms: ["silencio no radio", "silencio de radio", "quieto ate a volta", "silencio ate a volta", "nao fala comigo", "me deixa em paz", "me deixa quieto"] },
     { id: "radioNormal", family: "radio", idioms: ["pode voltar a falar", "volta a falar", "volta com os avisos", "retoma os avisos", "avisos normais", "a briga acabou", "a batalha acabou"] },
     { id: "lapPrefEvery", family: "lapPref", idioms: ["tempo a cada volta", "tempos a cada volta", "me fala todos os tempos", "todos os meus tempos"] },
@@ -1420,8 +1420,8 @@ export function isNextStopOrder(norm: string, lang: string): boolean {
 function simpleCmdOf(o: PitOrder): PitCmd | null {
   if (o.fuel) {
     if (o.fuel.kind === "end") return "pitFuelEnd";
-    if (o.fuel.kind === "litres") return "pitFuelAdd";
-    if (o.fuel.kind === "pct") return "pitEnergy";
+    if (o.fuel.kind === "litres" || (o.fuel.kind === "more" && o.fuel.unit === "l")) return "pitFuelAdd";
+    if (o.fuel.kind === "pct" || o.fuel.kind === "more") return "pitEnergy";
     return null;
   }
   if (o.adjust?.length) return null;
@@ -1697,15 +1697,48 @@ const JUDGMENT =
 
 /** Demande de silence (ou de moins de radio), par langue. */
 const QUIET_RX: Record<string, RegExp> = {
-  fr: /\b((?:m|n) annonce plus|(?:ne|me) (?:les )?(?:dis|signale|previens) plus|me parle plus|arrete d annoncer|je (?:ne )?veux plus (?:entendre|d annonces|que tu)|parle moi moins|plus (?:un|1) mot|ne me parle plus|arrete de me parler|arrete de parler|plus d annonces?|moins d annonces|moins de messages|parle moins|tais toi|silence|laisse moi tranquille|coupe)\b/,
-  en: /\b(not (?:a|1|another) word|stop (?:talking|telling|calling|announcing|reporting|warning|mentioning)|no more|don t (?:tell|talk|call|mention|announce|report|warn)|quiet|silence|talk less|fewer calls|less talk|shut up|cut)\b/,
-  es: /\b(ni (?:una|1) palabra|no me (?:digas|avises|anuncies|cuentes)|no (?:anuncies|avises)|deja de (?:avisar|anunciar|decir)\w*|no me hables|deja de hablar|callate|silencio|menos mensajes|habla menos|no mas|corta)\b/,
-  de: /\b(kein wort|sage? (?:mir )?(?:nichts|keine)|(?:rede|sprich) nicht mehr|melde (?:mir )?keine|nichts mehr (?:zu|uber|von)|ruhe|funkstille|keine ansagen|weniger|sei still|hor auf|schluss mit)\b/,
+  fr: /\b((?:m|n) annonce plus|(?:ne|me) (?:les )?(?:dis|signale|previens) plus|me parle plus|arrete d annoncer|je (?:ne )?veux plus (?:entendre|d annonces|que tu)|parle moi moins|plus (?:un|1) mot|ne me parle plus|arrete de me parler|arrete de parler|plus d annonces?|moins d annonces|moins de messages|parle moins|tais toi|silence|laisse moi tranquille)\b/,
+  en: /\b(not (?:a|1|another) word|stop (?:talking|telling|calling|announcing|reporting|warning|mentioning)|don t (?:tell|talk|call|mention|announce|report|warn)|quiet|silence|talk less|fewer calls|less talk|shut up)\b/,
+  es: /\b(ni (?:una|1) palabra|no me (?:digas|avises|anuncies|cuentes)|no (?:anuncies|avises)|deja de (?:avisar|anunciar|decir)\w*|no me hables|deja de hablar|callate|silencio|menos mensajes|habla menos)\b/,
+  de: /\b(kein wort|sage? (?:mir )?(?:nichts|keine)|(?:rede|sprich) nicht mehr|melde (?:mir )?keine|nichts mehr (?:zu|uber|von)|ruhe|funkstille|keine ansagen|sei still|hor auf|schluss mit)\b/,
   it: /\b((?:neanche|nemmeno|non) (?:una|1) parola|parlami meno|non (?:parlarmi|dirmi|annunciar\w*|avvisarmi|segnalar\w*)|smetti di (?:parlar\w*|dir\w*|annunciar\w*|avvisar\w*|segnalar\w*)|zitto|silenzio|meno messaggi|parla meno|basta (?:con|parlar\w*|messaggi|annunci|avvisi))\b/,
   pt: /\b(nem mais (?:uma|1) palavra|nem (?:uma|1) palavra|calado|nao (?:me )?(?:fala|fale|fales|avise|avisa|avises|anuncie|anuncia|diga|digas)|para de (?:me )?(?:falar|avisar|anunciar|dizer)|silencio|quieto|menos mensagens|fala menos|chega de|cala)\b/,
   ru: RU.quiet,
   pl: PL.quiet,
   nl: NL.quiet,
+};
+/**
+ * Mots qui ne demandent le silence qu'à l'impératif, en tête de proposition, et pour des
+ * annonces : « coupe la météo », « no more fuel updates ». « J'ai coupé la chicane », « le
+ * moteur coupe », « no more grip on the tyres » racontent la voiture (audit du 31/12, R-6).
+ */
+const AMOUNT_NEXT = "(?!.* \\d+ (?:l|lit\\w+|gallons?|per ?cent|pour ?cent|por ?ciento|prozent)(?: |$))";
+const notThings = (lead: string, things: string, calls: string) => `(?! (?:(?:${lead}) )?(?:${things})(?! (?:\\w+ )?(?:${calls})(?: |$))(?: |$))`;
+const QUIET_IMPERATIVE: Record<string, RegExp> = {
+  fr: new RegExp(
+    `(?:^(?:(?:et|mais|bon|ok|alors|euh|stp) )*| (?:et|mais|puis|alors) )coupe(?= |$)${AMOUNT_NEXT}(?! (?:la |le |les |l |1 )?(?:chicane|virage|corde|moteur|contact|piste|route|ligne|gaz)(?: |$))`,
+  ),
+  en: new RegExp(
+    `(?:^(?:(?:and|but|ok|okay|so|please|just|now) )*| (?:and|but|please) )(?:cut(?= |$)${AMOUNT_NEXT}(?! (?:the |a |my )?(?:corner|chicane|track|turn|kerb|curb|engine|line|throttle)(?: |$))|no more(?= )${notThings(
+      "the|my|any|front|rear",
+      "grip|traction|fuel|gas|petrol|power|energy|battery|pace|speed|tyres?|tires?|rubber|brakes?|braking|rain|time|laps?|damage|downforce|pressure|heat|boost|stops?|pit",
+      "updates?|messages?|calls?|info|information|warnings?|alerts?|reports?|reminders?|announcements?|talk|chatter|news|comments?|times?|gaps?",
+    )})`,
+  ),
+  es: new RegExp(
+    `(?:^(?:(?:y|pero|ok|oye|vale) )*| (?:y|pero) )(?:corta(?= |$)${AMOUNT_NEXT}(?! (?:la |el )?(?:curva|chicane|motor|pista|linea)(?: |$))|no mas(?= )${notThings(
+      "el|la|los|las",
+      "agarre|gasolina|combustible|energia|bateria|potencia|neumaticos?|ruedas?|frenos?|lluvia|tiempo|vueltas?|presion|ritmo|velocidad",
+      "avisos?|mensajes?|info|informacion|alertas?|anuncios?",
+    )})`,
+  ),
+  de: new RegExp(
+    `(?:^(?:(?:und|aber|ok|bitte|also|etwas) )*| (?:und|aber|bitte) )weniger(?= )${notThings(
+      "der|die|das|den",
+      "grip|haftung|traktion|sprit|benzin|kraftstoff|energie|batterie|leistung|reifen|gummi|bremsen?|bremskraft|regen|zeit|runden?|druck|reifendruck|abtrieb|verschleiss|verbrauch|tempo|gas|untersteuern|ubersteuern",
+      "infos?|meldungen|ansagen|nachrichten|updates?|warnungen|hinweise|funk",
+    )}|\\b(?:rede?|sprich|quatsch|erzahle?|melde?|sage?) (?:mir |bitte |mal |etwas )*weniger\\b|\\bweniger (?:reden|sprechen|melden|quatschen|funken)\\b`,
+  ),
 };
 const LESS_RX = /\b(moins|parle moins|less|fewer|menos|weniger|meno)\b/;
 
@@ -1718,10 +1751,24 @@ const hasQuietEnd = (norm: string, lang: string) => quietUntilLap(norm, 0) != nu
 /** « Arrête avec les drapeaux », « moins d'accidents » : une coupure, pour ces sujets seulement. */
 const STOP_SAFETY = / (?:arrete (?:avec|les)|assez de|stop (?:with|the)|enough|basta|genug|chega) /;
 const asksQuiet = (norm: string, lang: string) =>
-  (QUIET_RX[lng(lang)] ?? QUIET_RX.en).test(norm) || (namesSafety(norm, lang) && (STOP_SAFETY.test(` ${norm} `) || routeLex(lang).less.test(norm)));
+  (QUIET_RX[lng(lang)] ?? QUIET_RX.en).test(norm) || !!QUIET_IMPERATIVE[QUIET_RX[lng(lang)] ? lng(lang) : "en"]?.test(norm) || (namesSafety(norm, lang) && (STOP_SAFETY.test(` ${norm} `) || routeLex(lang).less.test(norm)));
 
 /** Sujets que le pilote demande de couper (vide : aucun nommé). */
 export const quietTopics = (norm: string, lang: string): MuteTopic[] => namedTopics(norm, lang, (c) => asksQuiet(c, lang));
+
+/**
+ * « Stop telling me I'm slow, what's my gap » : la question qui suit la demande n'en nomme
+ * pas le sujet. Phrase sans ses propositions en forme de question ; inchangée sans ponctuation.
+ */
+const ASK_START =
+  /^(?:(?:et|and|y|und|e|also|alors) )?(?:what|where|who|how|when|which|combien|quel\w*|c est quoi|ou (?:est|sont|en)|qui|cual\w*|cuant\w*|donde|quien|was|wie|wer|wann|wo|welche\w*|quant\w*|qual\w*|dove|chi|onde|quem|skolko|kakoy|kakaya|gde|kto|ile|jak\w*|gdzie|kto|wat|hoeveel|waar|wie|welk\w*)(?: |$)/;
+export function quietClauses(text: string, norm: string, lang: string): string {
+  const parts = (text.match(/[^,;:.!?…]+[,;:.!?…]*/g) ?? []).map((raw) => ({ raw, norm: normalize(raw, lang) })).filter((p) => p.norm);
+  const asked = parts.findIndex((p) => asksQuiet(p.norm, lang));
+  if (parts.length < 2 || asked < 0) return norm;
+  const kept = parts.filter((p, i) => i === asked || !(/\?/.test(p.raw) || ASK_START.test(p.norm)));
+  return kept.length === parts.length ? norm : normalize(kept.map((p) => p.raw).join(" "), lang);
+}
 
 export function radioQuietRequest(norm: string, lang: string): "radioQuiet" | "radioEssential" | null {
   if (!asksQuiet(norm, lang)) return null;
@@ -1762,9 +1809,24 @@ function routeLex(lang: string): RouteLex {
   return OWN[lng(lang)]?.route ?? ROUTE_BASE;
 }
 
+/**
+ * « On change les pneus ? » : le pilote demande s'il faut le faire. « Tu peux changer les
+ * pneus ? », « on peut mettre 30 litres ? » restent des demandes polies, relues.
+ */
+const ASKS_US: Record<string, RegExp> = {
+  fr: /^(?:(?:et|du coup|alors|donc|bon|ok) )?(?:(?:est ce qu(?:e)? )?(?:on|je|j) (?!peu|pour|v[ae]|veu|voud|aim)|(?:est ce qu(?:e)? )?il faut )/,
+  en: /^(?:(?:so|and|ok) )?(?:(?:do|are|should|shall|did) )?(?:we|i) (?!can|could|want|need|d |ll )/,
+  es: /^(?:(?:y|entonces) )?\w+(?:amos|emos|imos) (?!a )/,
+  de: /^(?:(?:und|also) )?(?!konn|kann|woll|will|mocht)\w+ (?:wir|ich) /,
+  it: /^(?:(?:e|allora) )?(?!possiamo|vogliamo|vorrei)\w+iamo /,
+  pt: /^(?:(?:e|entao) )?(?:a gente (?!pode|quer|vai)|(?!podemos|queremos|vamos)\w+[aei]mos )/,
+};
+
 /** « Меняем шины? » dicté avec son point d'interrogation, sans demande polie : une question. */
-function writtenQuestion(text: string, norm: string, L: OwnLex | undefined): boolean {
-  return !!L && /\?\s*$/.test(text) && (!L.politeAsk.test(` ${norm} `) || / (skaz\w*|skazhi|powied\w*) /.test(` ${norm} `));
+function writtenQuestion(text: string, norm: string, lang: string): boolean {
+  const L = OWN[lng(lang)];
+  if (!L) return /\?\s*$/.test(text) && !!ASKS_US[lng(lang)]?.test(norm);
+  return /\?\s*$/.test(text) && (!L.politeAsk.test(` ${norm} `) || / (skaz\w*|skazhi|powied\w*) /.test(` ${norm} `));
 }
 
 function isKnownQuestion(norm: string, lang: string): boolean {
@@ -1827,9 +1889,10 @@ export function route(text: string, lang: string): Route {
     return { ...empty, intent: id, candidates: [id] };
   }
   const defs = T[lng(lang)] ?? T.en;
+  const quietNorm = quietClauses(text, norm, lang);
   // « No more lap times » : réglage des chronos, pas un silence sur le sujet.
-  const quiet = defs.some((d) => d.id === "lapPrefNone" && d.idioms?.includes(norm)) ? null : radioQuietRequest(norm, lang);
-  if (quiet) return { ...empty, intent: quiet, candidates: [quiet] };
+  const quiet = defs.some((d) => d.id === "lapPrefNone" && d.idioms?.includes(norm)) ? null : radioQuietRequest(quietNorm, lang);
+  if (quiet) return { ...empty, norm: quietNorm, intent: quiet, candidates: [quiet] };
   // « Ne me parle plus du spotter » : le spotter se tait, pas toute la radio.
   if (asksQuiet(norm, lang) && SPOTTER_RX.test(` ${norm} `) && !routeLex(lang).less.test(norm)) return { ...empty, intent: "spotterOff", candidates: ["spotterOff"] };
   // « Remets les drapeaux » : un seul sujet rouvert.
@@ -1842,8 +1905,10 @@ export function route(text: string, lang: string): Route {
   const rx = routeLex(lang);
   const wx = watchLex(lang);
   const cmd = isKnownQuestion(norm, lang) ? null : parsePitCommand(norm, lang);
-  const pit = cmd !== "pitPlan" && writtenQuestion(text, norm, OWN[lng(lang)]) ? null : cmd;
+  const pit = cmd !== "pitPlan" && writtenQuestion(text, norm, lang) ? null : cmd;
   if (pit) return { ...empty, intent: pit, candidates: [pit] };
+  // « On rentre ? » : la fenêtre d'arrêt, pas « je rentre ».
+  if (cmd === "pitOrder" && parsePitOrder(norm, lang)?.box) return { ...empty, intent: "pitWindow", candidates: ["pitWindow"], guess: "pitWindow" };
   const nn = ` ${norm} `;
   // « 47 %, ça suffit pour 20 minutes ? » : l'autonomie de la quantité citée.
   if (asksEnough(norm) && parseEnough(norm)) return { ...empty, intent: "fuelEnough", candidates: ["fuelEnough"], guess: "fuelEnough" };

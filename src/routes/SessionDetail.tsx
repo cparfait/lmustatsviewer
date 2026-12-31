@@ -2686,7 +2686,10 @@ function ComparisonTab({
   );
 
   // Heures de fin de tour, pas la somme des chronos (`leaderGaps.ts`).
-  const gaps = useMemo(() => gapsToLeader(lapsByDriver), [lapsByDriver]);
+  const gaps = useMemo(
+    () => gapsToLeader(lapsByDriver, new Map(results.map((r) => [r.driver_name, r.finish_time]))),
+    [lapsByDriver, results],
+  );
 
   const regularity = useMemo(() => cleanStdDevs(lapsByDriver), [lapsByDriver]);
 

@@ -20,7 +20,7 @@ import { withFreeFallback, type AiTarget } from "./freeFallback";
 import { ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
 import { freeLimitsText } from "./providers/free";
 import { noteAiFailure, noteAiUse, UsageMeter, usageOf } from "./usage";
-import { aiUnitMessages } from "./aiUnits";
+import { aiUnitMessages, aiUnitText } from "./aiUnits";
 import { PIT_ORDER_AI_PROMPT } from "@/lib/engineer/pitRequest";
 import { speakerBrief } from "@/lib/speaker";
 
@@ -64,6 +64,8 @@ export function friendlyError(e: unknown, t: Tr, provider?: AIProvider, model?: 
       return t("coach.errRefusal");
     case "empty":
       return t("coach.warnEmptyCut");
+    case "tooLong":
+      return t("coach.errTooLong");
     default:
       return msg;
   }
@@ -439,10 +441,15 @@ export async function converseStream(args: {
 
 /**
  * Réponse non-streaming destinée à être **lue** (comparaison, audit de réglages) : même
- * contrôle que les analyses. `messages` : ceux qui ont été envoyés.
+ * contrôle que les analyses. `messages` : ceux qui ont été envoyés. En impérial, les réglages
+ * partent tels quels et le modèle répond en °F ou en mph : les mêmes valeurs converties par
+ * l'app font foi aussi (A-4), sinon toute sa réponse serait retirée.
  */
 export function checkWritten(text: string, messages: readonly AIMessage[], lang: string): { text: string; faults: WrittenFault[] } {
-  return guardWritten(text, writtenSources(messages, lang));
+  const said = messages.filter((m) => m.role === "user").map((m) => m.content).join("\n\n");
+  const converted = aiUnitText(said);
+  const all = converted === said ? messages : [...messages, { role: "user" as const, content: converted }];
+  return guardWritten(text, writtenSources(all, lang));
 }
 
 async function streamOnce(

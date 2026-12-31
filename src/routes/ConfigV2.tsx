@@ -818,7 +818,8 @@ export function ConfigV2() {
         // ligne si elle est activée (Piper en secours), comme en course.
         announceAnswer(written && spoken !== written ? clean.split(written).join(spoken) : clean, i18n.language);
       } else {
-        setAiFunResult({ error: t("coach.errNetwork") });
+        // Le modèle a répondu : rien de vérifiable, ou rien du tout. Pas une panne du réseau.
+        setAiFunResult({ error: t(text.trim() ? "coach.guardAll" : "coach.warnEmptyCut") });
       }
     } catch (e) {
       setAiFunResult({ error: friendlyError(e, t, aiProviderDef, aiModel) });
@@ -1187,7 +1188,7 @@ export function ConfigV2() {
                     <Input
                       id="cfg-player-name" value={draftPlayer}
                       onChange={(e) => setDraftPlayer(e.target.value)}
-                      placeholder="Cris Tof"
+                      placeholder="Alex Martin"
                       className="pl-9 h-8 text-sm"
                     />
                   </div>
@@ -2455,7 +2456,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                           const sel = await open({
                             multiple: false,
                             filters: [
-                              { name: "Ghost lap", extensions: ["duckdb", "ld"] },
+                              { name: t("config.ghostFile"), extensions: ["duckdb", "ld"] },
                             ],
                           });
                           if (!sel || typeof sel !== "string") return;

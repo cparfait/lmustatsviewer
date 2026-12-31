@@ -11,6 +11,7 @@ import { community, isTauri } from "@/lib/api";
 import { isAskable, learnedPhrases } from "@/lib/engineer/didYouMean";
 import { missedPhrases, type MissedPhrase } from "@/lib/engineer/missedPhrases";
 import type { AnswerIntent } from "@/lib/engineer/router";
+import { quoted } from "@/lib/quotes";
 import { INTENTS } from "@/lib/spotterCommands";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
@@ -70,7 +71,7 @@ export function MissedPhrases() {
           {items.map((x) => (
             <li key={`${x.lang}|${x.why}|${x.text}`} className="flex flex-wrap items-center gap-2 text-xs">
               <span className="min-w-40 flex-1 break-words">
-                « {x.text} »{x.n > 1 && <span className="text-muted-foreground"> × {x.n}</span>}
+                {quoted(x.text, i18n.language)}{x.n > 1 && <span className="text-muted-foreground"> × {x.n}</span>}
                 {x.n <= x.sent && !x.topicNew && (
                   <span className="ml-1.5 inline-flex items-center gap-0.5 text-emerald-400"><Check className="h-3 w-3" />{t("missed.sent")}</span>
                 )}

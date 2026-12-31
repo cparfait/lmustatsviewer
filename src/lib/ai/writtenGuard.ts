@@ -151,7 +151,7 @@ export interface WrittenSources {
   /** Temps de référence (meilleur tour, optimal, médiane) : un écart à eux se dit sans les recopier. */
   anchors: number[];
   /** Causes et états que les données mesurent. */
-  measured: Set<Cause | "tyreTemp">;
+  measured: Set<Measure>;
   lang: string;
 }
 
@@ -224,13 +224,14 @@ export function writtenSources(messages: readonly AIMessage[], lang = "en"): Wri
     positions,
     facts: factsFrom(data),
     anchors: [...anchors],
-    measured: new Set((Object.entries(EVIDENCE) as [Cause | "tyreTemp", RegExp][]).filter(([, re]) => re.test(data)).map(([c]) => c)),
+    measured: new Set((Object.entries(EVIDENCE) as [Measure, RegExp][]).filter(([, re]) => re.test(data)).map(([c]) => c)),
     lang: lang.slice(0, 2).toLowerCase(),
   };
 }
 
 /** Ce que les données (en anglais) mesurent vraiment, par cause. */
-const EVIDENCE: Record<Cause | "tyreTemp", RegExp> = {
+type Measure = Cause | "tyreTemp" | "rain";
+const EVIDENCE: Record<Measure, RegExp> = {
   tyreTemp: /(?:tyre|carcass|surface) temps?\b[^\n]*\d|cold[- ]tyres?|overheat/i,
   tyres: /tyre wear|rubber|tyre temp|degradation/i,
   fuel: /fuel[^\n]*\d/i,
@@ -238,12 +239,16 @@ const EVIDENCE: Record<Cause | "tyreTemp", RegExp> = {
   traffic: /traffic|blue flag|lapped|lapping|overtak|gap to (?:class )?car|dirty air/i,
   damage: /damage[^\n]*[1-9]|contacts?: [1-9]|contact with/i,
   weather: /\brain \d|\bwind \d|wetness|\bwet\b|track \d+(?:\.\d+)?\s?°/i,
+  // « rain 0% » dit qu'il ne pleut pas : la pluie n'explique rien (A-2, audit du 31/12).
+  rain: /(?:\brain|\bwetness|\bwettest point) (?!0(?:[.,]0+)?\s?%)\d|\brain(?:ing|y| expected| coming)\b|\b(?:wet|damp) (?:track|lap|line|race|session|conditions)/i,
   penalty: /penalt[^\n]*[1-9]|drive-through|stop and go/i,
 };
 
 /** Supposition dite comme telle, ou négation : la phrase n'affirme pas la cause (10 langues). */
 const HEDGED =
   /(?:peut-etre|probabl|suppos|hypothe|possib|pourrai|impossib|\bsans\b|\bpas\b|\bni\b|non mesur|\bmay\b|\bmight\b|could|likely|perhaps|\bnot\b|without|cannot|quiza|tal vez|podri|\bsin\b|\bno\b|vielleicht|wahrscheinlich|moglich|konnte|\bnicht\b|\bohne\b|\bkein|forse|potrebbe|\bsenza\b|\bnon\b|talvez|poderia|provavel|\bsem\b|\bnao\b|\bmoze\b|prawdopodob|\bnie\b|\bbez\b|misschien|waarschijnlijk|mogelijk|\bniet\b|\bzonder\b|\bgeen\b|vozmozhno|veroyatno|mozhet|\bne\b)/;
+
+const RAIN_WORD = /\b(?:pluie|rain\w*|lluvia|regen|pioggia|chuva|deszcz\w*|dozhd\w*)\b/;
 
 /** « Trop froids », « still cold » : l'adverbe retiré, les motifs de la radio reconnaissent l'état. */
 const DEGREE = /(?<!\p{L})(?:trop|très|encore|bien|too|very|still|quite|muy|demasiado|todavía|zu|sehr|noch|troppo|molto|ancora|muito|ainda|слишком|очень|ещё|zbyt|bardzo|jeszcze|te|erg|nog)\s/giu;
@@ -263,6 +268,7 @@ function unmeasured(s: string, src: WrittenSources): string | null {
   for (const part of s.split(/[,;:()]/)) {
     const cause = causeAsked(part);
     if (cause && !src.measured.has(cause)) return cause;
+    if (cause === "weather" && RAIN_WORD.test(plain(part)) && !src.measured.has("rain")) return "rain";
   }
   return null;
 }
@@ -330,6 +336,8 @@ function unknownName(sentence: string, src: WrittenSources): string | null {
   const re = /\p{Lu}\p{Ll}[\p{L}'’-]*/gu;
   for (const m of sentence.matchAll(re)) {
     if (m.index > 0 && /[\p{L}\d]/u.test(sentence[m.index - 1])) continue;
+    // « Вебер » pour « Weber » : le nom est écrit à l'oreille et décliné, rien à comparer.
+    if (/[а-яё]/i.test(m[0])) continue;
     // Début de phrase, après deux-points, guillemet, parenthèse ou puce : majuscule normale.
     const before = sentence.slice(0, m.index).replace(/\s+$/, "");
     if (!before || /[.!?…:;,•·|«"“([–—\-→/+\d]$/.test(before)) continue;
@@ -369,6 +377,22 @@ function wrongPlace(s: string, src: WrittenSources, derived: ReadonlySet<number>
   return null;
 }
 
+/** « 36e », « 36th », « 36º », « 36-м » : la marque d'un rang, collée au nombre. */
+const RANK = "-?(?:[eè]me|ère|ers?|re|nde?|e|st|nd|rd|th|ste|de|º|ª|ый|ий|ой|ая|ое|ом|ем|го|му|й|я|е|м)(?!\\p{L})";
+const PLACE_WORD = "(?:places?|positions?|platz|posici[óo]n(?:es)?|posizion[ei]|posiç(?:ão|ões)|posto|lugar|puesto|plaats|plek|miejsc\\p{L}*|pozycj\\p{L}*|мест\\p{L}*|позици\\p{L}*)";
+/** Allemand, polonais : « 36. Runde ». Le point seul ne marque un rang que devant ces mots. */
+const RANK_LAP = new RegExp(`^(?:${RANK}|\\.)\\s${LAP_WORD}(?!\\p{L})`, "iu");
+const RANK_PLACE = new RegExp(`^(?:${RANK}|\\.?\\s${PLACE_WORD}(?!\\p{L}))`, "iu");
+const PLACE_BEFORE = new RegExp(`(?<!\\p{L})${PLACE_WORD}\\s$`, "iu");
+
+/** « Au 36e tour », « 26e au général » : un rang, à comparer aux tours et aux places, pas aux mesures. */
+function knownRank(s: string, n: Num, src: WrittenSources): boolean {
+  const after = s.slice(n.at + n.raw.length);
+  if (RANK_LAP.test(after)) return n.value >= 1 && n.value <= src.maxLap;
+  if (!RANK_PLACE.test(after) && !PLACE_BEFORE.test(s.slice(0, n.at))) return false;
+  return src.positions.has(n.value) || src.nums.some((x) => !x.kind && x.value === n.value);
+}
+
 /**
  * Faute d'une phrase, ou `null`. `earlier` : chiffres reçus déjà cités dans la ligne (opérandes
  * d'un calcul) ; ceux de la phrase y sont ajoutés.
@@ -382,6 +406,7 @@ function faultIn(sentence: string, src: WrittenSources, earlier: NumRef[], headi
   for (const n of nums) {
     // « tour 14 », « tours 5 à 8 » : un numéro de tour de la séance.
     if (n.decimals === 0 && lapRef.test(s.slice(0, n.at)) && n.value >= 1 && n.value <= src.maxLap) continue;
+    if (n.decimals === 0 && knownRank(s, n, src)) continue;
     if (inSources(n, src)) earlier.push(n);
     else if (!smallCount(n)) pending.push(n);
   }
@@ -412,12 +437,19 @@ function faultIn(sentence: string, src: WrittenSources, earlier: NumRef[], headi
 
 // ── Une ligne ───────────────────────────────────────────────────────────────
 
+/** Abréviation suivie d'un nombre : son point ne finit pas la phrase. */
+const ABBREV = /(?:^|[\s(«"“])(?:env|max|min|approx|aprox|appr|ca|circa|c|ungef|bzw|vs|resp|cf|art|ex|no|nr|n|núm|num|ok|ок|прим|прибл|макс|мин)\.$/iu;
+const RANKED = new RegExp(`^(?:${LAP_WORD}|${PLACE_WORD})(?!\\p{L})`, "iu");
+
 /** Phrases d'une ligne : « env. 3 s », « max. » ne coupent pas (la suite est en minuscule). */
 function splitLine(line: string): string[] {
   const out: string[] = [];
   for (const s of sentences(line)) {
     const first = s.replace(/^[*_"«“(\s]+/, "");
-    if (out.length && /^[\p{Ll}\d)]/u.test(first) && !/[!?]$/.test(out[out.length - 1])) out[out.length - 1] += ` ${s}`;
+    const prev = out[out.length - 1] ?? "";
+    // Suite en minuscule, « env. 3 s », « 36. Runde ». « … au T4. 12 tours restants » : deux phrases.
+    const same = /^[\p{Ll})]/u.test(first) ? !/[!?]$/.test(prev) : /^\d/.test(first) ? ABBREV.test(prev) : /(?<![\d.,:])\d{1,3}\.$/.test(prev) && RANKED.test(first);
+    if (out.length && same) out[out.length - 1] += ` ${s}`;
     else if (out.length && !/[\p{L}\p{N}]/u.test(s)) out[out.length - 1] += s;
     // « **1. Forces** » : le numéro n'est pas une phrase.
     else if (out.length && !/\p{L}/u.test(out[out.length - 1])) out[out.length - 1] += ` ${s}`;

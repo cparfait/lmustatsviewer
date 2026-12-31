@@ -6,6 +6,9 @@
 import { z } from "zod";
 import type { Db } from "./db.js";
 
+/** Fois comptées au plus par envoi et par phrase : le nombre vient de l'app, il ne doit pas suffire à passer en tête. */
+export const MAX_PER_SEND = 5;
+
 /** Phrases non redites depuis : effacées. */
 export const KEEP_DAYS = 365;
 
@@ -36,12 +39,17 @@ export const phrasesBatch = z.object({
 
 export async function savePhrases(db: Db, batch: z.infer<typeof phrasesBatch>): Promise<void> {
   await db.transaction(async (tx) => {
+    const seen = new Map<string, number>();
     for (const p of batch.phrases) {
+      const key = [p.lang, p.why, p.text, p.topic ?? ""].join("|");
+      const before = seen.get(key) ?? 0;
+      const n = Math.min(p.n, MAX_PER_SEND - before);
+      seen.set(key, before + n);
       await tx.query(
         `insert into missed_phrases (lang, why, phrase, topic, n, app_version) values ($1, $2, $3, $4, $5, $6)
          on conflict (lang, why, phrase, topic) do update
            set n = missed_phrases.n + excluded.n, app_version = excluded.app_version, last_day = current_date`,
-        [p.lang, p.why, p.text, p.topic ?? "", p.n, batch.app_version],
+        [p.lang, p.why, p.text, p.topic ?? "", n, batch.app_version],
       );
     }
     await tx.query("delete from missed_phrases where last_day < current_date - $1::int", [KEEP_DAYS]);

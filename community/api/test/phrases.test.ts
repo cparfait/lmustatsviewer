@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { adminDashboard } from "../src/adminweb.js";
-import { KEEP_DAYS, topPhrases } from "../src/phrases.js";
+import { KEEP_DAYS, MAX_PER_SEND, topPhrases } from "../src/phrases.js";
 import { setup } from "./helpers.js";
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
@@ -25,6 +25,9 @@ test("phrases : cumulées par texte, visibles sur la page d'administration", asy
   const rows = await topPhrases(db);
   assert.deepEqual(rows.map((r) => [r.phrase, r.n, r.topic]), [["combien on tient encore", 3, ""], ["et [nom] il est où", 1, ""], ["combien on tient encore", 0, "fuel"]]);
   assert.equal((await adminDashboard(db)).phrases.length, 3);
+  // Le nombre vient de l'app : plafonné par envoi, même répété.
+  assert.equal((await send(app, batch(p("gonflée", { n: 999 }), p("gonflée", { n: 999 })))).status, 204);
+  assert.equal((await topPhrases(db)).find((r) => r.phrase === "gonflée")?.n, MAX_PER_SEND);
   // Rien qui relie une phrase à un joueur.
   const cols = await db.query<{ c: string }>("select column_name as c from information_schema.columns where table_name = 'missed_phrases'");
   assert.deepEqual(cols.map((x) => x.c).sort(), ["app_version", "first_day", "id", "lang", "last_day", "n", "phrase", "topic", "why"]);

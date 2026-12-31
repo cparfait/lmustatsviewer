@@ -155,11 +155,13 @@ export const anthropicProvider: AIProvider = {
 
   // Repli best-effort (la liste réelle vient de l'API quand la clé est valide).
   // Génération courante (2026-12).
-  // Ordre = du plus capable au plus rapide/économique.
+  // Le conseillé en premier (D-131) : c'est lui qui est choisi d'office. Haiku coûte
+  // un quarantième d'Opus. Il se trompe plus à la radio (16/21, contre 21/21 pour Sonnet, vingt
+  // fois plus cher : étude du 2026-12-30) ; le pilote peut choisir Sonnet dans la liste.
   fallbackModels: [
-    { id: "claude-opus-5-6", label: "Claude Opus 5.6" },
-    { id: "claude-sonnet-5-6", label: "Claude Sonnet 5.6" },
     { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
+    { id: "claude-sonnet-5-6", label: "Claude Sonnet 5.6" },
+    { id: "claude-opus-5-6", label: "Claude Opus 5.6" },
   ],
   docsUrl: "https://docs.claude.com/en/docs/about-claude/models/overview",
 };

@@ -113,12 +113,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "overlays",
             text: {
-              en: "Overlays: one new look. Standings by class and relative with number, brand, tyre, energy: tick what you want, title included. Sectors: time gained or lost, live. Race control: distance to your box.",
-              fr: "Overlays : nouveau style. Classement par classe et relatif avec numéro, marque, gomme, énergie : coche ce que tu veux voir, titre compris. Secteurs : temps gagné ou perdu en direct. Distance du stand.",
-              es: "Overlays: nuevo estilo. Clasificación por clase y relativo con número, marca, neumático, energía: marca lo que quieras, título incluido. Sectores: tiempo ganado o perdido en directo. Distancia al box.",
-              de: "Overlays: neuer Stil. Rangliste nach Klasse und Relativ mit Nummer, Marke, Reifen, Energie: Wähle, was du siehst, auch den Titel. Sektoren: Zeitgewinn oder -verlust live. Abstand zur Box.",
-              it: "Overlay: nuovo stile. Classifica per classe e relativo con numero, marca, gomma, energia: spunta ciò che vuoi vedere, titolo compreso. Settori: tempo guadagnato o perso in diretta. Distanza dal box.",
-              pt: "Overlays: novo estilo. Classificação por classe e relativo com número, marca, pneu, energia: marque o que quer ver, título incluído. Setores: tempo ganho ou perdido ao vivo. Distância do box.",
+              en: "Overlays: one new look. Standings by class and relative: number, brand, tyre, energy, tick what you want. Sectors: time gained or lost, live. Laps of energy left stay right after a safety car.",
+              fr: "Overlays : nouveau style. Classement par classe et relatif : numéro, marque, gomme, énergie, coche ce que tu veux. Secteurs : temps gagné ou perdu en direct. Énergie juste après un safety car.",
+              es: "Overlays: nuevo estilo. Clasificación por clase y relativo: número, marca, neumático, energía, marca lo que quieras. Sectores: tiempo ganado o perdido en directo. Energía correcta tras un safety car.",
+              de: "Overlays: neuer Look. Klassenwertung und Relative: Nummer, Marke, Reifen, Energie, frei wählbar. Sektoren: Zeitgewinn oder -verlust live. Energiereichweite stimmt auch nach dem Safety-Car.",
+              it: "Overlay: nuovo stile. Classifica per classe e relativo: numero, marca, gomma, energia, scegli tu. Settori: tempo guadagnato o perso in diretta. Energia residua giusta anche dopo una safety car.",
+              pt: "Overlays: novo estilo. Classificação por classe e relativo: número, marca, pneu, energia, marque o que quiser. Setores: tempo ganho ou perdido ao vivo. Energia certa mesmo após um safety car.",
             },
           },
         ],
@@ -128,6 +128,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           {
             theme: "app",
+            featured: true,
             text: {
               en: "Window: the header replaces the title bar; hold right-click to move it. Updates every 6 h, never during a game. Tools opened with LMU: DisplayMagician, TinyPedal, OBS and others are found.",
               fr: "Fenêtre : l'en-tête remplace la barre Windows ; clic droit maintenu pour la déplacer. Mises à jour toutes les 6 h, jamais en jeu. Outils ouverts avec LMU : DisplayMagician, TinyPedal, OBS… reconnus.",
@@ -219,7 +220,7 @@ export const CHANGELOG: ChangelogEntry[] = [
               en: "Engineer's figures: tyre wear follows what your car really does, one odd lap no longer skews energy, and a rain or slick stop is only advised if it pays off. Uncertain figures are said to be so.",
               fr: "Chiffres de l'ingénieur : l'usure suit ta vraie mesure, un tour à part ne fausse plus l'énergie, et un arrêt pluie ou slicks n'est conseillé que s'il se rembourse. Un chiffre incertain est annoncé.",
               es: "Datos del ingeniero: el desgaste sigue tu medida real, una vuelta rara ya no falsea la energía, y parar por lluvia o slicks solo se aconseja si compensa. Un dato incierto se avisa.",
-              de: "Werte des Ingenieurs: Der Verschleiß folgt deiner echten Messung, eine Ausreißerrunde verfälscht die Energie nicht mehr, und ein Regen- oder Slick-Stopp wird nur geraten, wenn er sich lohnt.",
+              de: "Werte des Ingenieurs: Verschleiß nach deiner Messung, eine Ausreißerrunde verfälscht die Energie nicht mehr, Regen- oder Slick-Stopp nur, wenn er sich lohnt. Unsichere Werte werden so genannt.",
               it: "Dati dell'ingegnere: l'usura segue la tua misura reale, un giro anomalo non falsa più l'energia, e la sosta per pioggia o slick è consigliata solo se conviene. Un dato incerto è segnalato.",
               pt: "Dados do engenheiro: o desgaste segue sua medida real, uma volta atípica não distorce mais a energia, e parar por chuva ou slicks só é aconselhado se compensar. Dado incerto é avisado.",
             },
@@ -230,15 +231,15 @@ export const CHANGELOG: ChangelogEntry[] = [
               en: "Radio: an alert cut by your question, or an answer cut by the spotter, is repeated. “You can talk again” switches the voice back on, and the last lap of a timed race is announced.",
               fr: "Radio : une alerte coupée par ta question, ou une réponse coupée par le spotter, est redite. « Tu peux reparler » rallume la voix, et le dernier tour d'une course au temps est annoncé.",
               es: "Radio: una alerta cortada por tu pregunta, o una respuesta cortada por el spotter, se repite. «Ya puedes hablar» reactiva la voz, y se anuncia la última vuelta de una carrera por tiempo.",
-              de: "Funk: Eine von deiner Frage unterbrochene Warnung oder eine vom Spotter unterbrochene Antwort wird wiederholt. Die Stimme lässt sich per Sprache wieder einschalten, die letzte Runde wird gemeldet.",
-              it: "Radio: un avviso interrotto dalla tua domanda, o una risposta interrotta dallo spotter, viene ripetuto. La voce si riattiva a voce, e l'ultimo giro di una gara a tempo è annunciato.",
-              pt: "Rádio: um alerta cortado pela sua pergunta, ou uma resposta cortada pelo spotter, é repetido. A voz pode ser religada por voz, e a última volta de uma prova por tempo é anunciada.",
+              de: "Funk: Eine unterbrochene Warnung oder Antwort wird wiederholt. „Du kannst wieder reden“ schaltet die Stimme ein, und die letzte Runde eines Zeitrennens wird angesagt.",
+              it: "Radio: un avviso interrotto dalla tua domanda, o una risposta interrotta dallo spotter, viene ripetuto. «Puoi riparlare» riattiva la voce, e l'ultimo giro di una gara a tempo è annunciato.",
+              pt: "Rádio: um alerta cortado pela sua pergunta, ou uma resposta cortada pelo spotter, é repetido. «Pode voltar a falar» religa a voz, e a última volta de uma prova por tempo é anunciada.",
             },
           },
           {
             theme: "sessions",
             text: {
-              en: "Sessions: races driven with the app closed appear at launch, the gap to the leader is right even after an untimed lap, and a missing start fuel is never made up. History is read again once.",
+              en: "Sessions: races driven with the app closed appear at launch, the gap to the leader is right even after an untimed lap, and a missing start fuel is never made up.",
               fr: "Sessions : les courses roulées app fermée sont là dès le lancement, l'écart au leader est juste même après un tour sans chrono, et un carburant de départ absent n'est plus inventé.",
               es: "Sesiones: las carreras corridas con la app cerrada aparecen al abrirla, la diferencia con el líder es correcta incluso tras una vuelta sin tiempo, y el combustible inicial no se inventa.",
               de: "Sessions: Rennen bei geschlossener App erscheinen beim Start, der Abstand zum Führenden stimmt auch nach einer Runde ohne Zeit, und fehlender Startkraftstoff wird nicht erfunden.",
@@ -260,12 +261,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "Pit orders: “remove 10 litres” removes, “leave the tyres” is respected, “cancel everything” cancels, “and change the tyres” adds to the order. “When do I come in?” is a question.",
-              fr: "Ordres au stand : « enlève 10 litres » retire, « change pas les pneus » est respecté, « annule tout » annule, « et change les pneus » complète l'ordre. « Je rentre quand » est une question.",
-              es: "Órdenes de boxes: «quita 10 litros» resta, «no cambies las ruedas» se respeta, «cancela todo» cancela, «y cambia las ruedas» completa la orden. «¿Cuándo entro?» es una pregunta.",
-              de: "Boxenbefehle: „10 Liter weniger“ zieht ab, „Reifen nicht wechseln“ gilt, „brich ab“ bricht ab, „und wechsle die Reifen“ ergänzt den Befehl. „Wann komme ich rein?“ ist eine Frage.",
-              it: "Ordini ai box: «togli 10 litri» toglie, «non cambiare le gomme» è rispettato, «annulla tutto» annulla, «e cambia le gomme» completa l'ordine. «Quando rientro?» è una domanda.",
-              pt: "Ordens de box: “tira 10 litros” tira, “não troca os pneus” é respeitado, “cancela tudo” cancela, “e troca os pneus” completa a ordem. “Quando eu entro?” é uma pergunta.",
+              en: "Pit orders: “remove 10 litres” removes, “no, 35” corrects the amount, “leave the tyres” is respected, “cancel everything” cancels. “When do I come in?” and “shall we change tyres?” are questions.",
+              fr: "Ordres au stand : « enlève 10 litres » retire, « non, 35 » corrige la quantité, « change pas les pneus » est respecté, « annule tout » annule. « On change les pneus ? » est une question.",
+              es: "Órdenes en boxes: «quita 10 litros» quita, «no, 35» corrige la cantidad, «no cambies los neumáticos» se respeta, «anula todo» anula. «¿Cuándo entro?» es una pregunta, no una orden.",
+              de: "Boxenbefehle: „10 Liter weniger“ zieht ab, „nein, 35“ korrigiert die Menge, „Reifen nicht wechseln“ gilt, „alles abbrechen“ bricht ab. „Wann komme ich rein?“ ist eine Frage, kein Befehl.",
+              it: "Ordini ai box: «togli 10 litri» toglie, «no, 35» corregge la quantità, «non cambiare le gomme» è rispettato, «annulla tutto» annulla. «Quando rientro?» è una domanda, non un ordine.",
+              pt: "Ordens no box: «tira 10 litros» tira, «não, 35» corrige a quantidade, «não troca os pneus» é respeitado, «cancela tudo» cancela. «Quando eu paro?» é uma pergunta, não uma ordem.",
             },
           },
           {
@@ -293,12 +294,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: setup explains everything, costs included. Usage day by day: tokens, cost, free requests left. Made-up figures and corners removed. Free: Groq recommended. Ollama starts in one click.",
-              fr: "Coach IA : l'activation explique tout, coût compris. Utilisation par jour : tokens, coût, reste gratuit. Chiffres et virages inventés retirés. Gratuit : Groq conseillé. Ollama se lance d'un clic.",
-              es: "Coach IA: la activación lo explica todo, coste incluido. Uso diario: tokens, coste, gratis restante. Sin cifras ni curvas inventadas. Gratis: Groq recomendado. Ollama se abre con un clic.",
-              de: "KI-Coach: Die Aktivierung erklärt alles, auch die Kosten. Nutzung pro Tag: Tokens, Kosten, freie Anfragen. Erfundene Zahlen und Kurven entfallen. Gratis: Groq empfohlen. Ollama startet per Klick.",
-              it: "Coach IA: l'attivazione spiega tutto, costo compreso. Utilizzo al giorno: token, costo, richieste gratis rimaste. Via cifre e curve inventate. Gratis: Groq consigliato. Ollama si avvia con un clic.",
-              pt: "Coach IA: a ativação explica tudo, custo incluído. Uso por dia: tokens, custo, pedidos grátis restantes. Sem números nem curvas inventados. Grátis: Groq recomendado. Ollama abre num clique.",
+              en: "AI Coach: setup explains everything, costs included. Usage day by day: tokens, cost, free requests left. Made-up figures removed, correct ones kept, in °F and mph too. Free: Groq recommended.",
+              fr: "Coach IA : l'activation explique tout, coût compris. Utilisation par jour : tokens, coût, reste gratuit. Chiffres inventés retirés, les justes gardés, aussi en °F et en mph. Gratuit : Groq conseillé.",
+              es: "Coach IA: la activación lo explica todo, coste incluido. Uso por día: tokens, coste, gratis restante. Cifras inventadas eliminadas, las correctas se quedan, también en °F y mph. Gratis: Groq.",
+              de: "KI-Coach: Die Einrichtung erklärt alles, Kosten inklusive. Nutzung pro Tag: Tokens, Kosten, freier Rest. Erfundene Zahlen entfernt, richtige bleiben, auch in °F und mph. Gratis: Groq empfohlen.",
+              it: "Coach IA: l'attivazione spiega tutto, costi compresi. Uso per giorno: token, costo, richieste gratis rimaste. Cifre inventate tolte, quelle giuste restano, anche in °F e mph. Gratis: Groq.",
+              pt: "Coach IA: a ativação explica tudo, custo incluído. Uso por dia: tokens, custo, saldo grátis. Números inventados removidos, os certos ficam, também em °F e mph. Grátis: Groq recomendado.",
             },
           },
           {
@@ -326,7 +327,7 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "voice",
             text: {
-              en: "“Stop telling me about stopped cars” mutes only that, in practice and qualifying. “Speak slower” slows the voice, not the calls. Predicted finish: stops to come included.",
+              en: "“Stop telling me about stopped cars” mutes only that, in practice and qualifying. “Speak slower” slows the voice. Predicted finish: stops to come included.",
               fr: "« Ne me parle plus des voitures arrêtées » ne coupe que ça, en essais et en qualif. « Parle moins vite » ralentit la voix. Place finale estimée : arrêts à venir compris.",
               es: "«No me hables de los coches parados» calla solo eso, en entrenamientos y clasificación. «Habla más despacio» frena la voz. Puesto final previsto: con las paradas que faltan.",
               de: "„Keine Ansagen über stehende Autos“ schaltet nur das ab, in Training und Qualifying. „Sprich langsamer“ bremst die Stimme. Erwarteter Zielplatz: mit kommenden Stopps.",

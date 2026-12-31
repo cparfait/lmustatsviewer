@@ -57,12 +57,24 @@ const lng = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
 const plain = (s: string) => latinize(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const WORD = /[\p{L}\p{M}]+/gu;
 
+/** Mots de deux lettres courants dans les langues de l'app (texte sans accents, russe en lettres latines). */
+const COMMON_2 = new Set(
+  (
+    "ai as au ca ce de du en es et eu il je la le ma me ne ni on or ou sa se si ta te tu un va vu " +
+    "am an at be by do go he hi if in is it my no of oh ok so to up us we " +
+    "al da di el ha he lo mi os su tu ya yo da ab er im ob um wo zu ci fa ho io mo po re tre va ve vi " +
+    "ao as das do em eu na no pe so ti um by co do ja ku my na od po sa ta to we za ze " +
+    "af al ja je nu of om op te uw ze da ee ey ih my na ne ni no nu ob on ot po so ty ya"
+  ).split(" "),
+);
+
 /**
- * Remplace chaque mot d'un nom de pilote (3 lettres au moins). Sans tenir compte des accents, que
+ * Remplace chaque mot d'un nom de pilote. Deux lettres (« Bo », « Xu », « Li ») : seulement si ce
+ * n'est ni une particule (« de », « la ») ni un mot courant de la radio. Sans tenir compte des accents, que
  * la dictée n'écrit pas toujours : `nameHider` (extraits de séance) lit les noms écrits par le jeu.
  */
 export function maskNames(text: string, names: readonly string[]): string {
-  const known = new Set(names.flatMap((n) => (n.match(WORD) ?? []).filter((w) => w.length >= 3).map(plain)));
+  const known = new Set(names.flatMap((n) => (n.match(WORD) ?? []).map(plain).filter((w) => w.length >= 3 || (w.length === 2 && !COMMON_2.has(w)))));
   if (!known.size) return text;
   const out = text.replace(WORD, (w) => (known.has(plain(w)) ? NAME_MASK : w));
   // Prénom et nom à la suite : un seul repère.

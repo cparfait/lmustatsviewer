@@ -3,6 +3,34 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-31 (corrections de l'audit) — Tous les défauts du rapport corrigés
+
+- 📋 Cris : « corrige tout ».
+- ✅ **Calculs** (C-1 à C-6) : l'overlay Carburant écarte les tours neutralisés, comme l'ingénieur (`overlayEnergy.ts`, `neutralised.ts`). Un premier arrêt atypique ne devient plus la perte au stand. Places par cause : une voiture partie se juge sur la piste, pas sur son statut. Écart au leader au dernier tour : heure d'arrivée. `INDEX_LOGIC_VERSION` « 4 » : historique relu une fois.
+- ✅ **Ingénieur** (R-1, R-3 à R-11) : le russe a une réponse. Un ordre au stand relu se corrige (« non, 35 », « 35 en fait »), se complète (« rajoute 10 litres ») et s'annule quel que soit le ton (`orderAmend.ts`). « On change les pneus ? » et « ouverts ou pas ? » sont des questions. Un constat ne coupe plus un sujet.
+- ✅ **Coach IA** (A-1 à A-12) : rangs reconnus, pluie refusée par temps sec, contrôle juste en °F et en mph, Haiku en tête chez Claude (D-131), message clair si la question est trop longue, limites gratuites traduites.
+- ✅ **Voix** (V-2 à V-13) : nombres jamais coupés, « 1 seconde, 4 », génitif russe et polonais, Nina au féminin partout, sans toucher aux mots du pilote. Micro absent : dit à l'écran et à la radio.
+- ✅ **Affichage et textes** (U-1 à U-12) : clic droit laissé au Studio 3D, déplacement juste entre deux écrans, ligne « Fenêtre » montrée à la mise à jour, « Traduire » pour les langues sans notes, français au tutoiement (sauf la page Classements 🔒), overlays à 12 px.
+- ✅ `RELEASE.md` §A.6 : date et `dev` du changelog, serveur avant l'app. Serveur : compteur des phrases non comprises plafonné par envoi.
+- ✅ Contrôles : app 41 975 tests, 0 échec ; serveur 133 ; typage 0 erreur ; lint 24 avertissements, comme avant ; interface compilée. Rust non modifié. Réponses comparées à `b13f4a1` : 87 084 essais, 10 changées, toutes par R-6 (constats qui coupaient la radio). Six anciens tests changent exprès : relais avec un tour de marge (3), ordre et prix des modèles Claude (2), « add 20, no 30 » (1).
+- ✅ Vu dans un navigateur : fenêtre des nouveautés, overlays Classement et Relatif dans les 10 langues.
+- ⚠️ Écarts avec le rapport : §10.
+- ⏳ Rien essayé en jeu ni dans l'app, aucune voix écoutée. Paquets de phrases de Nina à régénérer.
+
+**Prochaine étape** : essais de `VALIDATION-EN-JEU.md` (31 décembre), puis publication (rapport §8).
+
+### 2026-12-31 (audit) — Audit fonctionnel avant la 1.2.2
+
+- 📋 Cris : « fais un audit fonctionnel pour vérifier tout : calculs, ingénieur, IA, voix, affichage, texte […] et ce qu'il faut améliorer avant de sortir la nouvelle version ».
+- ✅ Rapport : [`docs/audits/AUDIT-2026-12-31.md`](docs/audits/AUDIT-2026-12-31.md). Lecture seule, aucun code modifié.
+- ✅ Tests : app 41 802, Rust 539, serveur 133, 0 échec. Typage et lint sans erreur. 79 752 questions à la voix comparées à `05d397c` : aucune réponse changée.
+- ✅ Les 27 widgets d'overlay affichés dans les 10 langues : aucun texte coupé.
+- 🔴 Aucune question dictée en russe n'a de réponse (R-1) ; overlay Carburant : autonomie en énergie doublée après une neutralisation (C-1). Tous deux déjà dans la 1.2.1.
+- 🟠 Ordres au stand corrigés à la voix mal pris (R-3, R-4, R-7) ; perte au stand faussée par un premier arrêt atypique (C-3) ; phrases justes du Coach retirées (A-1) ; Claude Opus choisi d'office (A-5) ; clic droit dans le Studio 3D (U-2).
+- ⏳ Rien essayé en jeu, aucune voix écoutée, aucune vraie IA appelée. `cargo audit` pas fait (outil non installé).
+
+**Prochaine étape** : corriger la liste « À corriger avant la sortie » du rapport (§1), puis essais en jeu et publication (§8).
+
 ### 2026-12-31 (réponses de l'ingénieur) — Textes plus naturels dans les 10 langues
 
 - ✅ Textes et consigne des réponses du Coach IA revus ; température réglable par appel (Ollama seulement). Notes gardées hors du dépôt (`docs/prive/`).

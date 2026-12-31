@@ -18,6 +18,10 @@ const LEAD: Record<string, string> = {
   pl: "(?:i |a |powiedz )?",
   nl: "(?:en |zeg )?",
 };
+/** « … ou pas ? », « … ouverts ou fermés ? » : la même question. Pas après un ordre. */
+const OR_NOT =
+  "(?: (?:ou|or|o|oder|ili|czy|of) (?:pas|non|not|no|nicht|nein|nao|net|nie|niet|ouverte?s?|fermee?s?|open|closed|abiert[oa]s?|cerrad[oa]s?|offen|zu|geschlossen|apert[oaie]|chius[oaie]|abert[oa]s?|fechad[oa]s?|otkryt[oy]?|zakryt[oy]?|otwart[aey]|zamkniet[aey]|dicht|gesloten))?";
+const ORDERS: ReadonlySet<QuickIntent> = new Set(["stayOut", "pitTyresNone"]);
 const TAIL = "(?: (?:s il te plait|please|por favor|bitte|per favore|pozhaluysta|prosze|alsjeblieft))?";
 
 const L: Record<string, [QuickIntent, string][]> = {
@@ -29,7 +33,7 @@ const L: Record<string, [QuickIntent, string][]> = {
     ["fuel", "(?:(?:est ce que )?(?:je peux|on peut|je vais|on va|je pourrai|ca va) )(?:tenir|aller|finir)(?: comme ca)? (?:jusqu a la fin|jusqu au bout|jusqu a l arrivee|jusqu au drapeau)|(?:je|on|ca) (?:tiens|tient|vais|va) (?:jusqu a la fin|jusqu au bout|jusqu a l arrivee)"],
     ["pitsOpen", "(?:est ce que )?(?:les stands|la voie des stands|la pit ?lane|les pits)(?: ils| elle)? (?:sont|est)(?: ils| elle)?(?: deja| encore)? (?:ouverte?s?|fermee?s?)|(?:stands|pit ?lane) (?:ouverte?s?|fermee?s?)"],
     ["stayOut", "(?:annule|oublie|laisse tomber|on annule|j annule) (?:l |mon |notre |cet |le |ce )?(?:arret|arret prevu|pit ?stop|passage aux stands)"],
-    ["pitTyresNone", "(?:juste|que|seulement|uniquement|mets juste|fais juste|on fait juste) (?:de |du |l |le |d )?(?:essence|carburant|plein|energie)|(?:de l |du )(?:essence|carburant) (?:seulement|uniquement|c est tout)|(?:decoche|enleve la coche des) (?:les |tous les )?pneus"],
+    ["pitTyresNone", "(?:juste|que|seulement|uniquement|mets juste|fais juste|on fait juste) (?:de l |de |du |l |le |d )?(?:essence|carburant|plein|energie)|(?:de l |du )(?:essence|carburant) (?:seulement|uniquement|c est tout)|(?:decoche|enleve la coche des) (?:les |tous les )?pneus"],
     ["carInfo", "(?:la |le )?(?:numero )?(\\d{1,3}) (?:est|elle est|il est) (?:a combien(?: de moi| de nous)?|ou|loin)|(?:a combien|ou) est (?:la |le )?(?:numero )?(\\d{1,3})"],
   ],
   en: [
@@ -78,12 +82,12 @@ const L: Record<string, [QuickIntent, string][]> = {
   ],
   pt: [
     ["classLeader", "(?:qual e |qual )?(?:a |minha |a minha )?(?:diferenca|distancia|desvantagem) (?:para|pro|pra|ao|do|com) (?:o )?(?:lider|primeiro)|a quanto (?:esta|ta) o (?:lider|primeiro)"],
-    ["pitLoss", "quanto(?: tempo)?(?: que)? (?:eu |a gente )?(?:perco|perde|vou perder|custa) (?:nos?|em uma|numa|com a|uma|a|se eu) (?:box|boxes|pit|pits|pit ?stop|parada|parar)"],
+    ["pitLoss", "quanto(?: tempo)?(?: que)? (?:eu |a gente )?(?:perco|perde|vou perder|custa) (?:nas?|nos?|em uma|numa|com a|uma|a|se eu) (?:box|boxes|pit|pits|pit ?stop|parada|paragem|parar)"],
     ["remaining", "(?:e|esta e|essa e|estamos na) (?:a |minha )?ultima volta"],
     ["pitWindow", "(?:qual e|qual|me diz|me lembra) (?:a |nossa |a nossa )?estrategia|(?:a )?estrategia"],
     ["fuel", "(?:da (?:para|pra) (?:ir|chegar|aguentar)|consigo (?:ir|chegar)|eu chego|chego|aguento|a gente chega) (?:ate o (?:fim|final)|no final|na chegada|ate a chegada)"],
     ["pitsOpen", "(?:os boxes|o box|o pit ?lane|os pits) (?:estao|esta|tao|ta) (?:abertos?|fechados?)|(?:estao|esta|tao|ta) (?:abertos?|fechados?) (?:os boxes|o box|o pit ?lane)"],
-    ["stayOut", "(?:cancela|esquece|anula) (?:a |minha |essa )?parada(?: prevista)?"],
+    ["stayOut", "(?:cancela|esquece|anula) (?:a |minha |essa )?(?:parada|paragem)(?: prevista)?"],
     ["pitTyresNone", "(?:so|somente|apenas) (?:o |a )?(?:combustivel|gasolina|energia)|desmarca (?:os )?pneus"],
     ["carInfo", "a quanto (?:esta|ta) (?:o |a )?(?:numero )?(\\d{1,3})|(?:o |a )?(\\d{1,3}) (?:esta|ta) a quanto"],
   ],
@@ -127,7 +131,7 @@ function lexFor(lang: string): [QuickIntent, RegExp][] {
   let rx = RX.get(key);
   if (!rx) {
     // Le routeur écrit « un arrêt » « 1 arret ».
-    rx = L[key].map(([id, src]) => [id, new RegExp(`^${LEAD[key]}(?:${src.replace(/\b(un|una|uma|ein|een|a)\b(?= )/g, "(?:$1|1)")})${TAIL}$`)]);
+    rx = L[key].map(([id, src]) => [id, new RegExp(`^${LEAD[key]}(?:${src.replace(/\b(un|una|uma|ein|een|a)\b(?= )/g, "(?:$1|1)")})${ORDERS.has(id) ? "" : OR_NOT}${TAIL}$`)]);
     RX.set(key, rx);
   }
   return rx;

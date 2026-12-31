@@ -31,7 +31,7 @@ export function rowColumns(data: LiveData, cars: LiveStanding[], content: Record
 
 /** Largeur des colonnes cochées : fixe, pour que le widget ne bouge pas en course. */
 export function columnsWidth(content: Record<string, boolean>): number {
-  return (content.compound !== false ? 28 : 0) + (content.energy !== false ? 44 : 0);
+  return (content.compound !== false ? 28 : 0) + (content.energy !== false ? 47 : 0);
 }
 
 /** Couleur de classe à poser en `--ov-c` ; blanc cassé si les couleurs sont coupées. */

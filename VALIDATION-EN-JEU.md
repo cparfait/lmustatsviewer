@@ -12,6 +12,19 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 31 décembre : corrections de l'audit
+
+- [ ] En russe, une question à la voix (« сколько топлива? ») : réponse.
+- [ ] Overlay Carburant, voiture à énergie virtuelle : après un safety car, les tours restants ne doublent pas et disent comme l'ingénieur.
+- [ ] « Mets 30 litres », puis « non, 35 », puis « oui » : 35 au menu.
+- [ ] « Mets 40 litres et change les pneus », puis « rajoute 10 litres », puis « oui » : 50 litres et les pneus.
+- [ ] « Les stands sont ouverts ou pas ? » : ouverts ou fermés, pas un conseil d'arrêt.
+- [ ] Après une course : l'écart au leader au dernier tour est celui du classement ; les places perdues ou gagnées tombent juste.
+- [ ] Clic droit maintenu : la fenêtre suit, aussi d'un écran à l'autre si leur échelle diffère. Dans le Studio 3D, seule la caméra bouge.
+- [ ] Sans micro branché, appui sur le bouton de parole : un message et une phrase le disent.
+- [ ] Nina en polonais et en italien : elle parle d'elle au féminin.
+- [ ] Coach IA en unités impériales : l'analyse des réglages garde ses chiffres en °F et en mph.
+
 ## 30 décembre : fin des corrections de l'audit
 
 - [ ] « Mets 20 litres », puis « et change les pneus », puis « oui » : les deux au menu.

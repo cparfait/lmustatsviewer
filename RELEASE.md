@@ -264,7 +264,7 @@ utilisateurs voient la mise à jour au prochain lancement. Rien à héberger à 
   - **ApexPoints** : nouveaux circuits ou fiches corrigées (ne jamais régénérer
     `braking-guide-data.ts` à l'aveugle) ;
   - **awesome-free-llm-apis** : fournisseurs retirés ou ajoutés, et modèles de repli de
-    `providers/free.ts` encore au catalogue (appel réel sans clé pour OVHcloud, Kilo, LLM7).
+    `providers/free.ts` encore au catalogue (`npm run ai:bench` ; OVHcloud et LLM7 ne sont plus proposés, D-126).
 - [ ] **IA payantes revues** (demande de Cris, 2026-12-30 : elles évoluent vite, à **chaque** mise à jour) :
   `npm run ai:bench -- paid` (sans clé, gratuit). Puis, avec les pages officielles des éditeurs :
   - **modèle retiré ou bientôt retiré** : le remplacer dans `fallbackModels` (`providers/`), et dans
@@ -277,6 +277,10 @@ utilisateurs voient la mise à jour au prochain lancement. Rien à héberger à 
   - **nouveau modèle** utile au coach : mesurer coût et justesse avant de le conseiller ;
   - remettre `PAID_CHECKED` à la date du jour et noter le résultat dans `SUIVI-JOURNAL.md`.
 - [ ] `version.json` bumpé (SemVer).
+- [ ] **Entrée de la version dans `src/lib/changelog.ts`** : `date` au jour de la publication et `dev: true`
+  retiré (il marque une version en préparation).
+- [ ] **Serveur communautaire déployé avant l'app** (D-116) quand la version y touche (migrations en attente,
+  nouvelles routes) : `community\scripts\deploy.cmd --smoke`.
 - [ ] Commit + `git tag vX.Y.Z` + `git push` du commit **et** du tag.
 - [ ] Workflow *Release* vert (Actions).
 - [ ] Release **brouillon** vérifiée : présence de l'`.exe` **et** de `latest.json`.

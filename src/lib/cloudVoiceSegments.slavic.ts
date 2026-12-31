@@ -10,7 +10,7 @@
  */
 
 import type { NumForm } from "@/lib/cloudVoiceSegments";
-import { agreeCounts } from "@/lib/slavicAgreement";
+import { agreeCounts, GENITIVE } from "@/lib/slavicAgreement";
 import { ttsWords } from "@/lib/ttsWords";
 
 const RU_U = [
@@ -114,6 +114,12 @@ function agreed(prev: string, num: string, next: string, lang: "ru" | "pl"): str
 /** Numéro de virage (« В повороте 2 машина… ») : une étiquette, le nom qui suit n'est pas compté. */
 const LABEL_BEFORE = /(?:поворот[а-я]*|zakręt[a-z]*|zakręcie)\s+$/i;
 
+/** « из 40 », « z 5 » : génitif même sans nom compté derrière. « niż 5 » garde le nominatif. */
+const genitiveBefore = (prev: string, lang: "ru" | "pl") => {
+  const word = /(\p{L}+)\s+$/u.exec(prev)?.[1].toLowerCase();
+  return !!word && word !== "niż" && GENITIVE[lang].includes(word);
+};
+
 /**
  * Accord d'un nombre et du texte fixe qui le suit dans un gabarit : « осталось {{n}}
  * кругов » avec 3 → « три », « круга » ; « около {{n}} кругов » avec 2 → « двух »,
@@ -132,8 +138,9 @@ export function slavicAgree(
   const gender = form(text);
   // Génitif : après la préposition, 2 et 5 prennent la même forme du nom, pas sans elle.
   const genitive =
-    agreed(prev, "2", spelled, lang) === agreed(prev, "5", spelled, lang) &&
-    agreed("", "2", spelled, lang) !== agreed("", "5", spelled, lang);
+    (genitiveBefore(prev, lang) && !spelled.startsWith(` ${ttsWords(lang).decimal} `)) ||
+    (agreed(prev, "2", spelled, lang) === agreed(prev, "5", spelled, lang) &&
+      agreed("", "2", spelled, lang) !== agreed("", "5", spelled, lang));
   return { next: text, form: !genitive ? gender : isFem(gender) ? "genFem" : "gen" };
 }
 

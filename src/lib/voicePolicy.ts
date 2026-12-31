@@ -4,6 +4,8 @@
  * pilote, quand réclamer une voix à télécharger.
  */
 
+import { latinize } from "@/lib/latinize";
+
 /**
  * Le micro permanent (moteur natif) ne s'ouvre que pour une fonction vocale
  * active : annonces vocales allumées (interrupteur global de l'ingénieur et du
@@ -88,10 +90,14 @@ const PHANTOMS = [
   "vielen dank furs zuschauen", "danke furs zuschauen", "untertitel",
   "grazie per la visione", "iscriviti", "sottotitoli",
   "obrigado por assistir", "inscreva se", "legendas",
+  ...["спасибо за просмотр", "продолжение следует", "субтитры", "подписывайтесь"].map(latinize),
+  "dziekuje za ogladanie", "dziekuje za uwage", "napisy",
+  "bedankt voor het kijken", "ondertiteling",
 ];
 
+/** Le cyrillique passe en lettres latines : effacé, il faisait jeter toute phrase en russe. */
 function plain(s: string): string {
-  return s
+  return latinize(s)
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

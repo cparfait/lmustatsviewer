@@ -7,6 +7,7 @@
 
 import { useEffect, useReducer } from "react";
 import { useTranslation } from "react-i18next";
+import { quoted } from "@/lib/quotes";
 import { Radio, RotateCcw, ThumbsUp, ThumbsDown, Clock, XCircle, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
@@ -36,7 +37,7 @@ async function revealExcerpt(path: string): Promise<void> {
 }
 
 export function RadioReviewModal({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => radioLog.subscribe(refresh), []);
@@ -121,7 +122,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
                   <ul className="space-y-1 max-h-48 overflow-y-auto">
                     {mine.flagged.slice(-8).reverse().map(({ u, flags }) => (
                       <li key={u.at} className="text-xs">
-                        <span className="text-foreground">« {u.text} »</span>{" "}
+                        <span className="text-foreground">{quoted(u.text, i18n.language)}</span>{" "}
                         <span className="text-amber-400">{flags.map((f) => t(`live.rrFlag_${f}`)).join(", ")}</span>
                       </li>
                     ))}

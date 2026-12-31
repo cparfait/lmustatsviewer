@@ -57,7 +57,7 @@ import { buildTrackKnowledgeText } from "@/lib/ai/knowledge/track-knowledge";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
 import { exportLinks, importLinks, keptLapLinks, type LapLinks } from "@/lib/ai/lapLinks";
 import { deleteChat, loadChats, newChatId, purgeChats, saveChat, type SavedChat } from "@/lib/ai/chatHistory";
-import { confirmDialog } from "@/stores/dialogs";
+import { confirmDialog, toastError } from "@/stores/dialogs";
 import { registerCoachDictation } from "@/lib/coachDictation";
 import { splitCharts, type CoachChart as CoachChartSpec } from "@/lib/ai/coachCharts";
 import { toUnit, unitName } from "@/lib/units";
@@ -98,6 +98,7 @@ import { LIVE_DATA_HEADER, LIVE_DATA_MISSING, dropOldLiveData } from "@/lib/ai/l
 import { buildContactDossiersText } from "@/lib/contactDossier";
 import { eventsForSession } from "@/lib/liveEvents";
 import { loadEvents, useEventsStore } from "@/lib/useLiveEvents";
+import { radioLine } from "@/lib/engineer/ask";
 import { announceAnswer, cancelSpeech, speak } from "@/lib/voice";
 import { stripMarkdown } from "@/lib/ai/stripMarkdown";
 import { writtenDriverName } from "@/lib/driverName";
@@ -652,7 +653,7 @@ export function CoachPanel({
         model: aiModel,
         apiKey: aiApiKey,
         lang: i18n.language,
-        history: sent.map(({ role, content }) => ({ role, content })),
+        history: sent.filter((m) => m.content.trim()).map(({ role, content }) => ({ role, content })),
         maxTokens,
         systemOverride: aiSystemPrompt,
         driverName,
@@ -707,6 +708,8 @@ export function CoachPanel({
     abandonTurn();
     cancelSpeech();
     setBusy(false);
+    // Arrêtée avant le premier mot : pas de réponse vide dans le fil.
+    setThread((th) => (th.at(-1)?.role === "assistant" && !th.at(-1)?.content.trim() ? th.slice(0, -1) : th));
   };
 
   /** Démarre une nouvelle analyse (réinitialise le fil). */
@@ -899,6 +902,7 @@ export function CoachPanel({
       setRecording(true);
     } catch {
       setRecording(false);
+      toastError(radioLine(t, "coach.voiceMicMuted"));
     }
   };
 

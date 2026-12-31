@@ -53,7 +53,7 @@ function cost(): void {
   ok(Math.abs(tokensCost("mistral-5-flash", "mistral", 1e6, 0, night)! - 0.21) < 1e-9, "Mistral en direct : 2,5 fois le prix d'OpenRouter");
   const flash = (iso: string) => tokensCost("deepseek-flash", "deepseek", 1e6, 0, new Date(iso));
   eq([flash("2026-12-30T02:00:00Z"), flash("2026-12-30T12:00:00Z"), flash("2027-01-02T02:00:00Z")], [0.3, 0.15, 0.15], "DeepSeek : double en heures pleines, pas le samedi");
-  eq(tokensCost("claude-opus-5-6", "anthropic", 1000, 10), null, "modèle sans prix connu : aucun montant");
+  eq(tokensCost("claude-opus-4-1", "anthropic", 1000, 10), null, "modèle sans prix connu : aucun montant");
 
   const msgs: AIMessage[] = [{ role: "system", content: "a".repeat(290) }, { role: "user", content: "b".repeat(290) }];
   const row = (id: string, model: string, usage: Parameters<typeof callRow>[1], hasKey = true) =>

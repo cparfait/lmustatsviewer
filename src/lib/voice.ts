@@ -63,6 +63,7 @@ import { RADIO_CLASSES } from "@/lib/engineer/text";
 import { spokenSigles, ttsWords } from "@/lib/ttsWords";
 import { agreeCounts } from "@/lib/slavicAgreement";
 import { playerPronunciation } from "@/lib/pronunciation";
+import { localGender } from "@/lib/speaker";
 import { personaVoiceId } from "@/lib/voicePersona";
 import type { BenchEngine, BenchFacts } from "@/lib/cloudVoiceBench";
 
@@ -991,7 +992,7 @@ export function localPronunciation(text: string, lang: string): string {
       s = s.replace(re, (m) => (m[0] === m[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w));
     // « 1 minute 52 » : Piper dit « un minute » ; le chiffre seul devant un nom féminin
     // est écrit en toutes lettres (demande de Cris, 2026-12-11).
-    s = s.replace(/(^|[^\d,.])1 (minute|seconde|heure|place|position|fois)\b/gi, "$1une $2");
+    s = s.replace(/(^|[^\d,.])1 (minute|seconde|heure|place|position|fois)s?\b/gi, "$1une $2");
   }
   return s;
 }
@@ -1009,7 +1010,7 @@ async function synthBuffer(
   urgent = false,
 ): Promise<AudioBuffer | null> {
   let b64: string;
-  const spoken = localPronunciation(text, code);
+  const spoken = localPronunciation(localGender(text, code), code);
   try {
     b64 = await invoke<string>("tts_synthesize", {
       text: spoken,

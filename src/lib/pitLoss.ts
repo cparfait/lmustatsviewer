@@ -55,6 +55,9 @@ export interface PitLaneSample {
   /** Vitesse (km/h) ; `NaN` si la télémétrie manque. */
   speedKmh: number;
   totalLaps: number;
+  /** Pénalités à purger et dégâts (0-100) : un arrêt pour ça n'est pas un arrêt type. Facultatifs. */
+  penalties?: number;
+  damage?: number;
 }
 
 export interface PitLaneMeasure {
@@ -64,6 +67,8 @@ export interface PitLaneMeasure {
   stopped: number;
   /** Perte totale = voie + arrêt (s). */
   total: number;
+  /** Pénalité à purger ou réparation : la voie compte, pas la durée de l'arrêt. */
+  odd?: true;
 }
 
 export type PitLaneEvent =
@@ -77,6 +82,8 @@ export type PitLaneEvent =
 interface Chain {
   laps: number[];
   stopped: number[];
+  /** Arrêts avec pénalité à purger ou réparation (même ordre que `stopped`). */
+  odd: boolean[];
   /** Tours sur piste mouillée ; null avant le premier tour bouclé. */
   wet: boolean | null;
 }
@@ -104,6 +111,13 @@ export function measureChain(laps: number[], stopped: number[], ref: number): Pi
   return stopped.map((s) => ({ lane, stopped: s, total: lane + s }));
 }
 
+/** Dégâts en moins (points) à partir desquels l'arrêt a servi à réparer (comme `stopReason.ts`). */
+const REPAIRED = 5;
+
+/** `measureChain`, arrêts atypiques marqués. */
+const settled = (c: Chain, ref: number): PitLaneMeasure[] | null =>
+  measureChain(c.laps, c.stopped, ref)?.map((m, i) => (c.odd[i] ? { ...m, odd: true as const } : m)) ?? null;
+
 export class PitLaneTracker {
   private last: PitLaneSample | null = null;
   private lapStart = -1;
@@ -119,6 +133,8 @@ export class PitLaneTracker {
   private chain: Chain | null = null;
   private chainBroken = false;
   private inLane = false;
+  /** Dégâts à l'entrée du dernier passage dans la voie. */
+  private entryDamage = 0;
   private pending: Chain[] = [];
 
   reset(): void {
@@ -161,8 +177,10 @@ export class PitLaneTracker {
 
     // ── Voie des stands : arrêts et temps immobile ──
     if (s.inPits && !prev.inPits && !s.inGarage && !prev.inGarage) {
-      this.chain ??= { laps: [], stopped: [], wet: null };
+      this.chain ??= { laps: [], stopped: [], odd: [], wet: null };
       this.chain.stopped.push(0);
+      this.chain.odd.push((s.penalties ?? 0) > 0);
+      this.entryDamage = s.damage ?? 0;
       this.inLane = true;
     } else if (!s.inPits) {
       this.inLane = false;
@@ -172,6 +190,9 @@ export class PitLaneTracker {
     if (this.inLane && this.chain && s.speedKmh < STOPPED_KMH) {
       this.chain.stopped[this.chain.stopped.length - 1] += dt;
     }
+    // Réparation : vue dans la voie ou juste après la sortie.
+    if (this.chain?.odd.length && (s.inPits || prev.inPits) && this.entryDamage - (s.damage ?? this.entryDamage) >= REPAIRED)
+      this.chain.odd[this.chain.odd.length - 1] = true;
     if (s.inPits) this.lapPits = true;
     if (s.inGarage) this.lapGarage = true;
     if (s.caution) this.lapCaution = true;
@@ -218,7 +239,7 @@ export class PitLaneTracker {
       const ref = referenceLap(this.clean);
       const same = this.pending.filter((c) => !!c.wet === this.cleanWet);
       if (ref != null && same.length && !event) {
-        const all = same.flatMap((c) => measureChain(c.laps, c.stopped, ref) ?? []);
+        const all = same.flatMap((c) => settled(c, ref) ?? []);
         this.pending = this.pending.filter((c) => !same.includes(c));
         event = all.length ? { kind: "measured", measures: all, wet: this.cleanWet } : { kind: "skipped", garage: false };
       }
@@ -238,7 +259,7 @@ export class PitLaneTracker {
       if (this.pending.length > MAX_PENDING) this.pending.shift();
       return { kind: "pending" };
     }
-    const m = measureChain(c.laps, c.stopped, ref);
+    const m = settled(c, ref);
     return m ? { kind: "measured", measures: m, wet: !!c.wet } : { kind: "skipped", garage: false };
   }
 }

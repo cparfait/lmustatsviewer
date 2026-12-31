@@ -7,7 +7,8 @@ import { converts, fmtUnit, unitNum } from "@/lib/units";
 import { Panel } from "@/components/overlay/ui";
 import { wheelLabels } from "@/components/overlay/format";
 import type { LiveData, LiveWheel } from "@/lib/api";
-import { EMPTY_LAP_RATE, ratePerLap, stepLapRate, type LapRateState } from "@/lib/overlayCalc";
+import { neutralisedNow } from "@/lib/engineer/neutralised";
+import { EMPTY_LAP_RATE, LapQuality, ratePerLap, stepLapRate, type LapRateState } from "@/lib/overlayCalc";
 import { compoundColor, compoundTypeLetter, tyreTempColor } from "@/lib/overlayExtras";
 import type { WidgetProps } from "./types";
 import { SEMANTIC } from "@/components/overlay/look";
@@ -16,6 +17,7 @@ const KPA_PER_PSI = 6.894757;
 
 /** Usure par tour, par roue — partagé par la fenêtre (survit au masquage). */
 let wearKey = "";
+let wearLap = new LapQuality();
 let wearState: LapRateState[] = [EMPTY_LAP_RATE, EMPTY_LAP_RATE, EMPTY_LAP_RATE, EMPTY_LAP_RATE];
 
 function wearRates(data: LiveData): (number | null)[] {
@@ -27,9 +29,12 @@ function wearRates(data: LiveData): (number | null)[] {
   const key = `${sc.track}|${sc.session}`;
   if (key !== wearKey) {
     wearKey = key;
+    wearLap = new LapQuality();
     wearState = [EMPTY_LAP_RATE, EMPTY_LAP_RATE, EMPTY_LAP_RATE, EMPTY_LAP_RATE];
   }
-  wearState = wearState.map((st, i) => stepLapRate(st, p.total_laps, w[i].wear));
+  const done = wearLap.update(p.total_laps, neutralisedNow(data), data.standings.find((s) => s.is_player)?.in_pits ?? false);
+  const slow = !!done && (done.neutral || done.pitted);
+  wearState = wearState.map((st, i) => stepLapRate(st, p.total_laps, w[i].wear, 4, slow));
   return wearState.map(ratePerLap);
 }
 

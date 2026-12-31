@@ -22,6 +22,7 @@ import i18n, { i18nReady } from "@/i18n";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
 import { isFixedPhrase } from "@/lib/cloudVoicePrep";
 import { localPronunciation, setCloudSegmentSource } from "@/lib/voice";
+import { feminine } from "@/lib/speaker";
 import { segmentTemplatesAllUnits } from "@/lib/voiceMessages";
 
 /** Version du format du manifeste. */
@@ -146,7 +147,9 @@ async function main() {
     }
     const t = i18n.getFixedT(d.locale) as unknown as (k: string, o: { lng: string }) => string;
     const live = i18n.getResourceBundle(d.locale, "translation")?.live as Record<string, unknown> | undefined;
-    const texts = buildPrepList(d.locale, t, live, []).phrases.filter(isFixedPhrase);
+    // L'app accorde les phrases de Nina avant de les dire : la clé du paquet est celle du texte accordé.
+    const said = (s: string) => (d.voice.endsWith("-nina") ? feminine(s, d.locale) : s);
+    const texts = [...new Set(buildPrepList(d.locale, t, live, []).phrases.filter(isFixedPhrase).map(said))];
     const dir = join(a.out, d.voice);
     const tmp = join(a.out, `.wav-${d.voice}`);
     mkdirSync(dir, { recursive: true });

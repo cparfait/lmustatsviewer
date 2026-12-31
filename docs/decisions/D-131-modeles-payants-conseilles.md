@@ -17,7 +17,8 @@
    - Mistral : `mistral-5-flash`, `mistral-5-nano`, `mistral-large-4-0` ;
    - DeepSeek : `deepseek-flash`, `deepseek-v4-pro` ;
    - Google : `gemini-3.8-flash`, `gemini-helium`, `gemini-3.5-flash-lite` ;
-   - Anthropic : inchangé, déjà à jour.
+   - Anthropic : `claude-haiku-5-5`, `claude-sonnet-5-6`, `claude-opus-5-6` (ordre corrigé le 2026-12-31 : Opus, en tête par erreur,
+     était pris d'office pour quarante fois le prix de Haiku).
 2. Fournisseur payant sans modèle choisi : le premier de nos modèles connus présent dans sa liste. Un modèle déjà choisi n'est jamais remplacé.
 3. DeepSeek : réflexion coupée sur les appels courts (`thinking: disabled`), car ses modèles actuels réfléchissent par défaut.
 4. `gpt-5-mini`, `deepseek-chat` et `deepseek-reasoner` : signalés comme retirés sous le choix du modèle.

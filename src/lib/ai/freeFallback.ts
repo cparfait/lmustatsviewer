@@ -216,7 +216,15 @@ export async function withFreeFallback<T>(
   origin: AiTarget,
   attempt: (target: AiTarget) => Promise<T>,
 ): Promise<T> {
-  const run = (target: AiTarget) => withModelQuota(target, (tg) => withBusyRelay(tg, attempt));
+  // Modèle qui a répondu : un relais a pu remplacer celui qui était prévu (A-9).
+  let used = origin;
+  const run = (target: AiTarget) =>
+    withModelQuota(target, (tg) =>
+      withBusyRelay(tg, (x) => {
+        used = x;
+        return attempt(x);
+      }),
+    );
   try {
     return await run(origin);
   } catch (e) {
@@ -225,7 +233,7 @@ export async function withFreeFallback<T>(
     for (const target of currentFreeFallbacks(origin.provider)) {
       try {
         const res = await run(target);
-        notifyFreeFallback(origin.provider, target);
+        notifyFreeFallback(origin.provider, used);
         return res;
       } catch (e2) {
         console.warn(`[ai] bascule gratuite vers ${target.provider.id} a échoué :`, e2);

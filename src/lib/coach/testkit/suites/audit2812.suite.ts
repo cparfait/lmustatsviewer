@@ -160,7 +160,7 @@ async function heldReadBack(): Promise<void> {
 }
 
 /** Faux pont vers l'app et voix muette : `writes` = réglages écrits dans le menu du jeu. */
-export function fakeApp(menu: PitMenuItem[], frame: LiveData) {
+export function fakeApp(menu: PitMenuItem[], frame: LiveData, other: (cmd: string, a: unknown) => unknown = () => null) {
   const g = globalThis as unknown as Record<string, unknown>;
   const before = { window: g.window, utt: g.SpeechSynthesisUtterance };
   const writes: string[] = [];
@@ -168,7 +168,7 @@ export function fakeApp(menu: PitMenuItem[], frame: LiveData) {
   const invoke = async (cmd: string, a: { name: string; index: number }) => {
     if (cmd === "get_live_data") return structuredClone(frame);
     if (cmd === "get_pit_menu") return structuredClone(menu);
-    if (cmd !== "set_pit_menu_item") return null;
+    if (cmd !== "set_pit_menu_item") return other(cmd, a);
     writes.push(`${a.name}${a.index}`);
     const it = menu.find((m) => m.name === a.name);
     if (it) it.current = a.index;

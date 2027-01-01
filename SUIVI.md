@@ -187,6 +187,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-135 | Partage : un accès par PC, cinq au plus ; jamais d'effacement annoncé à tort (2027-01-01) | [D-135-un-acces-par-pc.md](docs/decisions/D-135-un-acces-par-pc.md) |
 | D-136 | « Un ou deux tours de plus » : conso à viser dite à la voix, 8 % d'économie au plus (2027-01-01) | [D-136-tours-de-plus-chiffres.md](docs/decisions/D-136-tours-de-plus-chiffres.md) |
 | D-137 | Conso mesurée en essais : sec et pluie à part (2027-01-01) | [D-137-conso-sec-et-pluie.md](docs/decisions/D-137-conso-sec-et-pluie.md) |
+| D-138 | IA à la radio : questions générales, limite des stands, dictée redite (2027-01-01) | [D-138-ia-questions-generales.md](docs/decisions/D-138-ia-questions-generales.md) |
 
 ---
 

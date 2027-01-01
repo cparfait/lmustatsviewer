@@ -3,6 +3,19 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (IA à la radio) — Questions générales, limite des stands, dictée redite (D-138)
+
+- 📋 Cris : « j'ai posé une question quand j'avais l'IA et elle ne comprend pas », « j'ai l'impression que l'IA ne répond qu'à des choses bien définies », puis « Fais les trois ».
+- ✅ **Limite des stands** donnée à l'IA sur toute la piste, plus seulement dans la voie.
+- ✅ **Questions générales** : « c'est quoi le sous-virage ? », « comment chauffer mes pneus ? » vont à l'IA, neuf langues. Avant, plusieurs lisaient une mesure, ou partaient en ordre de stand (« différence entre medium et hard »).
+- ✅ **Dictée ratée** : « J'ai entendu « était là » », puis il fait répéter. Dix textes de langue, trois variantes.
+- ✅ **Essayé sur un vrai modèle**, Ollama `gemma4:e4b`, sept questions en français, avant et après, deux passages : la limite passe de « je n'ai pas l'information » à « 60 km/h », le freinage sous la pluie de « pas de pluie » à un conseil.
+- ⚠️ **Le contrôle retire les chiffres inventés, pas une explication fausse** : ce petit modèle conseille une fois d'« augmenter la pression » pour chauffer les pneus. Pas essayé avec Claude Haiku, celui de Cris : ce serait facturé sur sa clé.
+- ✅ **Tests** : `npm test` 43 356 réussis, 0 échec ; typage correct ; `test:regressions` : 90 618 questions, aucune réponse changée. Ancien test modifié : `audit2812.suite`, son faux jeu accepte une IA simulée, aucune attente changée.
+- ⏳ Rien essayé en jeu ni au micro : deux lignes ajoutées au parcours, séance 1.
+
+**Prochaine étape** : Cris roule avec le parcours (`docs/PARCOURS-TEST-1.2.2.md`).
+
 ### 2027-01-01 (parcours de test) — « Je finis combien ? » compris, cinq séances pour valider la 1.2.2
 
 - 📋 Cris : un parcours de test pour valider tout ce qui a été fait, puis « Oui, ajoute et pousse » pour la phrase trouvée en le préparant.
@@ -11,10 +24,10 @@
 - ✅ **Tests** : `npm test` 43 252 réussis, 0 échec ; typage correct ; `test:regressions` : aucune réponse changée.
 - ⚠️ `heap-watch.py` lance l'app déjà compilée : faire `cargo build` avant, sinon c'est l'ancien code. Noté dans le parcours.
 - ℹ️ Contrôle « community » de GitHub : échec d'un jour dû au hasard. `api.test.ts` cherche un pilote « #0000 » supposé absent, le tirage en avait créé un. Pas corrigé.
-- 🔴 **Trouvé dans le journal du 31/12, pas corrigé** : « c'est quoi la limite de vitesse dans les stands ? », et l'IA répond qu'elle ne l'a pas. Le jeu la donne, mais `pitSpeedView` ne la transmet à l'IA que dans la voie des stands.
+- ✅ **Trouvé dans le journal du 31/12, corrigé ensuite (D-138)** : « c'est quoi la limite de vitesse dans les stands ? », et l'IA répond qu'elle ne l'a pas. Le jeu la donne, mais `pitSpeedView` ne la transmet à l'IA que dans la voie des stands.
 - ℹ️ Espagnol, sans y toucher : « cuántas vueltas para terminar » est pris pour un ordre de stand (relu, jamais écrit seul).
 
-**Prochaine étape** : Cris roule avec le parcours. Donner la limite des stands à l'IA en tout temps.
+**Prochaine étape** : Cris roule avec le parcours.
 
 ### 2027-01-01 (zbus) — Faille signalée corrigée, le contrôle « audit » repasse
 

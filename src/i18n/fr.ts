@@ -1193,6 +1193,7 @@ export default {
     speak: "Parler (dictée)",
     voiceUnclear: "Désolé, j'ai pas compris | Répète ? | Pas compris, redis-moi ça",
     wakeAck: "Oui, je t'écoute | Je t'écoute | Vas-y, je t'écoute | Oui ? | J'écoute, vas-y | Reçu, je t'écoute",
+    voiceHeard: "J'ai entendu « {{heard}} ». | Moi, j'ai compris « {{heard}} ». | Il m'est arrivé « {{heard}} ».",
     voiceUnsure: "Je n'ai peut-être pas bien entendu, tu me le redis ? | J'ai mal saisi ta phrase, répète ? | Ça m'est arrivé flou, redis-moi ça ? | Je préfère ne pas me tromper : tu peux répéter ?",
     voiceUnsureToast: "Dictée incertaine ({{pct}} %) : l'ingénieur fait répéter au lieu d'interroger l'IA.",
     voiceGiveUp: "Je laisse ça de côté pour l'instant. | On verra ça plus tard, je laisse pour le moment.",

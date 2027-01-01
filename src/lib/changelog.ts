@@ -168,12 +168,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "“2 more laps and I box” is understood. “The front is sliding” and “47%, is that enough?” get a measured answer. Questions not understood: a list to correct, and to send if you wish.",
-              fr: "« Encore 2 tours et je box » est compris. « L'avant glisse » et « 47 %, ça suffit ? » ont une réponse mesurée. Questions non comprises : une liste à corriger, et à envoyer si tu veux.",
-              es: "«2 vueltas más y entro» se entiende. «El morro desliza» y «47 %, ¿es suficiente?» tienen respuesta medida. Preguntas no entendidas: una lista para corregir, y enviar si quieres.",
-              de: "„Noch 2 Runden, dann Box“ wird verstanden. „Vorne rutscht es“ und „47 %, reicht das?“ bekommen eine gemessene Antwort. Nicht verstandene Fragen: Liste zum Korrigieren, Senden freiwillig.",
-              it: "«Ancora 2 giri e rientro» viene capito. «L'anteriore scivola» e «47%, basta?» hanno una risposta misurata. Domande non capite: un elenco da correggere, e da inviare se vuoi.",
-              pt: "“Mais 2 voltas e eu paro” é entendido. “A frente escorrega” e “47%, dá?” têm resposta medida. Perguntas não entendidas: uma lista para corrigir, e enviar se quiser.",
+              en: "“Two more laps and I box”, “the front slides”: understood. “How do I warm my tyres?”: the AI explains. Misheard, he repeats what he got. Missed questions: a list, sent only if you want.",
+              fr: "« Encore 2 tours et je box », « l'avant glisse » : compris. « Comment chauffer mes pneus ? » : l'IA explique. Mal entendu, il te le redit. Questions ratées : une liste, envoyée si tu veux.",
+              es: "«Dos vueltas más y entro», «desliza de delante»: entendido. «¿Cómo caliento los neumáticos?»: la IA explica. Si oye mal, repite lo que entendió. Preguntas falladas: una lista, la envías si quieres.",
+              de: "„Noch zwei Runden, dann Box“, „vorne rutscht es“: verstanden. „Wie wärme ich die Reifen auf?“: Die KI erklärt. Falsch gehört? Er sagt, was ankam. Verpasste Fragen: Liste, Senden freiwillig.",
+              it: "«Ancora due giri e rientro», «scivola davanti»: capito. «Come scaldo le gomme?»: l'IA spiega. Se sente male, ripete cosa ha capito. Domande mancate: una lista, da inviare se vuoi.",
+              pt: "“Mais duas voltas e eu paro”, “a frente escorrega”: entendido. “Como aqueço os pneus?”: a IA explica. Se ouviu mal, repete o que entendeu. Perguntas perdidas: uma lista, envie se quiser.",
             },
           },
           {

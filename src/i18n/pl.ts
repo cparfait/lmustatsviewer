@@ -1362,6 +1362,7 @@ export default {
     speak: "Mów (dyktowanie)",
     voiceUnclear: "Przepraszam, powtórz | Jeszcze raz? | Nie dotarło, powiedz jeszcze raz",
     wakeAck: "Tak, słucham | Mów | Słucham | Tak? | Przyjęte, mów | Słucham, dawaj",
+    voiceHeard: "Słyszę „{{heard}}”. | U mnie było słychać „{{heard}}”. | Dotarło do mnie „{{heard}}”.",
     voiceUnsure: "Chyba źle usłyszane, powtórz? | Nie wszystko dotarło, powtórz? | Niewyraźnie to dotarło, jeszcze raz? | Wolę się nie pomylić: powtórzysz?",
     voiceUnsureToast: "Niepewne dyktowanie ({{pct}}%): inżynier prosi o powtórzenie zamiast pytać AI.",
     voiceGiveUp: "Na razie to zostawiam. | Odkładamy to na razie.",

@@ -1193,6 +1193,7 @@ export default {
     speak: "Speak (dictation)",
     voiceUnclear: "Sorry, didn't catch that | Say again? | Didn't get that, say it again",
     wakeAck: "Yes, I'm listening | Go ahead | I'm listening | Yes? | Copy, go ahead | Listening, go",
+    voiceHeard: "I heard \"{{heard}}\". | What I got was \"{{heard}}\". | It came through as \"{{heard}}\".",
     voiceUnsure: "I may not have heard that right, say again? | I didn't quite catch that, say again? | That came through fuzzy, run that by me again? | I'd rather not get it wrong: can you repeat?",
     voiceUnsureToast: "Unsure dictation ({{pct}}%): the engineer asks you to repeat instead of asking the AI.",
     voiceGiveUp: "I'll leave that for now. | Let's park that for now.",

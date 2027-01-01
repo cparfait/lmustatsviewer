@@ -1193,6 +1193,7 @@ export default {
     speak: "Hablar (dictado)",
     voiceUnclear: "Perdona, no te he entendido | ¿Repites? | No lo pillé, dímelo otra vez",
     wakeAck: "Sí, te escucho | Te escucho | Adelante, te escucho | ¿Sí? | Recibido, adelante | Dime",
+    voiceHeard: "He oído «{{heard}}». | Yo he entendido «{{heard}}». | Me ha llegado «{{heard}}».",
     voiceUnsure: "Puede que no te haya oído bien, ¿me lo repites? | No he pillado bien la frase, ¿repites? | Me ha llegado borroso, ¿me lo dices otra vez? | Prefiero no equivocarme: ¿puedes repetir?",
     voiceUnsureToast: "Dictado dudoso ({{pct}} %): el ingeniero pide que repitas en lugar de preguntar a la IA.",
     voiceGiveUp: "Lo dejo por ahora. | Lo vemos más tarde, lo dejo por el momento.",

@@ -1194,6 +1194,7 @@ export default {
     speak: "Falar (ditado)",
     voiceUnclear: "Desculpe, não entendi | Pode repetir? | Não peguei, repete",
     wakeAck: "Sim, estou ouvindo | Pode falar | Estou ouvindo | Sim? | Entendido, pode falar | Ouvindo, vai",
+    voiceHeard: "Ouvi “{{heard}}”. | Eu entendi “{{heard}}”. | Chegou aqui “{{heard}}”.",
     voiceUnsure: "Acho que não ouvi direito, pode repetir? | Não entendi bem, repete? | Chegou meio truncado, pode repetir? | Prefiro não errar: pode repetir?",
     voiceUnsureToast: "Ditado incerto ({{pct}}%): o engenheiro pede para repetir em vez de perguntar à IA.",
     voiceGiveUp: "Vou deixar isso de lado por enquanto. | Vamos deixar isso para depois.",

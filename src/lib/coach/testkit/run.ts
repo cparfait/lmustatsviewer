@@ -99,6 +99,7 @@ import { run as runAiUsage } from "./suites/aiUsage.suite";
 import { run as runAuditCalc3012 } from "./suites/auditCalc3012.suite";
 import { run as runAudit3112 } from "./suites/audit3112.suite";
 import { run as runAudit0101 } from "./suites/audit0101.suite";
+import { run as runKnowledge } from "./suites/knowledge.suite";
 import { run as runPlaceSplit } from "./suites/placeSplit.suite";
 import { run as runStopCompare } from "./suites/stopCompare.suite";
 import { run as runUi } from "./suites/ui.suite";
@@ -181,6 +182,7 @@ void (async () => {
   await runAuditEngineer3012();
   await runAudit3112();
   await runAudit0101();
+  await runKnowledge();
   await runGameWrites();
   await runStints();
   runFixes2912();

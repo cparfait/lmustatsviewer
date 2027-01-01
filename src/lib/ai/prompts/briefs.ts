@@ -111,6 +111,12 @@ export function questionBrief(kind: QuestionKind): string {
   return BRIEF[kind];
 }
 
+/** Question générale (`knowledgeAsk.ts`) : les connaissances du modèle, sans chiffre (D-138). */
+export const KNOWLEDGE_BRIEF =
+  "Topic: general question. Answer it from your racing knowledge, in plain spoken words: what it is, or how it is done. Never open with yes or no. " +
+  "State it as general advice, never as something you measured or saw on this car. Do not say you lack the data. " +
+  "No figure at all unless it is in the attached data. If you are not sure how LMU handles it, say so.";
+
 /** Le pilote demande une réponse détaillée (« explique », « en détail », « pourquoi »). */
 export function asksDetail(norm: string): boolean {
   return / (explique|expliquer|en detail|detaille|pourquoi|explain|in detail|detailed|why|explica|en detalle|por que|erklar|im detail|warum|spiega|nel dettaglio|perche|explique|em detalhe|por que) /.test(` ${norm} `) || SLAVIC_DETAIL_RX.test(` ${norm} `) || NL_DETAIL_RX.test(` ${norm} `);

@@ -1193,6 +1193,7 @@ export default {
     speak: "Parla (dettatura)",
     voiceUnclear: "Scusa, non ho capito | Ripeti? | Non ho capito, ridimmelo",
     wakeAck: "Sì, ti ascolto | Ti ascolto | Vai, ti ascolto | Sì? | Ricevuto, vai | Dimmi pure",
+    voiceHeard: "Ho sentito «{{heard}}». | Io ho capito «{{heard}}». | Mi è arrivato «{{heard}}».",
     voiceUnsure: "Forse non ho sentito bene, me lo ripeti? | Non ho afferrato la frase, ripeti? | Mi è arrivato confuso, me lo ridici? | Preferisco non sbagliare: puoi ripetere?",
     voiceUnsureToast: "Dettatura incerta ({{pct}} %): l'ingegnere ti fa ripetere invece di chiedere all'IA.",
     voiceGiveUp: "Per ora lascio perdere. | Ne riparliamo più tardi, per ora lascio stare.",

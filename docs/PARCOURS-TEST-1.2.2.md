@@ -38,6 +38,8 @@ Les phrases entre guillemets sont à dire au bouton de parole.
 **Questions**
 - [ ] « Combien d'essence ? » : la réponse compte l'énergie si elle finit avant l'essence.
 - [ ] « L'avant glisse » : une réponse appuyée sur une mesure.
+- [ ] Coach IA activé : « comment chauffer mes pneus ? », « c'est quoi un undercut ? » : une explication, sans chiffre inventé. « C'est quoi la limite de vitesse dans les stands ? » : la vraie.
+- [ ] Une phrase marmonnée exprès : s'il te fait répéter, il redit d'abord ce qu'il a entendu.
 - [ ] « Ne me parle plus des voitures arrêtées » : plus d'annonce, le reste continue. Puis « remets les voitures arrêtées ».
 - [ ] « Parle moins vite », puis « parle plus vite » : la voix change.
 - [ ] « Tais-toi », puis « tu peux reparler ».

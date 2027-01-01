@@ -137,6 +137,9 @@ export function buildLiveContext(data: LiveData): string {
         `Pit lane: speed ${lane.speedKmh} km/h, limit ${lane.limitKmh} km/h${lane.over ? " (SPEEDING)" : ""}` +
           (lane.boxM != null ? ` · own pit box ${lane.boxM} m ahead` : ""),
       );
+    } else if ((data.extended?.pit_speed_limit ?? 0) > 0) {
+      // En piste aussi : « c'est quoi la limite dans les stands ? » restait sans réponse (D-138).
+      lines.push(`Pit lane speed limit at this track: ${Math.round((data.extended?.pit_speed_limit ?? 0) * 3.6)} km/h`);
     }
     if (me && cp?.multiclass) {
       const gap = (other: LiveStanding | null, label: string): string => {

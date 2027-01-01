@@ -1329,6 +1329,7 @@ export default {
     speak: "Spreken (dictaat)",
     voiceUnclear: "Sorry, dat heb ik niet verstaan | Zeg het nog eens? | Kwam niet door, zeg het nog een keer",
     wakeAck: "Ja, ik luister | Zeg het maar | Ik luister | Ja? | Ontvangen, zeg het maar | Ik luister, ga je gang",
+    voiceHeard: "Ik hoorde “{{heard}}”. | Ik verstond “{{heard}}”. | Bij mij kwam “{{heard}}” binnen.",
     voiceUnsure: "Ik heb het misschien niet goed gehoord, nog een keer? | Ik heb het niet helemaal verstaan, kun je het herhalen? | Het kwam wazig door, zeg het nog eens? | Ik wil het niet fout hebben: kun je het herhalen?",
     voiceUnsureToast: "Onzeker dictaat ({{pct}}%): de engineer vraagt je het te herhalen in plaats van de AI te vragen.",
     voiceGiveUp: "Dat laat ik nu even liggen. | We parkeren dat even.",

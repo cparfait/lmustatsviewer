@@ -1193,6 +1193,7 @@ export default {
     speak: "Sprechen (Diktat)",
     voiceUnclear: "Sorry, nicht verstanden | Nochmal? | Hab ich nicht verstanden, sag's nochmal",
     wakeAck: "Ja, ich höre | Ich höre | Schieß los | Ja? | Verstanden, leg los | Ich höre, sprich",
+    voiceHeard: "Ich habe „{{heard}}“ gehört. | Verstanden habe ich „{{heard}}“. | Bei mir kam „{{heard}}“ an.",
     voiceUnsure: "Ich hab dich vielleicht nicht richtig verstanden, sagst du's nochmal? | Den Satz hab ich nicht ganz mitbekommen, nochmal? | Das kam undeutlich an, sag's mir nochmal? | Ich will nichts falsch verstehen: kannst du wiederholen?",
     voiceUnsureToast: "Unsichere Spracheingabe ({{pct}} %): Der Ingenieur bittet um Wiederholung, statt die KI zu fragen.",
     voiceGiveUp: "Das lasse ich erst mal liegen. | Das verschieben wir auf später.",

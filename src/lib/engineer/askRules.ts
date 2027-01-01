@@ -39,6 +39,19 @@ export function mayClarify(list: Exchange[], now = Date.now()): boolean {
   return clarifyStreak(list, now) < CLARIFY_MAX;
 }
 
+/** Mots de la dictée redits au pilote, au plus. */
+const HEARD_MAX = 10;
+
+/**
+ * Ce que l'ingénieur redit avant de faire répéter (« j'ai entendu « était là » ») : le pilote
+ * sait que la dictée s'est trompée, pas l'IA (D-138). Vide : rien à citer, ou la réponse le cite.
+ */
+export function heardQuote(heard: string, answer = ""): string {
+  const words = heard.trim().split(/\s+/).filter(Boolean);
+  if (!words.length || answer.toLowerCase().includes(words.join(" ").toLowerCase())) return "";
+  return words.length > HEARD_MAX ? `${words.slice(0, HEARD_MAX).join(" ")}…` : words.join(" ");
+}
+
 /** La dictée libre est-elle trop incertaine pour partir à l'IA ? (≥ 3 mots, mesure connue) */
 export function sttUnsure(text: string, confidence: number | null | undefined, threshold = STT_UNSURE_CONF): boolean {
   if (confidence == null || !isFinite(confidence)) return false;

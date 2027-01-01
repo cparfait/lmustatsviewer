@@ -27,6 +27,7 @@ export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12, 
     classOnly,
     // Multiclasse : numéro = position dans la classe (désactivable → générale).
     classNumbers: content.classPosition !== false && multi,
+    trackLen: data.session?.track_length ?? 0,
   };
   const groups: ClassGroup[] = bands
     ? classStandingsView(data.standings, opts)

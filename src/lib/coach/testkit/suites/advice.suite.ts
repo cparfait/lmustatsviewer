@@ -90,9 +90,29 @@ export function run(): void {
   section("Conseil « je peux allonger le relais ? »");
   const fresh = { wear: [95, 95, 95, 95], perLap: [1, 1, 1, 1] };
   eq(stintAdvice({ lap: 10, lapsLeft: 15, rangeLaps: 18, limitedBy: "fuel", tyres: fresh }), { verdict: "noStop", marginLaps: 3 }, "finit sans arrêt : rien à allonger");
-  eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 20, limitedBy: "fuel", tyres: fresh }), { verdict: "fuel", lastLap: 30, saveLap: null, energy: false }, "20 tours d'autonomie : tour 30, l'économie ne gagne pas un tour entier");
+  eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 20, limitedBy: "fuel", tyres: fresh }), { verdict: "fuel", lastLap: 30, extra: [], tooMuchPct: null, energy: false }, "20 tours d'autonomie : tour 30, conso inconnue : rien de chiffré");
   const s = stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 33, limitedBy: "fuel", tyres: { wear: [95, 95, 95, 95], perLap: [0.5, 0.5, 0.5, 0.5] } });
-  eq(s, { verdict: "fuel", lastLap: 43, saveLap: 44, energy: false }, "33 tours d'autonomie, 3 % d'économie : un tour de plus");
+  eq(s, { verdict: "fuel", lastLap: 43, extra: [], tooMuchPct: null, energy: false }, "33 tours d'autonomie : tour 43");
+
+  // Un ou deux tours de plus, chiffrés (D-136).
+  const hard = { wear: [95, 95, 95, 95], perLap: [0.5, 0.5, 0.5, 0.5] };
+  const more = (o: Partial<Parameters<typeof stintAdvice>[0]>) =>
+    stintAdvice({ lap: 10, lapsLeft: 60, rangeLaps: 33, limitedBy: "fuel", tyres: hard, perLap: 3, ...o }) as Extract<ReturnType<typeof stintAdvice>, { verdict: "fuel" }>;
+  eq(more({}).extra.map((x) => [x.target.toFixed(3), x.pct]), [["2.912", 3], ["2.829", 6]], "un tour : 33/34 de la conso ; deux : 33/35");
+  eq(more({ rangeLaps: 15 }).extra.map((x) => x.pct), [7], "deux tours demanderaient 12 % : un seul proposé");
+  eq([more({ rangeLaps: 5 }).extra.length, more({ rangeLaps: 5 }).tooMuchPct], [0, 17], "cinq tours à bord : un de plus, c'est trop, et de combien");
+  eq(more({ rangeLaps: 5.6, lapFrac: 0.5 }).tooMuchPct, 14, "en cours de tour : compté d'ici à la ligne visée");
+  eq(more({ rangeLaps: 33.9 }).extra[0].pct, 1, "presque un tour en réserve : 1 % suffit");
+  eq(more({ lapsLeft: 34 }).extra.length, 1, "jamais au-delà de l'arrivée");
+  eq(more({ lapsLeft: 33.5, rangeLaps: 33, lapFrac: 0.5 }).extra.length, 1, "arrivée comptée depuis la place en piste");
+  eq(more({ tyres: { wear: [37.5, 95, 95, 95], perLap: [0.5, 0.5, 0.5, 0.5] } }).extra.length, 2, "pneus bons pour 35 tours : deux tours de plus");
+  eq(more({ tyres: { wear: [37, 95, 95, 95], perLap: [0.5, 0.5, 0.5, 0.5] } }).extra.length, 1, "pneus à la limite au 34e : un seul");
+  // La conso visée tient vraiment la distance, arrondi compris.
+  for (const range of [14.2, 21.7, 33, 48.9])
+    for (const lapFrac of [0, 0.3, 0.8]) {
+      const a = more({ rangeLaps: range, lapFrac, lapsLeft: 90, tyres: null });
+      a.extra.forEach((x, k) => ok((range * 3) / (Math.floor(x.target * 100) / 100) >= a.lastLap + k + 1 - 10 - lapFrac - 1e-9, `${range} tours, ${lapFrac} de tour : la cible ${k + 1} va au bout`));
+    }
   eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 25, limitedBy: "fuel", tyres: { wear: [40, 95, 95, 95], perLap: [1, 1, 1, 1] } }), { verdict: "tyres", lastLap: 30, fuelLap: 35, wheel: "fl" }, "les pneus avant l'essence");
   eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 25, limitedBy: "energy", tyres: null }).verdict === "fuel" && (stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 25, limitedBy: "energy", tyres: null }) as { energy: boolean }).energy, true, "énergie : dite comme limite");
   eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: null, limitedBy: "fuel", tyres: fresh }).verdict, "unknown", "conso inconnue");
@@ -318,7 +338,7 @@ export function run(): void {
   section("Conseils : textes (7 langues, 3 tournures, mêmes valeurs)");
   const bundles = { fr, en, es, de, it, pt, "pt-PT": ptPT } as unknown as Record<string, { live: Record<string, string> }>;
   const keys = Object.keys((fr as unknown as { live: Record<string, string> }).live).filter((k) => /^sp(Push|Pace|Stint|Tc|Abs|Aid|Bias|Map|Lock|Pass|Cut|Gear)/.test(k));
-  ok(keys.length === 81, `81 phrases de conseil (${keys.length})`);
+  ok(keys.length === 85, `85 phrases de conseil (${keys.length})`);
   const vars = (s: string) => [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort().join(",");
   for (const [lang, b] of Object.entries(bundles)) {
     for (const k of keys) {
@@ -326,7 +346,7 @@ export function run(): void {
       ok(typeof txt === "string" && txt.length > 0, `${lang}.${k} présent`);
       if (typeof txt !== "string") continue;
       const v = splitVariants(txt);
-      const fragment = k === "spPaceOffBest" || k === "spStintSave" || k === "spLockCorner";
+      const fragment = k === "spPaceOffBest" || k === "spLockCorner";
       ok(fragment ? v.length === 1 : v.length === 3, `${lang}.${k} : ${fragment ? "1 fragment" : "3 tournures"} (${v.length})`);
       // Chaque tournure ne cite que des valeurs fournies (elle peut en taire une, jamais en inventer une).
       const known = new Set(splitVariants(fr.live[k as keyof typeof fr.live] as string).flatMap((x) => vars(x).split(",").filter(Boolean)));

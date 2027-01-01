@@ -142,6 +142,7 @@ export function concerns(e: { id?: number | null; driver?: string }, car: { id?:
   return !!e.driver && e.driver.trim().toLowerCase() === car.driver.trim().toLowerCase();
 }
 
+import { penaltyReasonKey, type PenaltyReasonKey } from "@/lib/streamEvents";
 import type { PenaltyCause, PenaltyType } from "./gameMessages";
 
 /** Raison de pénalité du jeu → cause connue (`live.penCause.*`), sinon null. */
@@ -156,9 +157,26 @@ export function penaltyType(penalty: string): PenaltyType | null {
   return null;
 }
 
+/** Motif de la page de séance → cause dite : une seule table pour l'écran et la voix. */
+const CAUSE_OF_REASON: Record<PenaltyReasonKey, PenCause> = {
+  speeding: "pitSpeeding",
+  startSpeed: "startSpeeding",
+  trackLimits: "cutTrack",
+  redLight: "exitRed",
+  erratic: "erratic",
+  outOfPosition: "outOfPosition",
+  tooSlow: "tooSlow",
+  jumpStart: "falseStart",
+  illegalPass: "illegalPass",
+  energy: "virtualEnergy",
+};
+
 export function penaltyCause(reason: string): PenCause | null {
+  // Texte exact du jeu d'abord (y compris dans la langue du joueur), puis les mots qu'on y reconnaît.
+  const known = penaltyReasonKey(reason);
+  if (known) return CAUSE_OF_REASON[known];
   const r = reason.toLowerCase();
-  if (/speed/.test(r)) return "pitSpeeding";
+  if (/speed/.test(r)) return /pit/.test(r) ? "pitSpeeding" : "startSpeeding";
   if (/track ?limit|cut/.test(r)) return "cutTrack";
   if (/false start|jump|start procedure/.test(r)) return "falseStart";
   if (/unsafe release/.test(r)) return "unsafeRelease";

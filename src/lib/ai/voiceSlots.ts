@@ -30,7 +30,7 @@ export type SlotValues = Partial<Record<SlotName, string>>;
 export function slotValues(d: LiveData | null | undefined, classScope: boolean): SlotValues {
   const out: SlotValues = {};
   if (!d?.session || !d.player) return out;
-  const pos = scopedPosition(d.standings, classScope);
+  const pos = scopedPosition(d.standings, classScope, d.session.track_length);
   if (pos) {
     out.position = String(pos.pos);
     if (pos.gapAhead != null) out.gap_ahead = saySeconds(pos.gapAhead, 1);

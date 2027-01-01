@@ -900,6 +900,7 @@ export interface LiveExtended {
   track_limits_per_penalty: number;
   /** Pas par point du jeu (points affichés = pas ÷ ce facteur) ; 0 = inconnu. */
   track_limits_per_point?: number;
+  /** Écarts (s, positifs) à la voiture la plus proche **en piste**, toutes classes ; 0 = personne ou inconnu. */
   gap_ahead: number;
   gap_behind: number;
   /** Le jeu a annulé le tour en cours (`mLapInvalidated`). */

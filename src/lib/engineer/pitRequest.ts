@@ -754,6 +754,39 @@ export function asksEnough(norm: string): boolean {
   return (ENOUGH.test(norm) || (QUANTITY.test(norm) && ENOUGH_WORD.test(norm))) && /\d/.test(norm) && !FILL_UP.test(norm) && !SWAP.test(norm);
 }
 
+/**
+ * « Les pneus vont durer jusqu'à la fin ? », « la benzina basta fino alla fine? » : un sujet qui
+ * tient ou suffit, pas un plein à faire. Verbe conjugué exigé : « essence pour tenir jusqu'à la
+ * fin » et « pneus durs jusqu'à la fin » restent des ordres. Les autres langues lisaient déjà bien ces phrases.
+ */
+const LASTING: Record<string, RegExp> = {
+  fr: /(^| )((essence|carburant|energie|reservoir) ((va|peut|devrait) (durer|tenir|suffire)|dure|durera|tient|tiendra|suffit|suffira)|(pneus|gommes|softs?|tendres|mediums?|durs|inters?|slicks?|freins|plaquettes|disques)( avant| arriere| pluie| neufs| uses| gauches?| droits?){0,2} ((vont|va|peuvent|peut|devraient) (durer|tenir|suffire)|durent|dureront|tiennent|tient|tiendront|suffisent|suffiront))( |$)/,
+  es: /(^| )((gasolina|combustible|energia) ((va a|puede) (durar|aguantar|llegar|alcanzar|bastar)|dura|durara|aguanta|aguantara|llega|llegara|alcanza|alcanzara|basta)|(neumaticos|gomas|ruedas|blandos|medios|duros|mediums?|softs?|slicks?|frenos|pastillas|discos)( delanteros| traseros| de lluvia| izquierdos| derechos){0,2} ((van a|pueden) (durar|aguantar|llegar|alcanzar|bastar)|duran|duraran|aguantan|aguantaran|llegan|llegaran|alcanzan|alcanzaran|bastan)|(va a (durar|aguantar|llegar|alcanzar|bastar)|dura|durara|aguanta|aguantara|llega|llegara|alcanza|alcanzara|basta) (la|el|mi) (gasolina|combustible|energia)|(van a (durar|aguantar|llegar|alcanzar|bastar)|duran|duraran|aguantan|aguantaran|llegan|llegaran|alcanzan|alcanzaran|bastan) (los|las|mis) (neumaticos|gomas|ruedas|blandos|medios|duros|mediums?|softs?|slicks?|frenos|pastillas|discos))( |$)/,
+  de: /(^| )((halt|halten|reicht|reichen|geht|gehen|schafft|schaffen|wird|werden) (der|die|das|mein|meine|unser|unsere|diese)( vorderen| hinteren| linken| rechten| neuen| weichen| harten){0,2} (sprit|benzin|kraftstoff|energie|reifen|gummis|softs?|mediums?|slicks?|regenreifen|bremsen|belage)( reichen| halten| gehen)?|(sprit|benzin|kraftstoff|energie|reifen|gummis|softs?|mediums?|slicks?|regenreifen|bremsen|belage) (halt|halten|reicht|reichen|geht|gehen|schaffen|(wird|werden) .*(halten|reichen|gehen)))( |$)/,
+  it: /(^| )((benzina|carburante|energia) (dura|durera|basta|bastera|tiene|terra|regge|reggera|arriva|arrivera|puo (durare|bastare))|(gomme|pneumatici|medie|morbide|dure|softs?|mediums?|slicks?|freni|pastiglie)( anteriori| posteriori| da pioggia| sinistre| destre){0,2} (durano|dureranno|bastano|basteranno|tengono|terranno|reggono|reggeranno|arrivano|arriveranno|possono (durare|bastare|tenere))|(dura|durera|basta|bastera|tiene|terra|regge|reggera|arriva|arrivera) (la|il|l) (benzina|carburante|energia)|(durano|dureranno|bastano|basteranno|tengono|terranno|reggono|reggeranno|arrivano|arriveranno) (le|i|gli) (mie |miei )?(gomme|pneumatici|medie|morbide|dure|softs?|mediums?|slicks?|freni|pastiglie))( |$)/,
+  pt: /(^| )((combustivel|gasolina|energia) ((vai|pode) (durar|dar|aguentar|chegar|bastar)|dura|da(?= (ate|para|pra))|aguenta|chega|basta)|(pneus|macios|medios|duros|softs?|mediums?|slicks?|freios|travoes|pastilhas)( dianteiros| traseiros| de chuva| esquerdos| direitos){0,2} ((vao|podem) (durar|dar|aguentar|chegar|bastar)|duram|dao|aguentam|chegam|bastam))( |$)/,
+};
+/** « Tieni le gomme, tengono… » : le sujet appartient à un ordre, rien à retirer. */
+const KEEPS = /(^| )(garde|gardez|laisse|deja|manten|lass|tieni|lascia|mantieni|mantem|deixa)( |$)/;
+/** Petits mots entre le verbe et « jusqu'à la fin ». */
+const LASTING_FILLER = /^( ?(encore|bien|comme ca|todavia|aun|noch|ancora|bene|ainda|bem))* ?$/;
+
+/**
+ * La phrase sans « les pneus vont tenir jusqu'à la fin », ou null si rien de tel n'y est dit.
+ * Le reste commande : « les pneus vont tenir, 30 litres » met 30 litres ; vide, ce n'est pas un ordre.
+ */
+function withoutLasting(norm: string, lang: string): string | null {
+  const m = LASTING[(lang || "en").slice(0, 2).toLowerCase()]?.exec(norm);
+  if (!m) return null;
+  const before = norm.slice(0, m.index).split(" ").slice(-2).join(" ");
+  if (SWAP.test(before) || FILL_UP.test(before) || KEEPS.test(before)) return null;
+  let after = norm.slice(m.index + m[0].length);
+  // « … jusqu'à la fin, juste de l'essence » : la fin vaut aussi pour l'essence, elle reste.
+  const end = (FUEL_WORD[(lang || "en").slice(0, 2)] ?? FUEL_WORD.en).test(after) ? null : lexOf(lang).end.exec(after);
+  if (end && LASTING_FILLER.test(after.slice(0, end.index))) after = after.slice(end.index + end[0].length);
+  return `${norm.slice(0, m.index)} ${after}`.trim();
+}
+
 /** Question d'avis, d'usure ou de quantité : les mots de pneus et d'essence n'y commandent rien. */
 export function asksAbout(norm: string): boolean {
   return OPINION.test(norm) || (WEAR.test(norm) && !SWAP.test(norm)) || asksEnough(norm);
@@ -770,7 +803,8 @@ const feels = (norm: string): boolean => FEELING.test(norm) && !SWAP.test(norm) 
 /** La phrase n'est pas un ordre (question, condition, constat, autre pilote). */
 export function notAnOrder(norm: string, lang: string): boolean {
   const said = polite(norm);
-  return asksAbout(norm) || lexOf(lang).notOrder.test(slavicOf(lang)?.prep(said) ?? said);
+  const rest = withoutLasting(norm, lang);
+  return (rest != null && !parsePitOrder(rest, lang)) || asksAbout(norm) || lexOf(lang).notOrder.test(slavicOf(lang)?.prep(said) ?? said);
 }
 
 /** « N'oublie pas (de) », « don't forget (to) »… */
@@ -922,6 +956,8 @@ const BARE_REPAIR =
  * c'est une question, une condition, un constat).
  */
 export function parsePitOrder(heard: string, lang: string): PitOrder | null {
+  const rest = withoutLasting(heard, lang);
+  if (rest != null) return parsePitOrder(rest, lang);
   const L = lexOf(lang);
   const rawNorm = amountFirst(heard);
   // « 10 gallons » se lit comme « 10 litres », converti à la fin.

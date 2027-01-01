@@ -8,6 +8,7 @@
  */
 
 import { cornerTag, type CornerNamer } from "../ai/knowledge/corner-numbering";
+import { brakingBefore } from "./brakeZone";
 
 /** Écart entre deux points pour lequel les fenêtres ci-dessous ont été réglées (m). */
 const REF_STEP_M = 6;
@@ -123,13 +124,13 @@ export function detectCorners(
     } else merged.push(a);
   }
 
-  // Pour chaque apex : point de freinage (début d'appui frein avant l'apex,
-  // sinon entrée = max de vitesse précédent pour les virages sans freinage).
+  // Pour chaque apex : point de freinage (`brakingBefore`, la définition commune à la carte et
+  // au coach), sinon entrée = max de vitesse précédent pour les virages sans freinage.
   // Jamais avant le sommet du virage précédent : sinon le temps perdu dans le
   // virage d'avant est compté dans celui-ci (Fuji : entrée à 571 m au lieu de
   // 1 617 m, étude du 22/12). Un freinage commun à deux virages (chicane) est
   // coupé au point le plus rapide entre les deux sommets.
-  const BRAKE_BACK = scale(40);
+  const BRAKE_BACK_M = scale(40) * step;
   const ENTRY_BACK = scale(200);
   const fastestBetween = (from: number, to: number) => {
     let e = to;
@@ -138,15 +139,9 @@ export function detectCorners(
   };
   return merged.map((apex, idx) => {
     const floor = idx > 0 ? merged[idx - 1] : 0;
-    let bp = apex;
-    let k = apex;
-    while (k > floor && brake[k] < 5 && apex - k < BRAKE_BACK) k--;
-    if (brake[k] >= 5) {
-      while (k > floor && brake[k] >= 5) k--;
-      bp = k > floor || brake[k] < 5 ? k + 1 : fastestBetween(floor, apex);
-    } else {
-      bp = fastestBetween(Math.max(floor, apex - ENTRY_BACK), apex);
-    }
+    let bp = brakingBefore({ dist, speed: rawSpeed, brake }, floor, apex, BRAKE_BACK_M);
+    if (bp < 0) bp = fastestBetween(Math.max(floor, apex - ENTRY_BACK), apex);
+    else if (bp === floor) bp = fastestBetween(floor, apex);
     return {
       n: idx + 1,
       brakeIdx: bp,

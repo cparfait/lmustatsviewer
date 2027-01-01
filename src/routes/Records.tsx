@@ -462,6 +462,13 @@ function Overview({
 
 // ── Vue progression ──────────────────────────────────────────────────────────
 
+/** Courbes des secteurs : clé des données, nom affiché, couleur. */
+const SECTOR_LINES = [
+  ["s1", "S1", "#c084fc"],
+  ["s2", "S2", "#e57373"],
+  ["s3", "S3", "#48c774"],
+] as const;
+
 function Progression({
   combo,
   benchmarks,
@@ -777,68 +784,39 @@ function Progression({
                     connectNulls
                   />
                 )}
-                {showSectors && (
-                  <>
+                {/* Tableaux et non fragments : recharts 2 ne voit pas les enfants d'un fragment
+                    sous React 19, ces courbes n'étaient pas dessinées du tout (voir `CoachChart`). */}
+                {showSectors &&
+                  SECTOR_LINES.map(([key, name, color]) => (
                     <Line
+                      key={key}
                       yAxisId="sec"
                       type="monotone"
-                      dataKey="s1"
-                      name="S1"
-                      stroke="#c084fc"
+                      dataKey={key}
+                      name={name}
+                      stroke={color}
                       strokeWidth={1}
                       dot={false}
                       connectNulls
                     />
-                    <Line
-                      yAxisId="sec"
-                      type="monotone"
-                      dataKey="s2"
-                      name="S2"
-                      stroke="#e57373"
-                      strokeWidth={1}
-                      dot={false}
-                      connectNulls
-                    />
-                    <Line
-                      yAxisId="sec"
-                      type="monotone"
-                      dataKey="s3"
-                      name="S3"
-                      stroke="#48c774"
-                      strokeWidth={1}
-                      dot={false}
-                      connectNulls
-                    />
-                  </>
-                )}
-                {showOhne && bm && (
-                  <>
+                  ))}
+                {showOhne &&
+                  bm &&
+                  [
+                    { key: "alien", ms: bm.racePaceMs.alien, color: "#a855f7", label: t("records.refAlien") },
+                    { key: "good", ms: bm.racePaceMs.good, color: "#48c774", label: t("records.refGood") },
+                  ].map((r) => (
                     <ReferenceLine
+                      key={r.key}
                       yAxisId="lap"
-                      y={bm.racePaceMs.alien / 1000}
-                      stroke="#a855f7"
+                      y={r.ms / 1000}
+                      // Hors de l'échelle des chronos affichés, l'échelle s'étend : sinon la ligne disparaît.
+                      ifOverflow="extendDomain"
+                      stroke={r.color}
                       strokeDasharray="2 2"
-                      label={{
-                        value: t("records.refAlien"),
-                        fontSize: 10,
-                        fill: "#a855f7",
-                        position: "insideTopRight",
-                      }}
+                      label={{ value: r.label, fontSize: 10, fill: r.color, position: "insideTopRight" }}
                     />
-                    <ReferenceLine
-                      yAxisId="lap"
-                      y={bm.racePaceMs.good / 1000}
-                      stroke="#48c774"
-                      strokeDasharray="2 2"
-                      label={{
-                        value: t("records.refGood"),
-                        fontSize: 10,
-                        fill: "#48c774",
-                        position: "insideTopRight",
-                      }}
-                    />
-                  </>
-                )}
+                  ))}
               </LineChart>
             </ResponsiveContainer>
           </CardContent>

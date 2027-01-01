@@ -9,6 +9,7 @@
  */
 
 import type { LiveData } from "@/lib/api";
+import { isWetCompound } from "@/lib/engineer/tyres";
 
 export type PrepTask = "pace" | "fuel" | "wear" | "fullTank" | "pitLoss" | "longRun" | "warmup" | "wet";
 
@@ -53,6 +54,9 @@ export interface PrepMeasures {
   fuelCap?: number;
   /** Conso d'énergie virtuelle (fraction/tour), rangée en x1 comme le carburant. */
   energyPerLap?: number;
+  /** Les deux mêmes sous la pluie, rangées à part (D-137) : on y consomme moins. */
+  fuelWetPerLap?: number;
+  energyWetPerLap?: number;
   /**
    * Marque d'unité : conso et énergie sont en x1. Absente = valeurs d'avant la
    * correction, mesurées à un multiplicateur inconnu, oubliées au chargement
@@ -84,13 +88,13 @@ export function mergeMeasures(prev: PrepMeasures | undefined, x: PrepMeasures): 
     out.lapN = n + 1;
   }
   if (pos(x.bestS)) out.bestS = pos(out.bestS) ? Math.min(out.bestS, x.bestS) : x.bestS;
-  for (const k of ["fuelPerLap", "fuelCap", "energyPerLap", "wearPerLap", "pitLossS"] as const) {
+  for (const k of ["fuelPerLap", "fuelCap", "energyPerLap", "fuelWetPerLap", "energyWetPerLap", "wearPerLap", "pitLossS"] as const) {
     if (pos(x[k])) out[k] = x[k];
   }
   const wheels = x.wearWheels;
   if (wheels?.length === 4 && wheels.every(pos) && !wheels.every((v, i) => v === out.wearWheels?.[i])) out.wearWheels = wheels;
   // Toute conso écrite ici est en x1 (contrat de l'appelant) : on marque l'unité.
-  if (pos(x.fuelPerLap) || pos(x.energyPerLap)) out.fuelX1 = true;
+  if (pos(x.fuelPerLap) || pos(x.energyPerLap) || pos(x.fuelWetPerLap) || pos(x.energyWetPerLap)) out.fuelX1 = true;
   const keys = new Set([...Object.keys(prev ?? {}), ...Object.keys(out)]) as Set<keyof PrepMeasures>;
   for (const k of keys) if ((prev ?? {})[k] !== out[k]) return out;
   return prev ?? out;
@@ -107,15 +111,53 @@ export function sessionMult(m: number | null | undefined): number {
 /**
  * Conso et énergie des essais ramenées au multiplicateur de carburant de la
  * séance visée (`mult`, x1 si inconnu). Le multiplicateur « carburant » du jeu
- * s'applique aussi à l'énergie virtuelle.
+ * s'applique aussi à l'énergie virtuelle. `wet` : les mesures prises sous la pluie.
  */
-export function fuelAtMult(m: PrepMeasures | undefined, mult: number | null | undefined): { fuelPerLap?: number; energyPerLap?: number } {
+export function fuelAtMult(m: PrepMeasures | undefined, mult: number | null | undefined, wet = false): { fuelPerLap?: number; energyPerLap?: number } {
   if (!m?.fuelX1) return {};
   const k = sessionMult(mult);
+  const fuel = wet ? m.fuelWetPerLap : m.fuelPerLap;
+  const energy = wet ? m.energyWetPerLap : m.energyPerLap;
   return {
-    fuelPerLap: m.fuelPerLap ? m.fuelPerLap * k : undefined,
-    energyPerLap: m.energyPerLap ? Math.min(1, m.energyPerLap * k) : undefined,
+    fuelPerLap: fuel ? fuel * k : undefined,
+    energyPerLap: energy ? Math.min(1, energy * k) : undefined,
   };
+}
+
+/** Humidité de trajectoire au-delà de laquelle la conso est celle de la pluie (même seuil que l'arrêt, D-123). */
+const WET_RUN_MIN = 0.1;
+
+/** On roule dans les conditions de la pluie : piste mouillée, ou pneus pluie montés. */
+export function wetRun(d: Pick<LiveData, "weather" | "telemetry">): boolean {
+  return (d.weather?.path_wetness_avg ?? 0) > WET_RUN_MIN || isWetCompound(d.telemetry?.front_compound);
+}
+
+/** Tours mesurés avant de croire la conso après un changement de conditions : la majorité des 5 de la médiane. */
+export const MIX_LAPS = 3;
+
+/**
+ * Dit si la conso du moment (médiane des 5 derniers tours mesurés) appartient au sec ou à la
+ * pluie. Juste après un changement, la médiane mélange les deux : `null`, on ne range rien.
+ */
+export class WetStreak {
+  private wet: boolean | null = null;
+  private laps = 0;
+
+  reset(): void {
+    this.wet = null;
+    this.laps = 0;
+  }
+
+  /** Tour bouclé ; `measured` : ni passage aux stands ni neutralisation, le tour compte dans la conso. */
+  lap(wet: boolean, measured: boolean): boolean | null {
+    // Premières conditions de la séance : rien à mélanger, la mesure vaut tout de suite.
+    if (this.wet !== wet) {
+      this.laps = this.wet == null ? MIX_LAPS : 0;
+      this.wet = wet;
+    }
+    if (measured) this.laps++;
+    return this.laps >= MIX_LAPS ? wet : null;
+  }
 }
 
 /**
@@ -242,7 +284,8 @@ export class PrepTracker {
       this.lastClean = clean;
       if (clean) {
         bump("pace", state.pace + 1);
-        if (tel && tel.fuel_consumption > 0) bump("fuel", state.fuel + 1);
+        // Conso du sec : sous la pluie, elle est rangée à part (D-137).
+        if (tel && tel.fuel_consumption > 0 && !wetRun(d)) bump("fuel", state.fuel + 1);
         this.run++;
         bump("longRun", this.run);
         if (this.fullTankStint) {

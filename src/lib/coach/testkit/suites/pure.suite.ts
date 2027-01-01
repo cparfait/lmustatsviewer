@@ -414,11 +414,15 @@ export function run(): void {
     half = stepLapRate(half, 9, 0.525);
     approx(ratePerLap(half)!, 0.05, 1e-9, "L-4 : 5 %/tour mesurés de ligne à ligne");
     eq(relativeView([me, ahead, behind, wrap], 1000, 3, false)[0].lapDiff, 0, "L-5 : pas de tours d'écart en essais");
+    // Places en piste données : c'est sur elles que se juge « même tour » (audit 01/01, C-2).
     const split = standingsView(
-      [car({ position: 1, best_lap_time: 100 }), car({ position: 2, laps_behind_leader: 1, time_behind_leader: 12, best_lap_time: 100, is_player: true })],
+      [
+        car({ position: 1, best_lap_time: 100, total_laps: 11, lap_dist: 70 }),
+        car({ position: 2, laps_behind_leader: 1, time_behind_leader: 12, time_behind_next: 12, best_lap_time: 100, total_laps: 10, lap_dist: 950, is_player: true }),
+      ],
       { max: 5, classOnly: false, classNumbers: false },
     );
-    eq(split.lines[1].interval?.kind, "time", "L-11 : 12 s d'écart, pas « +1L »");
+    eq(split.lines[1].interval, { kind: "time", v: 12 }, "L-11 : 12 s d'écart, pas « +1L »");
 
     // Panneau de réglage : toujours entier sur l'écran du widget.
     const screens = [{ x: 0, y: 0, w: 1920, h: 1080 }, { x: 1920, y: 0, w: 1920, h: 1080 }];

@@ -31,7 +31,8 @@ export const SHORT_REF_MIN = 2;
 
 /** Un passage propre retenu pour la médiane (champs mesurés utiles au diagnostic). */
 interface ShortSample {
-  brakeDist: number;
+  /** null : passé sans freiner. */
+  brakeDist: number | null;
   vmin: number;
   vexit: number;
   fullThrottleDist: number;
@@ -41,7 +42,8 @@ interface ShortSample {
 
 /** Cibles « habituelles » du virage (médianes) — même forme que les cibles de réf. */
 export interface ShortRefTargets {
-  brakeDist: number;
+  /** null : virage passé d'habitude sans freiner. */
+  brakeDist: number | null;
   vmin: number;
   vexit: number;
   fullThrottleDist: number;
@@ -82,7 +84,7 @@ export function updateShortRef(state: ShortRefState, m: CornerMeasurement): void
     state.corners.set(m.corner_uid, ring);
   }
   ring.push({
-    brakeDist: m.brakeDist,
+    brakeDist: m.noBrake ? null : m.brakeDist,
     vmin: m.vmin,
     vexit: m.vexit,
     fullThrottleDist: m.fullThrottleDist,
@@ -102,8 +104,9 @@ export function shortRefTargets(
 ): ShortRefTargets | null {
   const ring = state.corners.get(uid);
   if (!ring || ring.length < SHORT_REF_MIN) return null;
+  const braked = ring.map((s) => s.brakeDist).filter((d): d is number => d != null);
   return {
-    brakeDist: median(ring.map((s) => s.brakeDist)),
+    brakeDist: braked.length >= SHORT_REF_MIN ? median(braked) : null,
     vmin: median(ring.map((s) => s.vmin)),
     vexit: median(ring.map((s) => s.vexit)),
     fullThrottleDist: median(ring.map((s) => s.fullThrottleDist)),

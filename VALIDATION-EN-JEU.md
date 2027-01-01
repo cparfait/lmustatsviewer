@@ -12,6 +12,38 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 1er janvier : corrections de l'audit
+
+**Fin de course**
+- [ ] Course au temps finie avec peu d'essence : ni « box, box », ni « environ 2 tours d'essence » dans le dernier tour.
+- [ ] Course avec de quoi finir de justesse : pas de « il faudra ravitailler ».
+
+**Multi-classes**
+- [ ] Le leader général passe entre toi et une voiture de ta classe : l'écart reste en secondes, dans les overlays et à la voix.
+- [ ] « Je ressors où ? » juste avant l'arrêt : la place annoncée est celle de la sortie.
+- [ ] Une voiture de ta classe à un vrai tour : elle n'est pas annoncée comme un rival à 2 s. Lancer l'enregistrement de la séance : ce cas manque dans nos données.
+- [ ] Seul de ta classe, à l'arrivée : la place au général, pas « victoire ».
+
+**Ordres au stand, à la voix**
+- [ ] « Mets 30 litres », puis « oui, ok » : 30 au menu.
+- [ ] Juste après « c'est noté », « annule », puis « oui » : le menu revient comme avant.
+- [ ] Voiture à énergie virtuelle : « j'ai assez pour 10 tours ? » compte l'énergie quand elle finit avant l'essence.
+- [ ] « Je peux faire deux tours de plus ? » : la conso à viser est donnée. La tenir un relais : tu atteins bien le tour annoncé.
+- [ ] Essais au sec, puis sous la pluie : page Stratégie, la conso du sec ne bouge pas, celle de la pluie s'affiche à la ligne « Rythme sur piste mouillée ».
+- [ ] Stop-and-go avec un ordre au menu : l'ordre revient après la purge, essence comprise. Un ordre dicté entre-temps est gardé.
+- [ ] Départ trop rapide : la pénalité annonce le départ, pas la voie des stands.
+- [ ] Course sous la pluie, « la pluie va durer ? » ou « il pleut jusqu'à la fin ? » : la prévision, pas un ordre de pneus ou d'essence. « Les pneus vont durer jusqu'à la fin ? » : pas d'ordre relu non plus.
+
+**Coach**
+- [ ] Collé derrière une voiture : le coach se tait.
+- [ ] Piste libre : plus de « freine 150 mètres plus tard ». Les conseils qui restent correspondent à ce que tu sens.
+
+**App**
+- [ ] Mot déclencheur allumé, 5 min sans parler, puis « ingénieur » et une question : réponse sans retard.
+- [ ] Jeu fermé, SimHub ouvert : la page Live propose « Lancer LMU ». Jeu ouvert : Live démarre tout seul.
+- [ ] Overlay « Delta par virage » : le chiffre ne tremble plus.
+- [ ] Deux PC sur ton compte Steam (possible dès la 1.2.1, le serveur est à jour) : les deux envoient leurs tours.
+
 ## 31 décembre : séance de Cris et pneus au départ
 
 - [ ] Après un choc, « répare tout » : l'ordre est relu, puis « oui » le met au menu. Sans dégât compté par le jeu : « rien à réparer », pas « aucune option du menu ».

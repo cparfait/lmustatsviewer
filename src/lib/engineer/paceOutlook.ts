@@ -66,7 +66,7 @@ export class PaceOutlook {
   }
 
   /** Lecture du moment (sans mémoire d'annonce). */
-  evaluate(standings: LiveStanding[], lap: number, lapsLeft: number | null, rain: number): PaceCall | null {
+  evaluate(standings: LiveStanding[], lap: number, lapsLeft: number | null, rain: number, trackLen = 0): PaceCall | null {
     if (lap < FROM_LAP || lapsLeft == null || lapsLeft < MIN_LAPS_LEFT || rain > RAIN_MAX) return null;
     const me = standings.find((s) => s.is_player);
     if (!me || me.in_pits || me.class_position <= 0) return null;
@@ -76,7 +76,7 @@ export class PaceOutlook {
     if (mine == null || measured.length < MIN_RIVALS) return null;
     const ahead = cls.find((s) => s.class_position === me.class_position - 1) ?? null;
     if (ahead && !ahead.in_pits) {
-      const gap = gapBetween(ahead, me);
+      const gap = gapBetween(ahead, me, standings, trackLen);
       const theirs = this.pace(ahead.driver);
       if (gap != null && theirs != null) {
         const perLap = theirs - mine; // + = je suis plus rapide
@@ -85,7 +85,7 @@ export class PaceOutlook {
     }
     const behind = cls.find((s) => s.class_position === me.class_position + 1) ?? null;
     if (behind) {
-      const gap = gapBetween(me, behind);
+      const gap = gapBetween(me, behind, standings, trackLen);
       const theirs = this.pace(behind.driver);
       if (gap == null || theirs == null) return null;
       const perLap = mine - theirs; // + = il est plus rapide
@@ -95,8 +95,8 @@ export class PaceOutlook {
   }
 
   /** L'annonce à faire maintenant, ou null (une fois, puis seulement si mieux et assez tard). */
-  call(standings: LiveStanding[], lap: number, lapsLeft: number | null, rain: number): PaceCall | null {
-    const c = this.evaluate(standings, lap, lapsLeft, rain);
+  call(standings: LiveStanding[], lap: number, lapsLeft: number | null, rain: number, trackLen = 0): PaceCall | null {
+    const c = this.evaluate(standings, lap, lapsLeft, rain, trackLen);
     if (!c) return null;
     const last = this.lastSaid;
     if (last) {

@@ -8,6 +8,7 @@
  */
 
 import type { LiveStanding } from "@/lib/api";
+import { gapWith } from "@/lib/livePosition";
 
 /** Écart minimal (s) pour parler d'un secteur. */
 export const MIN_DIFF_S = 0.15;
@@ -45,13 +46,13 @@ export function compareSectors(me: LiveStanding, rival: LiveStanding): Omit<Sect
 }
 
 /** Rival direct le plus proche (même classe, même tour, ±1 place, moins de MAX_GAP_S). */
-export function closestRival(standings: readonly LiveStanding[], me: LiveStanding): LiveStanding | null {
+export function closestRival(standings: readonly LiveStanding[], me: LiveStanding, trackLen = 0): LiveStanding | null {
   let best: { s: LiveStanding; gap: number } | null = null;
   for (const s of standings) {
-    if (s.is_player || s.vehicle_class !== me.vehicle_class || s.laps_behind_leader !== me.laps_behind_leader) continue;
+    if (s.is_player || s.vehicle_class !== me.vehicle_class) continue;
     if (Math.abs(s.class_position - me.class_position) !== 1) continue;
-    const gap = Math.abs(s.time_behind_leader - me.time_behind_leader);
-    if (gap <= MAX_GAP_S && (!best || gap < best.gap)) best = { s, gap };
+    const gap = gapWith(me, s, standings, trackLen);
+    if (gap != null && gap <= MAX_GAP_S && (!best || gap < best.gap)) best = { s, gap };
   }
   return best?.s ?? null;
 }
@@ -64,9 +65,9 @@ export class SectorDuelCaller {
   }
 
   /** À chaque tour bouclé. */
-  lap(lap: number, standings: readonly LiveStanding[], me: LiveStanding): SectorDuel | null {
+  lap(lap: number, standings: readonly LiveStanding[], me: LiveStanding, trackLen = 0): SectorDuel | null {
     if (lap - this.lastLap < EVERY_LAPS) return null;
-    const rival = closestRival(standings, me);
+    const rival = closestRival(standings, me, trackLen);
     if (!rival || rival.in_pits || me.in_pits) return null;
     const c = compareSectors(me, rival);
     if (!c) return null;

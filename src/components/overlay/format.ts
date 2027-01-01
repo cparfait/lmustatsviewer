@@ -9,7 +9,7 @@
 import type { LiveData } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { liveClassColor } from "@/lib/staticData";
-import { computeStrategy, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
+import { computeStrategy, fuelToAddShown, lapsBehindLeader, raceLapsLeft, stopLapsToCover } from "@/lib/strategy";
 import { playerClassPosition } from "@/lib/livePosition";
 
 /** Étiquettes de position des roues, localisées (ordre rF2 : FL, FR, RL, RR). */
@@ -101,15 +101,17 @@ export function computeFuelToFinish(
   tel: LiveData["telemetry"],
   lapsBehind = 0,
   standings: LiveData["standings"] = [],
-): { lapsLeft: number; toCover: number; fuelNeeded: number; fuelToAdd: number } | null {
+): { lapsLeft: number; toCover: number; aimLaps: number; fuelNeeded: number; fuelToAdd: number } | null {
   const s = computeStrategy(sc, player, tel, lapsBehind, standings);
   if (!s || s.sessionLapsLeft == null || s.fuelNeeded == null || s.fuelToAdd == null)
     return null;
   return {
     lapsLeft: s.sessionLapsLeft,
-    // Distance à couvrir depuis la place en piste (marge comprise au temps) : celle de « À ajouter ».
-    toCover: s.lapsToCover ?? s.sessionLapsLeft,
+    // Distance à couvrir depuis la place en piste : la vraie, qui décide d'un arrêt (D-103)…
+    toCover: stopLapsToCover(s) ?? s.sessionLapsLeft,
+    // … et celle à viser, marge de fin comprise (consommation à tenir).
+    aimLaps: s.lapsToCover ?? s.sessionLapsLeft,
     fuelNeeded: s.fuelNeeded,
-    fuelToAdd: s.fuelToAdd,
+    fuelToAdd: fuelToAddShown(s) ?? s.fuelToAdd,
   };
 }

@@ -308,6 +308,14 @@ function timeAt(tr: LapTrace, d: number): number | null {
 }
 
 /**
+ * Distance sur le tour à lire en face du chrono. `lap_dist` n'avance que 5 fois par seconde,
+ * le chrono 20 fois : entre deux, le delta montait puis retombait (jusqu'à +0,17 s contre
+ * soi-même). `lap_dist_est` comble l'intervalle (audit 2027-01-01, T-15).
+ */
+export const deltaDist = (tel: { lap_dist: number; lap_dist_est: number }): number =>
+  tel.lap_dist_est > 0 ? tel.lap_dist_est : tel.lap_dist;
+
+/**
  * Enregistre les tours du joueur (distance → temps) et donne le delta à la même
  * distance sur trois références : meilleur tour de la séance, meilleur tour du
  * relais en cours, dernier tour. Un tour passé par les stands ne sert pas de

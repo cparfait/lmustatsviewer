@@ -156,6 +156,11 @@ export function nextRain(
   return null;
 }
 
+/** La prévision donne-t-elle déjà de la pluie maintenant ? (`nextRain` se tait alors.) */
+export function rainNow(nodes: WetNode[], fracNow: number, threshold = RAIN_THRESHOLD): boolean {
+  return interp(nodes, fracNow).RainChance >= threshold;
+}
+
 /**
  * Fin de la pluie probable : quand la chance repasse sous le seuil APRÈS maintenant,
  * en secondes (croisement interpolé), ou null (il ne « pleut » pas selon la

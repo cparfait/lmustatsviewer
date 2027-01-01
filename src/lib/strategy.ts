@@ -97,7 +97,7 @@ export interface TimedRaceLaps {
   leaderLapsLeft: number;
   /** Le leader passe la ligne tout près de la fin du temps : un tour de plus ou de moins possible. */
   tight: boolean;
-  /** Temps au tour retenus (s). */
+  /** Temps au tour retenus (s) ; 0 = inconnu, après le drapeau seulement. */
   myPace: number;
   leaderPace: number;
 }
@@ -166,15 +166,18 @@ export function timedRaceLaps(
   const me = car ?? standings.find((s) => s.is_player);
   const leader = standings.find((s) => s.position === 1);
   if (!me || !leader || !(lapLen > 0)) return null;
-  const leaderPace = paceLapTime(leader.last_lap_time, leader.best_lap_time);
-  const myPace = paceLapTime(me.last_lap_time, me.best_lap_time);
-  if (!(leaderPace > 0) || !(myPace > 0)) return null;
   const T = Math.max(0, sc.end_et - sc.session_time) + extraS;
+  const leaderPace = paceLapTime(leader.last_lap_time, leader.best_lap_time);
+  // Pas un tour chronométré (coupes, départ raté) : une fois le temps écoulé, seule la place en
+  // piste compte encore, et le rythme du leader donne la distance la plus longue possible. Sans
+  // lui, « environ 2 tours d'essence » tombait dans le dernier tour (course du 31/12, C-1).
+  const myPace = paceLapTime(me.last_lap_time, me.best_lap_time) || (T <= 0 ? leaderPace : 0);
   const left = (s: LiveStanding) => 1 - Math.max(0, Math.min(1, s.lap_dist / lapLen));
   // Arrivées déjà jugées (rF2 `mFinishStatus` ≠ 0) : la voiture a fini, ou le drapeau est
   // déjà sorti et elle n'a plus que son tour en cours (revue 2026-12-19).
   if (me.finish_status) return { lapsLeft: 0, distance: 0, leaderLapsLeft: 0, tight: false, myPace, leaderPace };
   if (leader.finish_status === 1) return { lapsLeft: 1, distance: left(me), leaderLapsLeft: 0, tight: false, myPace, leaderPace };
+  if (!(leaderPace > 0) || !(myPace > 0)) return null;
 
   // Passages du leader : 1er à la fin de son tour, puis un par tour ; drapeau au premier après T.
   const first = left(leader) * leaderPace;
@@ -215,6 +218,10 @@ export function isFinalTimedLap(sc: LiveData["session"], standings: readonly Liv
  * fois de moins que nous l'estimons, + `FINISH_MARGIN_LAPS`.
  */
 function timedLapsToCover(sc: NonNullable<LiveData["session"]>, standings: readonly LiveStanding[], t: TimedRaceLaps): number {
+  // Temps écoulé : le leader finit son tour et nous le nôtre. Plus rien à gagner ni à perdre sur
+  // l'horloge, donc pas de réserve de rythme : elle ajoutait un tour dans le dernier, et
+  // l'ingénieur criait « box, carburant critique » à quelques secondes du drapeau (audit 2027-01-01, C-1).
+  if (sc.end_et <= sc.session_time) return t.distance + FINISH_MARGIN_LAPS;
   const drift = Math.min(DRIFT_MAX_LAPS * t.leaderPace, Math.max(DRIFT_MIN_LAPS * t.leaderPace, PACE_DRIFT * Math.max(0, sc.end_et - sc.session_time)));
   return Math.max(t.distance, timedRaceLaps(sc, standings, drift, undefined, 1)?.distance ?? 0) + FINISH_MARGIN_LAPS;
 }
@@ -281,6 +288,17 @@ export function computeStrategy(
 export function stopLapsToCover(s: Pick<StrategySnapshot, "lapsToCover" | "finishMarginLaps"> | null | undefined): number | null {
   if (s?.lapsToCover == null) return null;
   return Math.max(0, s.lapsToCover - (s.finishMarginLaps ?? 0));
+}
+
+/**
+ * « À ajouter pour finir », tel qu'on l'affiche (L). Vraie distance couverte : négatif ou nul
+ * (le surplus). Sinon le manque, **marge comprise** : elle s'ajoute à ce qu'on remet, elle ne
+ * fait jamais afficher un manque à elle seule (D-103), comme la fenêtre d'arrêt.
+ */
+export function fuelToAddShown(s: Pick<StrategySnapshot, "fuelToAdd" | "fuelPerLap" | "finishMarginLaps"> | null | undefined): number | null {
+  if (s?.fuelToAdd == null) return null;
+  const real = s.fuelToAdd - (s.finishMarginLaps ?? 0) * s.fuelPerLap;
+  return real > 0 ? s.fuelToAdd : real;
 }
 
 /** Au-delà de ce rapport au meilleur tour, le dernier tour n'est pas un tour de course. */

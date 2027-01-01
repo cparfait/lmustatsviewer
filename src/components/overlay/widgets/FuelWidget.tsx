@@ -77,6 +77,8 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
   // Même distance que « À ajouter » (depuis la place en piste), comparée à une autonomie
   // qui part elle aussi d'ici : le widget ne dit plus « +0,9 L » et « Sans arrêt » ensemble (C-6).
   const sessionLeft = calc?.toCover ?? null;
+  // Consommation à viser : elle garde la marge de fin, elle (on lève le pied, D-103).
+  const aimLaps = calc?.aimLaps ?? null;
   const good = SEMANTIC.gain;
   const bad = SEMANTIC.loss;
   // Économie : cibles pour tenir 1, 2, 3 tours de plus, sur la ressource limitante.
@@ -106,7 +108,7 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
   const showLaps = content.lapsLeft !== false;
   const showPit = content.pitWindow !== false;
   const lapsText = (n: number | null) => (n != null ? t("overlays.elements.lapsCount", { count: Number(n.toFixed(1)) }) : null);
-  const showTarget = content.fuelTarget !== false && sessionLeft != null && sessionLeft > 0 && tel != null;
+  const showTarget = content.fuelTarget !== false && aimLaps != null && aimLaps > 0 && tel != null;
 
   return (
     <Panel accent={accent} style={{ width: 320 }}>
@@ -181,8 +183,8 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
               <span className="text-[13px] font-normal text-white/75">{t("overlays.elements.fuelTarget")}</span>
               <span style={{ color: canFinish ? good : undefined }}>
                 {ve > 0 && veUse
-                  ? `${((ve * 100) / sessionLeft).toFixed(1)} %/${t("overlays.elements.lapUnit")}`
-                  : `${unitNum("perLap", tel.fuel / sessionLeft, 2)} ${perLapUnit}`}
+                  ? `${((ve * 100) / aimLaps).toFixed(1)} %/${t("overlays.elements.lapUnit")}`
+                  : `${unitNum("perLap", tel.fuel / aimLaps, 2)} ${perLapUnit}`}
               </span>
             </div>
           )}

@@ -67,7 +67,7 @@ import { noteMeasure } from "@/lib/liveMeasures";
 import { cliffFor, crossoverPays, defaultWearPrior, isWetCompound, wheelWear } from "./tyres";
 import { carNumber, radioClass, radioName } from "./text";
 import { spotterBeforeGreen } from "@/lib/spotter";
-import { isMulticlass, scopedPosition } from "@/lib/livePosition";
+import { gapWith, scopeClass, scopedPosition } from "@/lib/livePosition";
 import { CautionPitCaller } from "./cautionPit";
 import { warmupCost } from "./advice";
 import { FuelEnergyWatch } from "./fuelEnergy";
@@ -121,7 +121,7 @@ import { FrozenOrderTracker, pitsClosedNow, type Column, type FoTarget } from ".
 import { EndgameWatcher } from "./endgame";
 import { CallCheck, callLine } from "./callCheck";
 import { PaceOutlook } from "./paceOutlook";
-import { chequeredPhrase, clockJumped, dnfStillDriving, RaceSeen, SAVE_RETRY_MS, saveVerdict } from "./debriefRadio";
+import { chequeredPhrase, clockJumped, dnfStillDriving, finalPlace, type GridStart, gridStart, RaceSeen, SAVE_RETRY_MS, saveVerdict } from "./debriefRadio";
 import { arrivalPhrase, ArrivalPrep, arrivalRearms, arrivalWindow, loadTrackArrival, within } from "./trackRecall";
 import { TyreEventWatcher } from "./tyreEvents";
 import { StopBriefGate, stopBriefing, stopWorkText } from "./stopBriefing";
@@ -422,7 +422,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const paceOutlookRadio = useAppStore((s) => s.paceOutlookRadio);
   const pace = useRef(new PaceOutlook());
   /** Place en classe vue sur la grille (tour 0), null si le départ n'a pas été vu. */
-  const startClassPos = useRef<number | null>(null);
+  const startGrid = useRef<GridStart | null>(null);
   const debriefSaid = useRef(false);
   /** La course a été vue rouler (tour ≥ 1 sans arrivée) : condition du bilan au damier. */
   const raceSeen = useRef(new RaceSeen());
@@ -834,7 +834,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       stopBrief.current.reset();
       pace.current.reset();
       paceLap.current = -1;
-      startClassPos.current = null;
+      startGrid.current = null;
       raceSeen.current.restart(now);
       lastLapWasOut.current = false;
       debriefSaid.current = false;
@@ -915,8 +915,9 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // finir, « 2 tours d'essence » à 2 tours de l'arrivée n'est que du bruit.
     const laps =
       tel && tel.fuel_laps_remaining > 0 ? Math.floor(tel.fuel_laps_remaining) : 99;
-    const enoughToFinish =
-      strat?.lapsToCover != null && !!tel && tel.fuel_laps_remaining >= strat.lapsToCover;
+    // Vraie distance, comme la fenêtre d'arrêt : la marge de fin ne fait pas alerter (D-103).
+    const toCover = stopLapsToCover(strat);
+    const enoughToFinish = toCover != null && !!tel && tel.fuel_laps_remaining >= toCover;
     const windowHandles = isRace && !!pw?.required;
     if (warmedUp && laps >= 1 && laps <= 3 && laps < fuelBucket.current && (full || (!enoughToFinish && !windowHandles))) {
       say("fuel:laps", t("live.vFuelLaps", { n: laps }), "critical");
@@ -1048,7 +1049,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       // Position annoncée : dans la classe en multiclasse (réglage), sinon au
       // général. Changement de périmètre (réglage basculé, classes qui
       // apparaissent) → nouvelle base, pas de fausse « place gagnée/perdue ».
-      const sp = scopedPosition(data.standings, classPositions);
+      const sp = scopedPosition(data.standings, classPositions, sc.track_length);
       const scopeKey = sp?.cls ?? "";
       if (scopeKey !== prevScope.current) {
         prevScope.current = scopeKey;
@@ -1084,7 +1085,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       // Abandon déjà annoncé avec sa place (plus bas) : pas une seconde fois.
       if (posCh && !(gain?.reason === "out" && gain.retired && extras.retirements)) {
         // Place gagnée : la suivante est nommée si elle est à portée (même tour, ≤ 5 s).
-        const next = posCh.to < posCh.from && playerStanding && isRace && extras.rivalNames ? nextRival(data.standings, playerStanding) : null;
+        const next = posCh.to < posCh.from && playerStanding && isRace && extras.rivalNames ? nextRival(data.standings, playerStanding, sc.track_length) : null;
         say(
           "pos:change",
           gain?.reason === "pit"
@@ -1664,11 +1665,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
                 s.vehicle_class === playerStanding.vehicle_class &&
                 s.class_position === playerStanding.class_position + dir,
             );
-            if (!nb || nb.in_pits || nb.laps_behind_leader !== playerStanding.laps_behind_leader) {
+            const gap = nb && !nb.in_pits ? gapWith(playerStanding, nb, data.standings, sc.track_length) : null;
+            if (!nb || gap == null) {
               engineer.closing.invalidate(side);
               continue;
             }
-            const gap = Math.abs(nb.time_behind_leader - playerStanding.time_behind_leader);
             const est = engineer.closing.push(side, nb.driver, gap);
             if (!est || (est.trend !== "closing" && est.trend !== "opening")) continue;
             const name = radioName(nb.driver);
@@ -1801,8 +1802,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           // Stop-and-go purgé : l'ordre mis de côté revient au menu pour l'arrêt suivant.
           if (hasDeferredMenu())
             void restoreDeferredMenu()
-              .then((ok) => {
-                if (ok) lateSays.current.push({ key: "pen:restore", text: t("live.vPenMenuRestored"), prio: "normal", score: 55 });
+              .then((res) => {
+                if (res === "restored") lateSays.current.push({ key: "pen:restore", text: t("live.vPenMenuRestored"), prio: "normal", score: 55 });
+                // Pas remis : le dire, sinon le pilote s'arrête avec un menu vide.
+                else if (res === "failed") lateSays.current.push({ key: "pen:restore", text: t("live.vPenMenuNotRestored"), prio: "normal", score: 80 });
               })
               .catch(() => {});
         }
@@ -1816,7 +1819,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           // arrêt prévu, pluie, écarts) au lieu du seul « tu reprends le volant ».
           let selfText = "";
           if (swap.self) {
-            const gaps = classNeighbourGaps(data.standings, playerStanding);
+            const gaps = classNeighbourGaps(data.standings, playerStanding, sc.track_length);
             const planned = engineer.pit.planned;
             selfText = takeoverPhrase(
               takeoverItems({
@@ -2441,8 +2444,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         const nb = data.standings.find(
           (s) => s.vehicle_class === playerStanding.vehicle_class && s.class_position === playerStanding.class_position + dir,
         );
-        if (!nb || nb.laps_behind_leader !== playerStanding.laps_behind_leader) return Infinity;
-        return Math.abs(nb.time_behind_leader - playerStanding.time_behind_leader);
+        return (nb ? gapWith(playerStanding, nb, data.standings, sc.track_length) : null) ?? Infinity;
       };
       nearestGap = Math.min(neighborGap(-1), neighborGap(1));
       const level = tone.current.update(
@@ -2481,7 +2483,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
 
       // ── Secteurs contre le rival direct le plus proche (course) ──────────
       if (extras.rivalNames && isRace && lapDone && warmedUp && playerStanding && !inPits) {
-        const duel = sectorDuel.current.lap(player.total_laps, data.standings, playerStanding);
+        const duel = sectorDuel.current.lap(player.total_laps, data.standings, playerStanding, sc.track_length);
         if (duel) {
           const v = { name: radioName(duel.rival.driver), sa: duel.gain?.s, a: duel.gain?.tenths, sb: duel.loss?.s, b: duel.loss?.tenths };
           const key = duel.gain && duel.loss ? "live.vSectorDuelBoth" : duel.gain ? "live.vSectorDuelGain" : "live.vSectorDuelLoss";
@@ -2582,7 +2584,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         const st = useAppStore.getState();
         if (inPits) remarks.current.pit();
         else if (player.last_lap_time > 0) {
-          const sp = scopedPosition(data.standings, st.classPositions);
+          const sp = scopedPosition(data.standings, st.classPositions, sc.track_length);
           const near = (s: LiveData["standings"][number] | null, gap: number | null) => (s && gap != null ? { id: String(s.id ?? s.driver), gap } : null);
           remarks.current.push({
             lap: player.total_laps,
@@ -2888,8 +2890,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // sans arrêt ; le tien est toujours dit). En multiclasse avec « Positions
     // annoncées dans la classe », le meilleur temps de ta classe : celui du
     // général est presque toujours celui de la classe la plus rapide.
-    const playerClass = data.standings.find((s) => s.is_player)?.vehicle_class;
-    const fastestCls = classPositions && playerClass != null && isMulticlass(data.standings) ? playerClass : null;
+    // Seul de ta classe : celui du général, « meilleur temps de ta classe » serait toujours le tien.
+    const fastestCls = scopeClass(data.standings, classPositions);
     if (fastestCls !== prevFastestScope.current) {
       prevFastestScope.current = fastestCls;
       prevFastest.current = 0;
@@ -2958,7 +2960,9 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
 
     // ── Ravitaillement nécessaire pour finir ─────────────────────────────────
     if (player && isRace && player.total_laps >= 1) {
-      if (strat && strat.fuelToAdd != null && strat.fuelToAdd > 0.5 && !refuelWarned.current) {
+      // La marge de fin s'ajoute à ce qu'on remet ; seule, elle ne demande pas d'arrêt (D-103).
+      const short = strat?.fuelToAdd != null ? strat.fuelToAdd - (strat.finishMarginLaps ?? 0) * strat.fuelPerLap : 0;
+      if (short > 0.5 && !refuelWarned.current) {
         say("fuel:refuel", t("live.vRefuelNeeded"), "normal", { score: 50, retryS: 20 });
         refuelWarned.current = true;
       }
@@ -2969,15 +2973,14 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const lapVoice = (s: number) => fmtLapVoice(s, t);
     const pickPart = (k: string, x: string) => variants.current.pick(k, x);
     const finishStatus = playerStanding?.finish_status ?? player?.finish_status ?? 0;
-    // Place de départ en classe : seulement si la grille a été vue (tour 0).
-    if (isRace && playerStanding && lapNow === 0 && finishStatus === 0 && playerStanding.class_position > 0)
-      startClassPos.current = playerStanding.class_position;
+    // Places de départ (classe et général) : seulement si la grille a été vue (tour 0).
+    if (isRace && lapNow === 0 && finishStatus === 0) startGrid.current = gridStart(data.standings) ?? startGrid.current;
     raceSeen.current.frame(now, isRace && lapNow >= 1 && finishStatus === 0);
     if (finishStatus !== 2) saveCheck.current = "none";
     pace.current.push(data.standings);
     if (paceOutlookRadio && isRace && warmedUp && !inPits && lapNow !== paceLap.current) {
       paceLap.current = lapNow;
-      const c = pace.current.call(data.standings, lapNow, strat?.sessionLapsLeft ?? null, weather?.rain ?? 0);
+      const c = pace.current.call(data.standings, lapNow, strat?.sessionLapsLeft ?? null, weather?.rain ?? 0, sc.track_length);
       if (c?.kind === "climbing")
         say("pos:pace", t("live.vPaceClimbing", { d: c.perLap.toFixed(1), name: radioName(c.driver) }), "chatty", { score: 25 });
       else if (c?.kind === "holding") say("pos:pace", t("live.vPaceHolding"), "chatty", { score: 20 });
@@ -3018,13 +3021,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const dnfHeld = finishStatus === 2 && (saveCheck.current !== "dnf" || dnfRolled.current);
     if (debriefRadio && isRace && finishStatus > 0 && !dnfHeld && raceSeen.current.seen && !debriefSaid.current && player) {
       debriefSaid.current = true;
-      const me = playerStanding;
       const debrief = chequeredPhrase(
         {
           status: finishStatus,
-          classPos: me && me.class_position > 0 ? me.class_position : null,
-          classCount: me ? data.standings.filter((s) => s.vehicle_class === me.vehicle_class).length : null,
-          startClassPos: startClassPos.current,
+          ...finalPlace(data.standings, startGrid.current),
           bestLap: player.best_lap_time > 0 ? player.best_lap_time : null,
           stops: player.num_pitstops,
           stopReasons: stopLog.current.stops,

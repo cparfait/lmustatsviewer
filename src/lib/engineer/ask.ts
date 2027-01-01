@@ -96,7 +96,7 @@ import { plannedPitLap } from "@/lib/engineer/pitWindow";
 import { MAX_LAP_REPORTS, parseLapReport, stopCandidates } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
-import { dropPitOrder, openPitOrder, orderClockS, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
+import { dropPitOrder, openPitOrder, orderClockS, orderJustWritten, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
 import { cancelHeldAnswer, heldOrder, holdAnswer, shouldHold, type HeldOrder } from "@/lib/engineer/answerHold";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
 import { citedCorner, cornerHere, findCorner, metresToExit, nextCorner, parseCornerCommand, trackCornerList, type TrackCorner } from "@/lib/engineer/cornerMute";
@@ -643,7 +643,7 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
     const guess = pendingGuess.get();
     const nowS = performance.now() / 1000;
     if (guess && !o.dryRun && !engineer.pitOrders.waiting && engineer.questions.latest(nowS)?.kind === "didYouMean") {
-      const said = r.intent === "yes" || r.intent === "no" ? r.intent : pitOrderAnswer(r.norm || normalize(strict, lang));
+      const said = r.intent === "yes" || r.intent === "no" ? r.intent : pitOrderAnswer(r.norm || normalize(strict, lang), lang);
       // Toute autre phrase ferme la question : un « oui » dit plus tard ne vaut plus.
       engineer.questions.close("didYouMean");
       pendingGuess.set(null);
@@ -687,7 +687,7 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
   const orderOpen = !o.dryRun && (engineer.pitOrders.waiting || !!heldOrder());
   const answersOrder =
     !!calmAsk && orderOpen &&
-    (["yes", "no", "ackBox", "pitUndo"].includes(calmAsk.intent ?? "") || !!pitOrderAnswer(calmAsk.norm) || refusesOrder(calmAsk.norm, lang) || !!amendedAmount(calmAsk.norm, lang));
+    (["yes", "no", "ackBox", "pitUndo"].includes(calmAsk.intent ?? "") || !!pitOrderAnswer(calmAsk.norm, lang) || refusesOrder(calmAsk.norm, lang) || !!amendedAmount(calmAsk.norm, lang));
   const silence = swears && !r.intent && !calmAsk?.intent && !hasRequest(calm) && wantsSilence(heard, lang);
   if (calmAsk && !firstRunTest && (answersOrder || (!r.intent && !calmAsk.intent && safetyIntentOf(calmAsk.norm)))) r = calmAsk;
   else if (swears) {
@@ -890,7 +890,7 @@ What the driver said: "${free}"`,
     const waiting = !o.dryRun && engineer.pitOrders.waiting;
     // « Annule le dernier ordre » vise d'abord celui qui attend encore.
     if (waiting && r.intent === "pitUndo") r = { ...r, intent: "no" };
-    if (held && (r.intent === "yes" || r.intent === "ackBox" || r.intent === "thanks" || pitOrderAnswer(norm) === "yes")) {
+    if (held && (r.intent === "yes" || r.intent === "ackBox" || r.intent === "thanks" || pitOrderAnswer(norm, lang) === "yes")) {
       // « Reçu » répond à « je te réponds après le freinage » : rien n'est encore relu.
       return { text: "", via: "command" };
     }
@@ -898,7 +898,7 @@ What the driver said: "${free}"`,
       cancelHeldAnswer();
       void appLog.write("info", "radio", "stand : ordre annulé par le pilote avant la relecture").catch(() => {});
     };
-    const saysNo = r.intent === "no" || pitOrderAnswer(norm) === "no" || refusesOrder(norm, lang);
+    const saysNo = r.intent === "no" || pitOrderAnswer(norm, lang) === "no" || refusesOrder(norm, lang);
     if (held && (r.intent === "no" || r.intent === "pitUndo" || (!r.intent && saysNo))) {
       dropHeld();
       return say(t("live.spPitOrderCancelled"), "command");
@@ -913,11 +913,25 @@ What the driver said: "${free}"`,
     }
   }
 
+  // « Annule », « laisse tomber », « annule tout » juste après « c'est noté au stand » : c'est
+  // l'ordre écrit qui est visé. Retour arrière relu, puis « oui » (D-42), et pas un « reçu » qui
+  // laisse tout en place. Une question ouverte garde sa réponse.
+  if (
+    !o.dryRun &&
+    !heldOrder() &&
+    !engineer.pitOrders.waiting &&
+    orderJustWritten() &&
+    !engineer.questions.latest(performance.now() / 1000) &&
+    !r.candidates.includes("rateWrong") &&
+    (r.intent === "no" || (!r.intent && (pitOrderAnswer(norm, lang) === "no" || refusesOrder(norm, lang))))
+  )
+    r = { ...r, intent: "pitUndo", ambiguous: false, candidates: ["pitUndo"], guess: "pitUndo" };
+
   // « Répare tout » que la dictée libre a mal entendu (« elle est partout ») : lu par la liste.
   // Jamais à la place d'une réponse à l'ordre qui attend.
   const listRepair =
-    !r.intent && !r.ambiguous && mode !== "ai" && !firstRunTest && !(engineer.pitOrders.waiting && pitOrderAnswer(norm))
-      ? repairFromList(free, strict, lang, mode !== "local" && st0.aiCoachEnabled)
+    !r.intent && !r.ambiguous && mode !== "ai" && !firstRunTest && !(engineer.pitOrders.waiting && pitOrderAnswer(norm, lang))
+      ? repairFromList(free, strict, lang)
       : null;
   if (listRepair) r = { ...r, intent: listRepair, candidates: [listRepair], guess: listRepair };
 
@@ -966,7 +980,7 @@ What the driver said: "${free}"`,
   // Dictée courte sortie à côté (« où » pour « oui », « non » sans lecture restreinte) :
   // quand un ordre attend, trois mots au plus suffisent pour valider ou refuser.
   if (engineer.pitOrders.waiting && !o.dryRun && r.intent !== "yes" && r.intent !== "no" && r.intent !== "ackBox") {
-    const said = pitOrderAnswer(norm);
+    const said = pitOrderAnswer(norm, lang);
     if (said) r = { ...r, intent: said };
   }
   // Réponse à « Ça va ? La voiture repart ? » : « ça va » → reçu ; « non », « ça tire »
@@ -983,16 +997,23 @@ What the driver said: "${free}"`,
       return say(reply === "ok" ? radioLine(t, "live.spCrashOk") : damageReport(data, t), "command");
     }
   }
-  // « OK », « d'accord », « reçu » valent un oui quand un ordre attend.
-  if (r.intent === "ackBox" && engineer.pitOrders.waiting && !o.dryRun) r = { ...r, intent: "yes" };
-  if ((r.intent === "yes" || r.intent === "no") && engineer.pitOrders.waiting && !o.dryRun) {
+  // Réponse à l'ordre relu, d'où qu'elle soit comprise (motifs, liste des phrases) : « oui, ok »
+  // lu par la liste répondait « reçu » sans rien écrire. `null` : aucun ordre n'attendait.
+  const orderReply = async (id: AnswerIntent | null): Promise<AskResult | null> => {
+    // « OK », « d'accord », « reçu » valent un oui quand un ordre attend.
+    const yes = id === "yes" || id === "ackBox";
+    if (o.dryRun || !engineer.pitOrders.waiting || !(yes || id === "no")) return null;
     // Relais pris entre la relecture et le « oui » : l'ordre est abandonné, rien n'est écrit.
-    if (r.intent === "yes" && notAtWheel(data)) {
+    if (yes && notAtWheel(data)) {
       await resolvePitOrder(false, data, t);
       return say(notAtWheelText(t), "command");
     }
-    const answer = await resolvePitOrder(r.intent === "yes", data, t);
-    if (answer) return say(answer, "command");
+    const answer = await resolvePitOrder(yes, data, t);
+    return answer ? say(answer, "command") : null;
+  };
+  {
+    const replied = await orderReply(r.intent);
+    if (replied) return replied;
   }
   // « C'est faux » sans question ni ordre en attente : note la dernière annonce.
   {
@@ -1161,7 +1182,7 @@ What the driver said: "${free}"`,
     const weak = !!cmd && !aiReady && !!free && matchIntent(free, lang) === cmd && matchIntent(free, lang, true) !== cmd && r.guess !== cmd;
     const asked = weak ? askTopic(r.guess && isAskable(r.guess) ? r.guess : cmd) : null;
     if (asked) return asked;
-    if (cmd) return runIntent(cmd, "phrases");
+    if (cmd) return (await orderReply(cmd)) ?? runIntent(cmd, "phrases");
   }
 
   // ── 3. Sans IA : toujours une réponse locale ───────────────────────────────

@@ -17,10 +17,11 @@ import type { Intent } from "@/lib/spotterCommands";
 import { buildRivalInfo } from "@/lib/rival";
 import { computeStrategy, finishVerdict, fuelRangeLaps, paceLapTime, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
 import { VariantPicker } from "@/lib/engineer/variants";
+import { energyLaps } from "@/lib/engineer/liveRange";
 
 /** Formulations tournantes des réponses à plusieurs variantes. */
 const picker = new VariantPicker();
-import { scopedPosition, type ScopedPosition } from "@/lib/livePosition";
+import { gapBetween, scopedPosition, type ScopedPosition } from "@/lib/livePosition";
 import { radioClass } from "@/lib/engineer/text";
 import { lapVoiceText } from "@/lib/lapVoiceText";
 import { rubberLevel } from "@/lib/engineer/daylight";
@@ -78,17 +79,16 @@ export function predictPitExit(
 ): PitExitPrediction | null {
   const me = data.standings.find((s) => s.is_player);
   if (!me || pitLossSec <= 0 || me.position <= 0) return null;
-  const sp = scopedPosition(data.standings, classScope);
+  const len = data.session?.track_length ?? 0;
+  const sp = scopedPosition(data.standings, classScope, len);
   const cls = sp?.cls ?? null;
   const basePos = sp?.pos ?? me.position;
-  const myGap = me.time_behind_leader;
   let jumped = 0;
   for (const s of data.standings) {
     if (s.is_player || s.in_pits) continue; // déjà aux stands : ne nous repassera pas devant (cf. overlayPit)
     if (cls && s.vehicle_class !== cls) continue; // autres classes : pas des rivaux
-    if (s.laps_behind_leader !== me.laps_behind_leader) continue; // même tour seulement
-    const gapToMe = s.time_behind_leader - myGap; // > 0 = derrière moi
-    if (gapToMe > 0 && gapToMe < pitLossSec) jumped++;
+    const gapToMe = gapBetween(me, s, data.standings, len); // derrière moi, même tour seulement
+    if (gapToMe != null && gapToMe > 0 && gapToMe < pitLossSec) jumped++;
   }
   return { currentPos: basePos, newPos: basePos + jumped, lost: jumped, traffic: exitTraffic(data, me, pitLossSec) };
 }
@@ -146,7 +146,7 @@ export function buildStatus(
   const parts: string[] = [];
 
   // Position (classe en multiclasse si réglage actif, sinon générale).
-  const sp = scopedPosition(data.standings, classScope);
+  const sp = scopedPosition(data.standings, classScope, data.session?.track_length);
   if (sp) parts.push(positionPhrase(sp, t));
 
   // Aux stands : on le signale (et on omet les écarts plus bas).
@@ -178,9 +178,12 @@ export function buildStatus(
       );
   }
 
-  // Autonomie carburant (tours restants estimés par le plugin).
+  // Autonomie : la plus courte des deux, essence (estimée par le plugin) ou énergie virtuelle.
   const fuelLaps = data.telemetry?.fuel_laps_remaining ?? 0;
-  if (fuelLaps > 0) {
+  const eLaps = energyLaps(data);
+  if (eLaps != null && (!(fuelLaps > 0) || eLaps < fuelLaps)) {
+    parts.push(t("live.spEnergyRange", { n: Math.floor(eLaps) }));
+  } else if (fuelLaps > 0) {
     parts.push(t("live.spFuel", { n: Math.floor(fuelLaps) }));
   }
 
@@ -214,7 +217,7 @@ export function buildAnswer(
     case "gap": {
       if (inPits) return t("live.spInPits");
       const parts: string[] = [];
-      const sp = scopedPosition(data.standings, classScope);
+      const sp = scopedPosition(data.standings, classScope, data.session?.track_length);
       if (sp?.gapAhead) parts.push(t("live.spGapNext", { time: sp.gapAhead.toFixed(1) }));
       if (sp?.gapBehind) parts.push(t("live.spGapBehind", { time: sp.gapBehind.toFixed(1) }));
       return parts.length ? parts.join(", ") : t("live.spNoData");
@@ -247,15 +250,15 @@ export function buildAnswer(
       const minWear = wears.length ? Math.round(Math.min(...wears)) : null;
       const maxTemp = temps.length ? Math.round(Math.max(...temps)) : null;
       if (minWear !== null && maxTemp !== null) {
-        return t("live.spTyres", { wear: minWear, temp: maxTemp });
+        return picker.pick("live.spTyres", t("live.spTyres", { wear: minWear, temp: maxTemp }));
       }
-      if (minWear !== null) return t("live.spTyresWear", { wear: minWear });
+      if (minWear !== null) return picker.pick("live.spTyresWear", t("live.spTyresWear", { wear: minWear }));
       return t("live.spTyresTemp", { temp: maxTemp });
     }
 
     case "position": {
       const parts: string[] = [];
-      const sp = scopedPosition(data.standings, classScope);
+      const sp = scopedPosition(data.standings, classScope, data.session?.track_length);
       if (sp) parts.push(positionPhrase(sp, t));
       if (!inPits && sp?.gapLeader) {
         parts.push(t("live.spGapLeader", { time: sp.gapLeader.toFixed(1) }));

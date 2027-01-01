@@ -167,7 +167,7 @@ function indexing(): void {
 // ── Ingénieur ───────────────────────────────────────────────────────────────
 
 /** L'ingénieur complet, sur un faux jeu : chaque ligne est dite à la suite, `writes` = réglages écrits. */
-async function talks(cases: [lang: string, said: string[], writes: string[], what: string][]): Promise<void> {
+export async function talks(cases: [lang: string, said: string[], writes: string[], what: string][]): Promise<void> {
   const f = structuredClone(sampleLiveData(0)) as LiveData;
   f.player!.pit_state = 0;
   Object.assign(f.telemetry!, { fuel: 30, fuel_capacity: 75 });
@@ -373,17 +373,17 @@ async function repairs(): Promise<void> {
     for (const [intent, phrases] of Object.entries(table) as [RepairIntent, string[]][]) {
       for (const p of phrases) {
         ok(list.includes(p), `${lang} « ${p} » : dans la liste de la reconnaissance`);
-        eq(repairFromList("xx", p, lang, true), intent, `${lang} « ${p} » lu par la liste seule`);
+        eq(repairFromList("xx", p, lang), intent, `${lang} « ${p} » lu par la liste seule`);
         const want = intent === "pitRepairAll" ? "all" : intent === "pitRepairBody" ? "body" : "none";
         eq(parsePitOrder(normalize(p, lang), lang)?.repair, want, `${lang} « ${p} » en dictée libre : même ordre`);
       }
     }
   }
-  eq(repairFromList("", "répartition", "fr", false), null, "« répartition » : pas une réparation");
+  eq(repairFromList("", "répartition", "fr"), null, "« répartition » : pas une réparation");
   eq(commandFromPhrases("", "répartition", "fr", false), matchIntent("répartition", "fr"), "… mais toujours la répartition de freinage");
-  eq(repairFromList("", "tout", "fr", false), null, "un mot de la phrase seul : pas un ordre");
-  eq(repairFromList("tu penses quoi de la voiture devant moi", "répare tout", "fr", true), null, "longue question pour l'IA : pas un ordre");
-  eq(repairFromList("carburant", "répare tout", "fr", false), null, "la dictée libre a compris une commande : elle passe d'abord");
+  eq(repairFromList("", "tout", "fr"), null, "un mot de la phrase seul : pas un ordre");
+  eq(repairFromList("tu penses quoi de la voiture devant moi", "répare tout", "fr"), null, "longue question pour l'IA : pas un ordre");
+  eq(repairFromList("carburant", "répare tout", "fr"), null, "la dictée libre a compris une commande : elle passe d'abord");
 
   const f = structuredClone(sampleLiveData(0)) as LiveData;
   f.player!.pit_state = 0;

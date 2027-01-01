@@ -12,6 +12,8 @@
  */
 
 import type { Tr } from "@/i18n";
+import type { LiveStanding } from "@/lib/api";
+import { isMulticlass } from "@/lib/livePosition";
 import type { StopReason } from "./stopReason";
 
 export interface ChequeredInput {
@@ -21,6 +23,8 @@ export interface ChequeredInput {
   classCount: number | null;
   /** Place en classe vue sur la grille (null si le départ n'a pas été vu). */
   startClassPos: number | null;
+  /** Places au classement général (`finalPlace`) : la phrase ne parle pas de classe. */
+  overall?: boolean;
   bestLap: number | null;
   stops: number;
   /** Raison de chaque arrêt vu (tour d'entrée), dans l'ordre. Optionnel. */
@@ -28,6 +32,39 @@ export interface ChequeredInput {
 }
 
 export type Pick = (key: string, text: string) => string;
+
+/** Grille vue au tour 0 : places de départ et voitures de la classe. */
+export interface GridStart {
+  classPos: number;
+  overall: number;
+  classCount: number;
+}
+
+const classMates = (standings: readonly LiveStanding[], me: LiveStanding) => standings.filter((s) => s.vehicle_class === me.vehicle_class).length;
+
+export function gridStart(standings: readonly LiveStanding[]): GridStart | null {
+  const me = standings.find((s) => s.is_player);
+  return me && me.class_position > 0 ? { classPos: me.class_position, overall: me.position, classCount: classMates(standings, me) } : null;
+}
+
+/**
+ * Place du bilan : dans la classe, ou au classement général si le joueur n'a eu **aucun
+ * adversaire** dans la sienne, ni sur la grille ni à l'arrivée. « Victoire ! » était dit en
+ * finissant 9e sur 9, seul de sa classe (audit du 01/01, V-2).
+ */
+export function finalPlace(standings: readonly LiveStanding[], start: GridStart | null): { classPos: number | null; classCount: number | null; startClassPos: number | null; overall: boolean } {
+  const me = standings.find((s) => s.is_player);
+  if (!me) return { classPos: null, classCount: null, startClassPos: start?.classPos ?? null, overall: false };
+  const mates = classMates(standings, me);
+  const overall = isMulticlass(standings) && Math.max(mates, start?.classCount ?? 0) < 2;
+  const pos = overall ? me.position : me.class_position;
+  return {
+    classPos: pos > 0 ? pos : null,
+    classCount: overall ? standings.length : mates,
+    startClassPos: (overall ? start?.overall : start?.classPos) ?? null,
+    overall,
+  };
+}
 
 /** Faux abandon : délai avant de relire `UserData/Saves` quand rien n'a été trouvé (ms). */
 export const SAVE_RETRY_MS = 5000;
@@ -92,7 +129,7 @@ export function chequeredPhrase(i: ChequeredInput, t: Tr, lapVoice: (s: number) 
   const parts: string[] = [];
   if (p === 1) parts.push(say("live.vDebriefWin"));
   else if (p != null && p <= 3) parts.push(say("live.vDebriefPodium", { p }));
-  else if (p != null && i.classCount) parts.push(say("live.vDebriefClass", { p, n: i.classCount }));
+  else if (p != null && i.classCount) parts.push(say(i.overall ? "live.vDebriefOverall" : "live.vDebriefClass", { p, n: i.classCount }));
   else parts.push(say("live.vDebriefNoPlace"));
   if (p != null && i.startClassPos != null && i.startClassPos > 0) {
     const g = i.startClassPos - p;

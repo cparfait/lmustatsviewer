@@ -114,11 +114,17 @@ export const NO_CAR_GAP_S = 999;
  *    libres **seul en piste**, aucun tour n'était jamais retenu comme référence,
  *    donc le coach restait muet à vie (mode Découverte, sans explication) ;
  *  - l'inhibiteur « trafic » (`< 1,5 s`) mutait tous les virages.
- * On traite donc tout écart `≤ 0` comme *piste libre*. Le seul coût est de ne
+ * On traite donc un écart **nul** comme *piste libre*. Le seul coût est de ne
  * plus muter un virage où l'on serait exactement roue contre roue à 0,000 s.
+ *
+ * Le signe ne compte pas : le jeu donne un écart **négatif** pour la voiture de devant
+ * (1 249 images sur 1 249, Spa le 31/12). Lu « ≤ 0 = libre », le coach ne voyait jamais
+ * personne devant et conseillait de freiner plus tard à 0,8 s d'une voiture (audit
+ * 2027-01-01, K-2). `live.rs` le rend positif ; les enregistrements d'avant le gardent négatif.
  */
 function gapOrFree(raw: number | undefined | null): number {
-  return raw != null && raw > 0 ? raw : NO_CAR_GAP_S;
+  const gap = Math.abs(raw ?? 0);
+  return gap > 0 ? gap : NO_CAR_GAP_S;
 }
 
 /**

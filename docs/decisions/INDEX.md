@@ -132,3 +132,6 @@
 | D-132 | Utilisation de l'IA suivie sur le PC ; questions non comprises gardées, envoyées si le pilote le veut (2026-12-30) | [D-132-utilisation-ia-et-questions-non-comprises.md](D-132-utilisation-ia-et-questions-non-comprises.md) |
 | D-133 | Derek et Nina : l'ingénieur s'accorde avec sa voix (2026-12-30) | [D-133-derek-et-nina.md](D-133-derek-et-nina.md) |
 | D-134 | Mémoire rendue quand elle ne sert pas : overlays, voix, télémétrie (2026-12-31) | [D-134-memoire-rendue.md](D-134-memoire-rendue.md) |
+| D-135 | Partage : un accès par PC, cinq au plus ; jamais d'effacement annoncé à tort (2027-01-01) | [D-135-un-acces-par-pc.md](D-135-un-acces-par-pc.md) |
+| D-136 | « Un ou deux tours de plus » : conso à viser dite à la voix, 8 % d'économie au plus (2027-01-01) | [D-136-tours-de-plus-chiffres.md](D-136-tours-de-plus-chiffres.md) |
+| D-137 | Conso mesurée en essais : sec et pluie à part (2027-01-01) | [D-137-conso-sec-et-pluie.md](D-137-conso-sec-et-pluie.md) |

@@ -6,7 +6,7 @@
  */
 
 import type { LiveData, LiveStanding } from "@/lib/api";
-import { isMulticlass } from "@/lib/livePosition";
+import { gapBetween, scopeClass } from "@/lib/livePosition";
 import { paceLapTime } from "@/lib/strategy";
 import { pitScreen } from "@/lib/lmuRest";
 
@@ -74,14 +74,13 @@ export function pitExitView(data: LiveData, pitLossSec: number, classScope = tru
   if (!(pace > 0)) return null;
   const back = Math.min(pitLossSec / pace, 0.98) * len;
   const exitDist = mod(me.lap_dist - back, len);
-  const cls = classScope && isMulticlass(data.standings) ? me.vehicle_class : null;
+  const cls = scopeClass(data.standings, classScope);
   const passing = new Set<number>();
   for (const s of data.standings) {
     if (s.is_player || s.in_pits) continue;
     if (cls && s.vehicle_class !== cls) continue;
-    if (s.laps_behind_leader !== me.laps_behind_leader) continue;
-    const gap = s.time_behind_leader - me.time_behind_leader; // > 0 = derrière nous
-    if (gap > 0 && gap < pitLossSec) passing.add(standingKey(s));
+    const gap = gapBetween(me, s, data.standings, len); // derrière nous, même tour seulement
+    if (gap != null && gap > 0 && gap < pitLossSec) passing.add(standingKey(s));
   }
   return { exitDist, passing };
 }

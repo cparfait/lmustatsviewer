@@ -11,7 +11,7 @@ import { COACH_CHART_HINT } from "../coachCharts";
 import { formatTime } from "../../utils";
 import type { TelemetryMeta, TelemetryChannelData } from "../../api";
 import { cachedConfigFlag, FLAG_OFFICIAL_LAPS } from "../../configFlag";
-import { fastestOfficialLap, hasOfficialTimes, lapStatuses } from "../../telemetry/officialLaps";
+import { bestCompleteLap, fastestOfficialLap, hasOfficialTimes, lapStatuses } from "../../telemetry/officialLaps";
 import { DETECTED_CORNERS_NOTE } from "../knowledge/corner-numbering";
 
 const MAX_LAPS = 30;
@@ -126,15 +126,16 @@ export function buildTelemetryContext(
     if (meta.laps.length > MAX_LAPS) lines.push(`… (${meta.laps.length - MAX_LAPS} more)`);
     if (best?.game_time != null) lines.push(`Fastest lap: ${formatTime(best.game_time)} (L${best.lap})`);
   } else if (laps.length > 0) {
-    const best = laps.reduce((a, b) => (b.duration < a.duration ? b : a));
+    // Parmi les tours entiers seulement : un bout de tour n'est pas le meilleur (audit 2027-01-01, K-8).
+    const best = bestCompleteLap(meta.laps);
     lines.push("");
     lines.push("## Laps (duration)");
     for (const l of laps.slice(0, MAX_LAPS)) {
-      const tag = l.lap === best.lap ? "  ← fastest" : "";
+      const tag = l.lap === best?.lap ? "  ← fastest" : "";
       lines.push(`L${l.lap}: ${formatTime(l.duration)}${tag}`);
     }
     if (laps.length > MAX_LAPS) lines.push(`… (${laps.length - MAX_LAPS} more)`);
-    lines.push(`Fastest lap: ${formatTime(best.duration)} (L${best.lap})`);
+    if (best) lines.push(`Fastest lap: ${formatTime(best.duration)} (L${best.lap})`);
   }
 
   // Virages détectés (« C… ») : une seule note pour tous les blocs qui les citent.

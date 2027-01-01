@@ -2,8 +2,9 @@
 //!
 //! Piper (~100 Mo) et la dictée Parakeet (~700 Mo) restaient chargés tant que l'app
 //! tournait, même réduite près de l'horloge toute la journée. Jeu fermé et moteur inutilisé
-//! depuis dix minutes : sa mémoire est rendue. Jeu ouvert : rien n'est rendu, et la dictée
-//! choisie est rechargée d'avance. Un moteur rendu se recharge seul à la demande suivante.
+//! depuis dix minutes : sa mémoire est rendue. Jeu ouvert (avec ou sans plugin) : rien n'est
+//! rendu, et la dictée choisie est rechargée d'avance. Un moteur rendu se recharge seul à la
+//! demande suivante.
 
 use std::time::Duration;
 use tauri::AppHandle;

@@ -8,6 +8,7 @@
  */
 
 import type { LiveStanding } from "@/lib/api";
+import { gapBetween } from "@/lib/livePosition";
 
 export const GAP_MAX_S = 2;
 export const LAPS_MIN = 2;
@@ -33,16 +34,17 @@ function median(xs: number[]): number {
 }
 
 /** Voiture de la classe juste devant ou juste derrière, à moins de `GAP_MAX_S`, même tour. */
-export function closestClassRival(standings: readonly LiveStanding[]): { car: LiveStanding; ahead: boolean } | null {
+export function closestClassRival(standings: readonly LiveStanding[], trackLen = 0): { car: LiveStanding; ahead: boolean } | null {
   const me = standings.find((s) => s.is_player);
   if (!me || me.in_pits) return null;
-  const cls = standings.filter((s) => s.vehicle_class === me.vehicle_class && !s.in_pits && s.laps_behind_leader === me.laps_behind_leader);
+  const cls = standings.filter((s) => s.vehicle_class === me.vehicle_class && !s.in_pits);
   let best: { car: LiveStanding; ahead: boolean; gap: number } | null = null;
   for (const c of cls) {
     if (c.is_player) continue;
-    const gap = me.time_behind_leader - c.time_behind_leader;
-    if (Math.abs(gap) > GAP_MAX_S || gap === 0) continue;
-    if (!best || Math.abs(gap) < best.gap) best = { car: c, ahead: gap > 0, gap: Math.abs(gap) };
+    const front = gapBetween(c, me, standings, trackLen);
+    const gap = front || gapBetween(me, c, standings, trackLen);
+    if (!gap || gap > GAP_MAX_S) continue;
+    if (!best || gap < best.gap) best = { car: c, ahead: !!front, gap };
   }
   return best ? { car: best.car, ahead: best.ahead } : null;
 }
@@ -74,10 +76,10 @@ export class DuelZones {
    * À appeler à chaque trame. Un tour bouclé au contact du même rival ajoute ses écarts.
    * Renvoie le verdict courant (ou null tant qu'il manque des tours).
    */
-  update(standings: readonly LiveStanding[], zoneLen: number): DuelVerdict | null {
+  update(standings: readonly LiveStanding[], zoneLen: number, trackLen = 0): DuelVerdict | null {
     const me = standings.find((s) => s.is_player);
     if (!me || zoneLen <= 0) return null;
-    const r = closestClassRival(standings);
+    const r = closestClassRival(standings, trackLen);
     const lapDone = this.lastLap >= 0 && me.total_laps > this.lastLap;
     this.lastLap = me.total_laps;
     if (!r) return this.verdict(null, zoneLen);

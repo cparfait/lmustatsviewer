@@ -8,6 +8,7 @@
  */
 
 import type { LiveStanding } from "@/lib/api";
+import { gapBetween } from "@/lib/livePosition";
 
 /** Rang d'écart (places) qui fait d'une voiture un rival direct. */
 export const RIVAL_PLACES = 2;
@@ -40,9 +41,9 @@ export class RivalPenaltyWatch {
 }
 
 /** Voiture désormais devant dans la classe, au même tour et à portée, avec son écart (s). */
-export function nextRival(standings: readonly LiveStanding[], me: LiveStanding): { car: LiveStanding; gap: number } | null {
+export function nextRival(standings: readonly LiveStanding[], me: LiveStanding, trackLen = 0): { car: LiveStanding; gap: number } | null {
   const ahead = standings.find((s) => s.vehicle_class === me.vehicle_class && s.class_position === me.class_position - 1);
-  if (!ahead || ahead.in_pits || ahead.laps_behind_leader !== me.laps_behind_leader) return null;
-  const gap = me.time_behind_leader - ahead.time_behind_leader;
-  return gap > 0 && gap <= NEXT_RIVAL_MAX_S ? { car: ahead, gap } : null;
+  if (!ahead || ahead.in_pits) return null;
+  const gap = gapBetween(ahead, me, standings, trackLen);
+  return gap && gap <= NEXT_RIVAL_MAX_S ? { car: ahead, gap } : null;
 }

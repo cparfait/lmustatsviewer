@@ -24,10 +24,11 @@ import { engineer } from "./state";
 import { carNumber, classRank, radioClass, radioName } from "./text";
 import { pitWindow, saveAlternative, stopsNeeded } from "./pitWindow";
 import { nextSlowerAhead, onTrack, slowerPackAhead } from "./traffic";
-import { fromGameNodes, nextRain, pickForecast, rainEnd, wetSession, type WetNode } from "./forecast";
+import { fromGameNodes, nextRain, pickForecast, rainEnd, rainNow, wetSession, type WetNode } from "./forecast";
 import { brakePads, gameForecast, pitScreen, plannedStopSeconds, rivalEnergyLaps, rivalState } from "@/lib/lmuRest";
 import { stopBriefing, stopWorkText } from "./stopBriefing";
 import { energyLaps, energyPerLap } from "./liveRange";
+import { gapWith, sameLap } from "@/lib/livePosition";
 import { withExpected, type ExpectedSource } from "./expected";
 import { normalize, quietTopics, type AnswerIntent, type Entities, type WatchSpec } from "./router";
 import { chargePct, type WatchCond } from "./watches";
@@ -53,10 +54,10 @@ import {
   stintAdvice,
   tcAdvice,
   tyreWindow,
-  STINT_SAVE_PCT,
   type AidAdvice,
   type BiasAdvice,
   type Electronics,
+  type ExtraLap,
   type PushInput,
   type Rival,
   type TyreState,
@@ -130,22 +131,22 @@ function myRefLap(d: LiveData): number {
   return p.best_lap_time > 0 ? p.best_lap_time : p.last_lap_time > 0 ? p.last_lap_time : 0;
 }
 
+/** Écart (s) avec une autre voiture du même tour, null sinon (`gapWith`). */
+const gapTo = (d: LiveData, me: LiveStanding, s: LiveStanding) => gapWith(me, s, d.standings, d.session?.track_length);
+
 /**
  * Écart entre toi et une voiture : « à X secondes » / « à N tours », avec le
- * sens (« devant toi » / « derrière toi ») si `directional`.
+ * sens (« devant toi » / « derrière toi ») si `directional`. Même règle que le classement :
+ * moins d'un tour en piste se dit en secondes, quel que soit le compteur (audit I-2, L-11, C-2).
  */
-function relGap(t: Tr, me: LiveStanding, s: LiveStanding, directional = false): string {
+function relGap(t: Tr, d: LiveData, me: LiveStanding, s: LiveStanding, directional = false): string {
   const dl = s.laps_behind_leader - me.laps_behind_leader;
   const dt = s.time_behind_leader - me.time_behind_leader;
   const ahead = dl < 0 || (dl === 0 && dt < 0);
   const side = directional ? (ahead ? "Ahead" : "Behind") : "";
-  // Un tour au compteur mais moins d'un tour en temps : les voitures sont de part et d'autre
-  // de la ligne, l'écart se dit en secondes, comme dans le classement (audit I-2, L-11).
-  const back = dl > 0 ? s : me;
-  const ref = back.best_lap_time > 0 ? back.best_lap_time : back.last_lap_time;
-  const split = Math.abs(dl) === 1 && ref > 0 && Number.isFinite(dt) && Math.abs(dt) > 0 && Math.abs(dt) < ref && Math.sign(dt) === Math.sign(dl);
-  if (dl !== 0 && !split) return t(`live.spRelLaps${side}`, { count: Math.abs(dl) });
-  return t(`live.spRelSec${side}`, { time: Math.abs(dt).toFixed(1) });
+  const g = gapTo(d, me, s);
+  if (g == null && dl !== 0) return t(`live.spRelLaps${side}`, { count: Math.abs(dl) });
+  return t(`live.spRelSec${side}`, { time: (g ?? Math.abs(dt)).toFixed(1) });
 }
 
 /** « en GT3 » / « au général ». */
@@ -305,16 +306,19 @@ export function currentPitWindow(d: LiveData) {
   };
 }
 
-/** Prévision validée pour la séance en cours : prochaine pluie, ou « sec », ou null. */
+/**
+ * Prévision validée pour la séance en cours : prochaine pluie, ou « sec », ou null. `now` :
+ * pluie déjà annoncée maintenant ; avec `end` à null, elle dure jusqu'à la fin de la séance.
+ */
 export function currentForecast(
   d: LiveData,
-): { rain: { inS: number; chance: number } | null; end: { inS: number } | null } | null {
+): { now: boolean; rain: { inS: number; chance: number } | null; end: { inS: number } | null } | null {
   const sc = d.session!;
   if (sc.end_et <= 0) return null;
   const frac = Math.min(1, Math.max(0, sc.session_time / sc.end_et));
   const nodes = activeForecast(d, frac)?.nodes;
   if (!nodes) return null;
-  return { rain: nextRain(nodes, frac, sc.end_et), end: rainEnd(nodes, frac, sc.end_et) };
+  return { now: rainNow(nodes, frac), rain: nextRain(nodes, frac, sc.end_et), end: rainEnd(nodes, frac, sc.end_et) };
 }
 
 /** Prévision retenue : celle du jeu si cohérente, sinon le `.wet` validé. */
@@ -441,6 +445,28 @@ function noLossLine(t: Tr, all: readonly CornerLoss[], traffic: number): string 
 const advicePicker = new VariantPicker();
 const tv = (t: Tr, key: string, vars?: Record<string, unknown>) => advicePicker.pick(key, t(key, vars as never));
 
+/** Conso à viser, arrondie vers le bas : la tenir suffit toujours. */
+const floorTo = (v: number, digits: number) => {
+  const k = 10 ** digits;
+  return String(Math.floor(v * k + 1e-9) / k);
+};
+
+/** « Un tour de plus : 2,91 litres au tour, 3 % de moins » (D-136), ou null s'il n'y a rien à dire. */
+function extraLapsText(t: Tr, extra: ExtraLap[], tooMuchPct: number | null, energy: boolean, perLap: number): string | null {
+  if (tooMuchPct != null) return tv(t, "live.spStintMoreTooMuch", { pct: tooMuchPct });
+  const [one, two] = extra;
+  if (!one) return null;
+  if (energy) {
+    // Une décimale, sauf si la cible et la conso actuelle se diraient pareil.
+    const digits = Number(floorTo(one.target, 1)) < Number(perLap.toFixed(1)) ? 1 : 2;
+    const vars = { a: floorTo(one.target, digits), now: String(Number(perLap.toFixed(digits))) };
+    const first = tv(t, "live.spStintMoreEnergy1", vars);
+    return two ? `${first}. ${tv(t, "live.spStintMoreEnergy2", { b: floorTo(two.target, digits) })}` : first;
+  }
+  const first = tv(t, "live.spStintMoreFuel1", { a: floorTo(one.target, 2), pa: one.pct });
+  return two ? `${first}. ${tv(t, "live.spStintMoreFuel2", { b: floorTo(two.target, 2), pb: two.pct })}` : first;
+}
+
 /** Pneus du joueur pour les conseils : gomme restante et usure par tour. */
 function tyreState(d: LiveData): TyreState | null {
   const wear = wheelWear(d.telemetry?.wheels);
@@ -464,7 +490,8 @@ const wetTrack = (d: LiveData) => (d.weather?.rain ?? 0) > 0.1 || (d.weather?.pa
 /** Entrées communes « essence / pneus / rivaux » des conseils. */
 function pushInput(d: LiveData, o: AnswerOpts): PushInput {
   const { strat, info } = currentPitWindow(d);
-  const lapsLeft = strat?.lapsToCover ?? null;
+  // Vraie distance : la marge de fin ne fait pas dire « économise » à elle seule (D-103).
+  const lapsLeft = stopLapsToCover(strat);
   const perStint = info ? nextStintLaps(d, info.limitedBy === "energy") : null;
   // Fraction du tour comprise, comme « combien d'arrêts ? » : même effort annoncé (audit M-8).
   const alt = info ? saveAlternative(lapsLeft, info.rangeLaps, perStint, o.pitLossSec, playerLapFraction(d)) : null;
@@ -624,12 +651,22 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
   if (intent === "fuel" && o.norm) {
     const h = fuelHorizonLaps(o.norm, d);
     const tel = d.telemetry;
-    if (h != null && tel && tel.fuel_consumption > 0) {
+    const fuelLaps = tel && tel.fuel_consumption > 0 ? tel.fuel / tel.fuel_consumption : null;
+    // Énergie virtuelle plus courte que l'essence : c'est elle qui décide, comme plus bas.
+    const per = energyPerLap(d);
+    const eLaps = energyLaps(d);
+    if (h != null && per && eLaps != null && (fuelLaps == null || eLaps < fuelLaps)) {
+      const short = h - eLaps;
+      return short * per > 0.001
+        ? tv(t, "live.spEnergyHorizonShort", { laps: h, need: Math.ceil(h * per * 100 - 1e-9), short: Math.ceil(short * per * 100 - 1e-9) })
+        : tv(t, "live.spEnergyHorizonOk", { laps: h, count: Math.max(0, Math.floor(-short)) });
+    }
+    if (h != null && tel && fuelLaps != null) {
       const need = h * tel.fuel_consumption;
       const short = need - tel.fuel;
       return short > 0.1
         ? t("live.spFuelHorizonShort", { laps: h, need: need.toFixed(1), short: short.toFixed(1) })
-        : t("live.spFuelHorizonOk", { laps: h, count: Math.max(0, Math.floor(tel.fuel / tel.fuel_consumption - h)) });
+        : t("live.spFuelHorizonOk", { laps: h, count: Math.max(0, Math.floor(fuelLaps - h)) });
     }
   }
 
@@ -665,7 +702,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
         name: radioName(car.driver),
         pos: car.class_position,
         cls,
-        gap: relGap(t, me, car),
+        gap: relGap(t, d, me, car),
       });
     }
 
@@ -676,7 +713,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const label = classLabel(t, cls);
       if (!lead) return noData;
       if (lead.is_player) return t("live.spClassLeaderMe", { cls: label });
-      return t("live.spClassLeader", { cls: label, name: radioName(lead.driver), gap: relGap(t, me, lead, true) });
+      return t("live.spClassLeader", { cls: label, name: radioName(lead.driver), gap: relGap(t, d, me, lead, true) });
     }
 
     case "positionOf": {
@@ -686,7 +723,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const car = findAtPosition(d, e.pos, cls);
       if (!car) return t("live.spPositionNone", { pos: e.pos, cls: label });
       if (car.is_player) return t("live.spPositionMe", { pos: e.pos, cls: label });
-      return t("live.spPositionOf", { pos: e.pos, cls: label, name: radioName(car.driver), gap: relGap(t, me, car, true) });
+      return t("live.spPositionOf", { pos: e.pos, cls: label, name: radioName(car.driver), gap: relGap(t, d, me, car, true) });
     }
 
     case "carInfo": {
@@ -699,7 +736,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
         name: radioName(car.driver),
         pos: car.class_position,
         cls: radioClass(car.vehicle_class),
-        gap: relGap(t, me, car, true),
+        gap: relGap(t, d, me, car, true),
       };
       return no ? t("live.spCarInfo", { ...vars, car: t("live.spCarNo", { no }) }) : t("live.spCarInfoNoNum", vars);
     }
@@ -736,6 +773,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const f = currentForecast(d);
       if (!f) return t("live.spForecastNone");
       if (f.end) return t("live.spForecastRainEnd", { when: whenMinutes(t, f.end.inS) });
+      // Annoncée dès maintenant et sans fin connue : ce n'est pas « rien d'annoncé ».
+      if (f.now) return tv(t, "live.spForecastRainToEnd");
       return f.rain
         ? t("live.spForecastRain", { pct: f.rain.chance, when: whenMinutes(t, f.rain.inS) })
         : t("live.spForecastDry");
@@ -855,13 +894,15 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
 
     case "stops": {
       const { strat, info, lapFrac } = currentPitWindow(d);
-      if (!info || strat?.lapsToCover == null) return noData;
+      // Même distance que la fenêtre d'arrêt : sans la marge de fin (D-103).
+      const toCover = stopLapsToCover(strat);
+      if (!info || toCover == null) return noData;
       const perStint = nextStintLaps(d, info.limitedBy === "energy");
-      const n = stopsNeeded(strat.lapsToCover, info.rangeLaps, perStint, lapFrac);
+      const n = stopsNeeded(toCover, info.rangeLaps, perStint, lapFrac);
       if (n == null) return noData;
       if (n === 0) return t("live.spNoStopNeeded");
       // Alternative « économie » : un arrêt de moins en levant le pied.
-      const alt = saveAlternative(strat.lapsToCover, info.rangeLaps, perStint, o.pitLossSec, lapFrac);
+      const alt = saveAlternative(toCover, info.rangeLaps, perStint, o.pitLossSec, lapFrac);
       const base = t("live.spStops", { count: n });
       return alt && alt.maxCostS >= 0.1
         ? `${base} ${t(alt.stops === 0 ? "live.spStopsSaveNone" : "live.spStopsSave", { pct: alt.pct, count: alt.stops, s: alt.maxCostS.toFixed(1) })}`
@@ -1068,7 +1109,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
         { stopsLeft: (s) => (s.is_player ? mine : engineer.stints.estimate(d, s).stopsLeft), lossS: o.pitLossSec },
       );
       if (!f) return t("live.spFinishUnknown");
-      return tv(t, f.stops === "counted" ? "live.spFinishStops" : f.stops === "unknown" ? "live.spFinishNoStops" : "live.spFinish", { p: f.pos, of: f.of });
+      const key = f.stops === "counted" ? "live.spFinishStops" : f.stops === "unknown" ? "live.spFinishNoStops" : "live.spFinish";
+      return tv(t, f.overall ? `${key}All` : key, { p: f.pos, of: f.of });
     }
 
     case "adviseTc":
@@ -1147,14 +1189,14 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const ahead = me ? classNeighbor(d, me, -1) : null;
       // Voiture devant au classement mais avec un tour d'avance : la doubler en piste ne
       // reprend pas la place (avant : « prépare l'attaque », sans le dire).
-      const lapsUp = ahead && me ? me.laps_behind_leader - ahead.laps_behind_leader : 0;
+      const lapsUp = ahead && me && !sameLap(ahead, me) ? me.laps_behind_leader - ahead.laps_behind_leader : 0;
       if (ahead && lapsUp >= 1) return tv(t, "live.spPassLapAhead", { name: radioName(ahead.driver), count: lapsUp });
       const { strat } = currentPitWindow(d);
       const a = overtakeAdvice({
         ahead: ahead
           ? {
               driver: ahead.driver,
-              gap: c && c.driver === ahead.driver ? c.gap : Math.abs(ahead.time_behind_leader - (me?.time_behind_leader ?? 0)),
+              gap: c && c.driver === ahead.driver ? c.gap : ((me && gapTo(d, me, ahead)) ?? Math.abs(ahead.time_behind_leader - (me?.time_behind_leader ?? 0))),
               rate: c && c.driver === ahead.driver ? c.rate : 0,
               trend: c && c.driver === ahead.driver ? c.trend : "unknown",
               lapsToCatch: c && c.driver === ahead.driver ? c.lapsToCatch : null,
@@ -1187,13 +1229,17 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const { info } = currentPitWindow(d);
       const ahead = me ? classNeighbor(d, me, -1) : null;
       const behind = me ? classNeighbor(d, me, 1) : null;
-      const gapTo = (s: LiveStanding) => Math.abs(s.time_behind_leader - (me?.time_behind_leader ?? 0));
+      // Une voiture à un tour ne se joue pas à l'arrêt : elle ne compte pas.
+      const near = (s: LiveStanding | null) => {
+        const gap = s && !s.in_pits && me ? gapTo(d, me, s) : null;
+        return s && gap != null ? { driver: s.driver, gap } : null;
+      };
       const cls = me?.vehicle_class ?? "";
       const warm = engineer.warmupFor(d.session!.track, cls)?.s ?? null;
       const a = cutAdvice({
         stopAhead: !!info?.required,
-        ahead: ahead && !ahead.in_pits && ahead.laps_behind_leader === me?.laps_behind_leader ? { driver: ahead.driver, gap: gapTo(ahead) } : null,
-        behind: behind && !behind.in_pits ? { driver: behind.driver, gap: gapTo(behind) } : null,
+        ahead: near(ahead),
+        behind: near(behind),
         last: p.last_lap_time,
         best: p.best_lap_time,
         warmupS: warm,
@@ -1293,10 +1339,12 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
 
     case "extendStint": {
       const { strat, info, lapFrac } = currentPitWindow(d);
+      const perLap = info?.limitedBy === "energy" ? (energyPerLap(d) ?? 0) * 100 : (d.telemetry?.fuel_consumption ?? 0);
       const a = stintAdvice({
+        perLap,
         lapFrac,
         lap: p.total_laps,
-        lapsLeft: strat?.lapsToCover ?? null,
+        lapsLeft: stopLapsToCover(strat),
         rangeLaps: info?.rangeLaps ?? null,
         limitedBy: info?.limitedBy ?? "fuel",
         tyres: tyreState(d),
@@ -1306,7 +1354,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
           return tv(t, "live.spStintNoStop", { laps: a.marginLaps });
         case "fuel": {
           const base = tv(t, a.energy ? "live.spStintEnergy" : "live.spStintFuel", { lap: a.lastLap });
-          return a.saveLap != null ? `${base}, ${t("live.spStintSave", { pct: STINT_SAVE_PCT, lap: a.saveLap })}` : base;
+          const more = extraLapsText(t, a.extra, a.tooMuchPct, a.energy, perLap);
+          return more ? `${base}. ${more}` : base;
         }
         case "tyres":
           return tv(t, "live.spStintTyres", { wheel: t(`live.spWheel${a.wheel[0].toUpperCase()}${a.wheel[1]}`), lap: a.lastLap, fuel: a.fuelLap });

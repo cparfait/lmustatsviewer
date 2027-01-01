@@ -8,7 +8,7 @@ import { SectionHead } from "@/components/ProfileOverview";
 import { Select } from "@/components/ui/select";
 import { isTauri, queries, type CareerRace } from "@/lib/api";
 import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
-import { filterRaces, highlights, recurring, summarize, type OnlineFilter } from "@/lib/career";
+import { filterRaces, highlights, lastSeason, recurring, seasonBounds, summarize, type OnlineFilter } from "@/lib/career";
 import { CareerFactsCard } from "@/components/CareerFactsCard";
 
 /** Icône de chaque temps fort. */
@@ -31,7 +31,8 @@ export function ProfileCareer() {
     allowed: ["all", "online", "offline"],
   });
   const [cls, setCls] = usePageState("career.cls", "", { persist: true });
-  const [year, setYear] = usePageState("career.year", String(new Date().getFullYear()));
+  // Vide = pas encore choisie : la dernière année courue.
+  const [chosenYear, setYear] = usePageState("career.year", "");
 
   useEffect(() => {
     if (!isTauri()) {
@@ -45,11 +46,8 @@ export function ProfileCareer() {
   const classes = useMemo(() => [...new Set((races ?? []).map((r) => r.car_class))].sort(), [races]);
   // Classe relue d'un lancement précédent et absente des courses → « toutes ».
   useDropStaleChoice(cls, setCls, classes, "");
-  const period = useMemo(() => {
-    if (year === "all") return { from: null, to: null };
-    const y = Number(year);
-    return { from: Date.UTC(y, 0, 1) / 1000, to: Date.UTC(y + 1, 0, 1) / 1000 - 1 };
-  }, [year]);
+  const year = chosenYear || String(lastSeason(races ?? []));
+  const period = useMemo(() => seasonBounds(year), [year]);
   const list = useMemo(() => filterRaces(races ?? [], { online, cls, ...period }), [races, online, cls, period]);
   const sum = useMemo(() => summarize(list), [list]);
   const hl = useMemo(() => highlights(list), [list]);

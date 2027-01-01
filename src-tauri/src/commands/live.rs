@@ -1261,7 +1261,7 @@ pub struct PitSpot {
     pub z: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LiveSession {
     pub track: String,
     pub session: i32,
@@ -1333,6 +1333,8 @@ pub struct LiveExtended {
     /// facteur. 0 = inconnu (on retombe alors sur les pas bruts).
     #[serde(default)]
     pub track_limits_per_point: u8,
+    /// Écarts (s, positifs) à la voiture la plus proche **en piste**, toutes classes ;
+    /// 0 = personne ou inconnu.
     pub gap_ahead: f32,
     pub gap_behind: f32,
     /// Le jeu a annulé le tour en cours (`mLapInvalidated`).
@@ -2036,6 +2038,7 @@ fn fuel_lap_plausible(history: &[f64], used: f64) -> bool {
 }
 
 struct PollState {
+    game: GameWatch,
     last_lap_num: i32,
     fuel_at_lap_start: f64,
     lap_fuel_history: Vec<f64>,
@@ -2172,6 +2175,7 @@ impl PollState {
 
     fn new() -> Self {
         PollState {
+            game: GameWatch::default(),
             last_lap_num: 0,
             fuel_at_lap_start: 0.0,
             lap_fuel_history: Vec::new(),
@@ -3430,8 +3434,10 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 .map(|e| e.track_limits_per_penalty)
                 .unwrap_or(0),
             track_limits_per_point: lmu_elec.as_ref().map(|e| e.track_limits_per_point).unwrap_or(0),
-            gap_ahead: lmu_elec.as_ref().map(|e| e.gap_ahead).unwrap_or(0.0),
-            gap_behind: lmu_elec.as_ref().map(|e| e.gap_behind).unwrap_or(0.0),
+            // Le jeu donne un écart négatif pour la voiture de devant : le signe est retiré ici,
+            // une fois pour tous les lecteurs (audit 2027-01-01, K-2).
+            gap_ahead: lmu_elec.as_ref().map(|e| sane_gap(e.gap_ahead.abs())).unwrap_or(0.0),
+            gap_behind: lmu_elec.as_ref().map(|e| sane_gap(e.gap_behind.abs())).unwrap_or(0.0),
             lap_invalidated: lmu_elec.as_ref().is_some_and(|e| e.lap_invalidated == 1),
             abs_active: lmu_elec.as_ref().is_some_and(|e| e.abs_active == 1),
             tc_active: lmu_elec.as_ref().is_some_and(|e| e.tc_active == 1),
@@ -3864,16 +3870,69 @@ pub fn get_live_data() -> Result<LiveData, AppError> {
         .lock()
         .map_err(|e| AppError::Internal(format!("live state lock: {e}")))?;
     let state = guard.get_or_insert_with(PollState::new);
-    let mut data = extract(state);
+    let mut data = read_frame(state);
     data.rest = lmu_rest::live_view();
     Ok(data)
 }
 
-#[tauri::command]
+/// Le programme du jeu tourne-t-il ? `None` : liste des programmes illisible.
+fn game_process() -> Option<bool> {
+    super::tools::process_names()
+        .map(|names| super::tools::is_process_running(&names, super::tools::LMU_PROCESS))
+}
+
+/// Séance en cours, horloge qui avance : le jeu la fait vivre, quel que soit son nom.
+fn is_moving(d: &LiveData) -> bool {
+    d.connected && d.session.is_some() && !d.paused
+}
+
+/// Le jeu est-il ouvert ? Son programme fait foi : la mémoire partagée manque sans plugin, et
+/// un autre outil peut la garder ouverte jeu fermé (audit du 01/01, J-3). Elle ne décide que
+/// si la liste des programmes est illisible.
+fn game_open(process: Option<bool>, shared_memory: bool, moving: bool) -> bool {
+    moving || process.unwrap_or(shared_memory)
+}
+
+/// Le jeu est-il ouvert, même aux menus ? `async` : parcourt la liste des programmes.
+#[tauri::command(async)]
 pub fn is_sim_running() -> Result<bool, AppError> {
-    // La map de scoring n'existe que quand le jeu tourne et le plugin est chargé.
-    // On n'exige plus begin!=0 : le jeu peut être dans les menus (begin==0 valide).
-    Ok(read_shm(SCORING_MAP, 8).is_some())
+    let moving = last_frame().is_some_and(|d| is_moving(&d));
+    Ok(game_open(game_process(), read_shm(SCORING_MAP, 8).is_some(), moving))
+}
+
+/// Au plus une recherche du programme du jeu par… (menus et pause seulement).
+const GAME_CHECK: Duration = Duration::from_secs(2);
+
+/// Repère un jeu fermé dont la mémoire partagée est encore là.
+#[derive(Default)]
+struct GameWatch {
+    read_at: Option<Instant>,
+    open: bool,
+}
+
+impl GameWatch {
+    /// Données à écarter ? Cherche le programme seulement si elles n'avancent pas.
+    fn gone(&mut self, d: &LiveData, process: impl FnOnce() -> Option<bool>) -> bool {
+        if !d.connected || d.diag.replay || is_moving(d) {
+            self.read_at = None;
+            return false;
+        }
+        if self.read_at.is_none_or(|t| t.elapsed() >= GAME_CHECK) {
+            self.read_at = Some(Instant::now());
+            self.open = game_open(process(), true, false);
+        }
+        !self.open
+    }
+}
+
+/// Trame du jeu, ou « pas connecté » si le jeu est fermé : sans cela le Live affichait « Le
+/// jeu tourne », sans bouton pour le lancer, et la boucle lisait 20 fois par seconde.
+fn read_frame(state: &mut PollState) -> LiveData {
+    let data = extract(state);
+    if state.game.gone(&data, game_process) {
+        return LiveData::default();
+    }
+    data
 }
 
 /// Dernière trame du flux live si elle est récente (régie tablette).
@@ -3940,7 +3999,7 @@ pub fn acquire(app: &AppHandle, label: &str) -> Result<(), AppError> {
             && LIVE_GEN.load(Ordering::SeqCst) == generation
         {
             apply_shm_cmds(&mut state.shm);
-            let mut data = extract(&mut state);
+            let mut data = read_frame(&mut state);
             // Replay du jeu à l'écran (écran lu par le pont REST) : séance rejouée,
             // pas vécue. Figée pour l'app (ingénieur, spotter, pont REST au repos),
             // et rien n'est relevé (tours, arrêts, setups roulés).
@@ -4330,6 +4389,36 @@ mod shm_tests {
         assert!(extract(&mut st).diag.replay);
         assert!(extract(&mut st).diag.replay);
         assert!(!extract(&mut st).diag.replay);
+    }
+
+    #[test]
+    fn the_program_says_if_the_game_is_open() {
+        assert!(!game_open(Some(false), true, false), "mémoire gardée par un autre outil, jeu fermé");
+        assert!(game_open(Some(true), false, false), "jeu ouvert sans plugin");
+        assert!(game_open(None, true, false) && !game_open(None, false, false), "liste illisible : la mémoire décide");
+        assert!(game_open(Some(false), true, true), "séance qui avance : ouvert, quel que soit son programme");
+    }
+
+    #[test]
+    fn a_closed_game_is_not_connected() {
+        let menus = LiveData { connected: true, ..Default::default() };
+        let paused = LiveData { paused: true, ..menus.clone() };
+        for d in [&menus, &paused] {
+            assert!(GameWatch::default().gone(d, || Some(false)), "jeu fermé, mémoire encore là");
+            assert!(!GameWatch::default().gone(d, || Some(true)), "menus ou pause, jeu ouvert");
+            assert!(!GameWatch::default().gone(d, || None), "liste illisible : on garde les données");
+        }
+        let mut w = GameWatch::default();
+        assert!(w.gone(&menus, || Some(false)));
+        assert!(w.gone(&menus, || panic!("pas deux recherches en 2 s")));
+        // Séance qui avance, capture rejouée, mémoire absente : rien à chercher.
+        let moving = LiveData { session: Some(LiveSession::default()), ..menus.clone() };
+        let mut replayed = menus.clone();
+        replayed.diag.replay = true;
+        for d in [&moving, &replayed, &LiveData::default()] {
+            assert!(!w.gone(d, || panic!("recherche inutile")));
+        }
+        assert!(w.gone(&paused, || Some(false)), "arrêté ensuite : cherché tout de suite");
     }
 
     #[test]

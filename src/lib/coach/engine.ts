@@ -29,17 +29,13 @@ import {
   type KnownApex,
 } from "./windows";
 import { lineEndFor, measureLine, refLinesFromMeta, type CornerLinePass, type RefCornerLine } from "./line";
+import { FULL_THROTTLE_PCT, idxAtDist, measurePass, throttleSearchEnd } from "./passMeasure";
+import { BRAKE_ON_PCT } from "@/lib/telemetry/brakeZone";
 
-/** Seuil d'appui frein « significatif » (%). */
-const BRAKE_ON_PCT = 5;
-/** Seuil « plein gaz » pour la mesure de réaccélération (%). */
-const FULL_THROTTLE_PCT = 95;
 /** Nombre d'échantillons minimum pour considérer un tour exploitable. */
 const MIN_LAP_SAMPLES = 50;
 /** Écart minimal à la voiture devant, tenu sur tout le tour, pour être éligible réf (s, §3.2). */
 const GAP_MIN_S = 2.0;
-/** Seuil de relâché du frein pour la mesure du trail (%). */
-const BRAKE_RELEASE_PCT = 8;
 /** Vitesse (km/h) sous laquelle on suspecte un tête-à-queue. */
 const SPIN_KMH = 30;
 // ── Blocage / patinage : mesurés sur le **glissement réel** des roues ─────────
@@ -272,6 +268,8 @@ export interface CornerMeasurement {
    * vaut alors le début de fenêtre, ce n'est pas un point de freinage.
    */
   noBrake?: boolean;
+  /** La référence passe ce virage sans freiner : pas de point de freinage à comparer. */
+  refNoBrake?: boolean;
   /**
    * Lever de pied avant le freinage (m) : distance parcourue sans gaz ni frein entre
    * le relâché de l'accélérateur et le point de freinage. Absent sans freinage.
@@ -440,21 +438,6 @@ function firstWindowAtOrAfter(windows: CoachWindow[], d: number): number {
   return i;
 }
 
-/** Premier indice du tampon dont la distance est ≥ `d` (dist monotone ↑). */
-function idxAtDist(dist: number[], d: number): number {
-  // Recherche linéaire depuis la fin (les fenêtres se clôturent près du bord).
-  let lo = 0;
-  let hi = dist.length - 1;
-  if (hi < 0) return 0;
-  if (dist[hi] < d) return hi;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (dist[mid] < d) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 function resetLap(state: CoachEngineState, inPits: boolean): void {
   state.buf = emptyBuffer();
   state.ctx = emptyCtx();
@@ -468,17 +451,6 @@ function resetLap(state: CoachEngineState, inPits: boolean): void {
   state.lapInvalidated = false;
 }
 
-/** Distance après la sortie où l'on cherche encore la reprise du plein gaz (m). */
-const THROTTLE_LOOKAHEAD_M = 120;
-
-/** Fin de la recherche du plein gaz : un peu après la sortie, jamais dans la fenêtre suivante. */
-function throttleSearchEnd(state: CoachEngineState, w: CoachWindow): number {
-  const k = state.windows.indexOf(w);
-  const next = k >= 0 ? state.windows[k + 1] : undefined;
-  if (!next) return w.endDist;
-  return Math.max(w.endDist, Math.min(w.endDist + THROTTLE_LOOKAHEAD_M, next.startDist));
-}
-
 /**
  * Mesure une fenêtre `[i0, i1]` du tampon vs réf. `i0/i1` bornés au tampon.
  * `covered` = la fenêtre est entièrement couverte par le tampon (sinon tainted).
@@ -489,62 +461,12 @@ function measureWindow(
   lapNum: number,
 ): CornerMeasurement | null {
   const buf = state.buf;
-  const N = buf.dist.length;
-  if (N < 5) return null;
-  const i0 = idxAtDist(buf.dist, w.startDist);
-  const i1 = Math.min(N - 1, idxAtDist(buf.dist, w.endDist));
-  if (i1 <= i0) return null;
-
-  // Apex = vitesse minimale dans la fenêtre.
-  let apexIdx = i0;
-  let vmin = Infinity;
-  let gLatMax = 0;
-  for (let k = i0; k <= i1; k++) {
-    if (buf.speed[k] < vmin) {
-      vmin = buf.speed[k];
-      apexIdx = k;
-    }
-    const m = Math.abs(buf.gLat[k] ?? 0);
-    if (m > gLatMax) gLatMax = m;
-  }
-
-  // Point de freinage : 1er franchissement du seuil, interpolé sous-trame.
-  let brakeDist = buf.dist[i0];
-  let ventry = buf.speed[i0];
-  let noBrake = true;
-  for (let k = i0 + 1; k <= apexIdx; k++) {
-    if (buf.brake[k] >= BRAKE_ON_PCT) {
-      noBrake = false;
-      const b0 = buf.brake[k - 1];
-      const b1 = buf.brake[k];
-      const f = b1 > b0 ? (BRAKE_ON_PCT - b0) / (b1 - b0) : 0;
-      const ff = Math.max(0, Math.min(1, f));
-      brakeDist = buf.dist[k - 1] + (buf.dist[k] - buf.dist[k - 1]) * ff;
-      ventry = buf.speed[k - 1] + (buf.speed[k] - buf.speed[k - 1]) * ff;
-      break;
-    }
-  }
-
-  // Réaccélération : 1re distance à plein gaz soutenu après l'apex, cherchée au-delà de la
-  // sortie de la référence — elle s'y arrêtait, et un plein gaz tardif n'était jamais vu
-  // (audit 2026-12-19, T-5).
-  const iT = Math.min(N - 1, idxAtDist(buf.dist, throttleSearchEnd(state, w)));
-  let fullThrottleDist = buf.dist[iT];
-  for (let k = apexIdx; k <= iT; k++) {
-    if (buf.throttle[k] >= FULL_THROTTLE_PCT) {
-      fullThrottleDist = buf.dist[k];
-      break;
-    }
-  }
-
-  // Relâché du frein : dernier appui significatif avant l'apex (trail-braking §5.8).
-  let brakeReleaseDist = brakeDist;
-  for (let k = apexIdx; k >= i0; k--) {
-    if (buf.brake[k] >= BRAKE_RELEASE_PCT) {
-      brakeReleaseDist = buf.dist[k];
-      break;
-    }
-  }
+  const wi = state.windows.indexOf(w);
+  // Même mesure que pour la référence (`windowsFromRef`).
+  const pass = measurePass(buf, w, throttleSearchEnd(w, wi >= 0 ? state.windows[wi + 1] : undefined));
+  if (!pass) return null;
+  const { i0, i1, apexIdx, brakeIdx, vmin } = pass;
+  const noBrake = brakeIdx < 0;
 
   // Proxies blocage/patinage (sans slip exporté au tampon) — requièrent 2 trames.
   const lockupProxy = sustained(
@@ -576,14 +498,10 @@ function measureWindow(
   const hasRef = !!ref && ref.n_points >= 2;
   let dtVsRef: number | null = null;
   let refCornerTime = 0;
-  let refGLatMax = 0;
-  let refBrakeReleaseDist = 0;
   if (ref && hasRef) {
     refCornerTime = refTimeAt(ref, w.endDist) - refTimeAt(ref, w.startDist);
     const curDelta = buf.time[i1] - buf.time[i0];
     if (refCornerTime > 0) dtVsRef = curDelta - refCornerTime;
-    refGLatMax = refMaxAbsGLat(ref, w.startDist, w.endDist);
-    refBrakeReleaseDist = refLastBrakeRelease(ref, w.startDist, w.apexDist);
   }
 
   // ── Contexte d'inhibiteurs agrégé sur la fenêtre (§6) ──
@@ -592,13 +510,11 @@ function measureWindow(
   // Lever de pied avant le freinage : du relâché de l'accélérateur au point de freinage.
   let liftDist: number | undefined;
   if (!noBrake) {
-    let k = i0;
-    while (k <= apexIdx && buf.brake[k] < BRAKE_ON_PCT) k++;
-    let j = k - 1;
+    let j = brakeIdx - 1;
     while (j >= i0 && buf.throttle[j] < LIFT_THROTTLE_PCT) j--;
     // Accélérateur jamais enfoncé dans la fenêtre : lever au moins depuis son début.
-    const liftStart = j >= i0 ? buf.dist[Math.min(j + 1, k)] : buf.dist[i0];
-    liftDist = Math.max(0, brakeDist - liftStart);
+    const liftStart = j >= i0 ? buf.dist[Math.min(j + 1, brakeIdx)] : buf.dist[i0];
+    liftDist = Math.max(0, pass.brakeDist - liftStart);
   }
 
   const pedals = noBrake ? null : pedalUse(buf.time, buf.brake, buf.throttle, buf.speed, i0, i1);
@@ -610,16 +526,16 @@ function measureWindow(
     n: w.n,
     lapNum,
     entryDist: w.startDist,
-    brakeDist,
+    brakeDist: pass.brakeDist,
     ...(noBrake ? { noBrake: true } : {}),
     apexDist: buf.dist[apexIdx],
     exitDist: buf.dist[i1],
-    vmin: vmin === Infinity ? buf.speed[i0] : vmin,
-    ventry,
-    vexit: buf.speed[i1],
-    gLatMax,
-    fullThrottleDist,
-    brakeReleaseDist,
+    vmin,
+    ventry: pass.ventry,
+    vexit: pass.vexit,
+    gLatMax: pass.gLatMax,
+    fullThrottleDist: pass.fullThrottleDist,
+    brakeReleaseDist: pass.brakeReleaseDist,
     lockupProxy,
     wheelspinProxy,
     absActive,
@@ -628,12 +544,13 @@ function measureWindow(
     tainted: state.tainted || !covered,
     hasRef,
     refBrakeDist: w.brakeDist,
+    ...(w.refNoBrake ? { refNoBrake: true } : {}),
     refVmin: w.refVmin,
     refVentry: w.refVentry,
     refVexit: w.refVexit,
     refFullThrottleDist: w.refFullThrottleDist,
-    refGLatMax,
-    refBrakeReleaseDist,
+    refGLatMax: w.refGLatMax ?? 0,
+    refBrakeReleaseDist: w.refBrakeReleaseDist ?? 0,
     refCornerTime,
     ctx,
     ...(liftDist !== undefined ? { liftDist } : {}),
@@ -725,16 +642,6 @@ function sustained(a: number, b: number, pred: (k: number) => boolean): boolean 
   return false;
 }
 
-/** Max |gLat| de la réf échantillonné sur `[d0, d1]` (grille dense). */
-function refMaxAbsGLat(ref: CoachRef, d0: number, d1: number): number {
-  let m = 0;
-  for (let d = d0; d <= d1; d += ref.step_m) {
-    const v = Math.abs(refValueAt(ref, "gLat", d));
-    if (v > m) m = v;
-  }
-  return m;
-}
-
 /**
  * Gestes aux pédales sur `[i0, i1]`, ou `null` sans appui de frein. Même calcul pour le
  * tour du pilote et pour la réf (`refPedalUse`) : seul l'écart entre les deux compte.
@@ -787,15 +694,6 @@ function refPedalUse(ref: CoachRef, d0: number, d1: number): PedalUse | null {
     speed.push(refValueAt(ref, "speed", d));
   }
   return time.length > 1 ? pedalUse(time, brake, throttle, speed, 0, time.length - 1) : null;
-}
-
-/** Dernière distance de réf < `apexDist` où le frein est encore appuyé (trail). */
-function refLastBrakeRelease(ref: CoachRef, d0: number, apexDist: number): number {
-  let rel = d0;
-  for (let d = d0; d <= apexDist; d += ref.step_m) {
-    if (refValueAt(ref, "brake", d) >= BRAKE_RELEASE_PCT) rel = d;
-  }
-  return rel;
 }
 
 /** Temps de réf interpolé à la distance `d` (canal 0 de la grille). */
@@ -965,7 +863,7 @@ export function stepCoach(
   // ── Clôture des fenêtres franchies (sortie + recherche du plein gaz ≤ distance courante) ──
   while (
     state.nextWin < state.windows.length &&
-    d >= throttleSearchEnd(state, state.windows[state.nextWin])
+    d >= throttleSearchEnd(state.windows[state.nextWin], state.windows[state.nextWin + 1])
   ) {
     const w = state.windows[state.nextWin];
     state.nextWin++;

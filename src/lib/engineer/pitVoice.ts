@@ -19,7 +19,7 @@ import { gallonsAsLitres, spokenLitres } from "./gallons";
 import type { TFunction } from "i18next";
 import { appLog, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { chooseEnergy, energyItem, energyNeed, energyOptions } from "@/lib/pitMenu";
-import { computeStrategy, lapsBehindLeader, playerLapFraction } from "@/lib/strategy";
+import { computeStrategy, finishVerdict, lapsBehindLeader, playerLapFraction } from "@/lib/strategy";
 import { energyPerLap } from "./answers";
 import { namesFuel, orderSize, parsePitOrder, pressUnitOf, unclearParts, type AdjustOrder, type AdjustPart, type PitOrder, type PressUnit, type Wheel } from "./pitRequest";
 import { VariantPicker } from "./variants";
@@ -118,9 +118,10 @@ export interface PitCtx {
   fuelPerLap?: number | null;
   energyNow?: number | null;
   energyPerLap?: number | null;
-  /** Tours restants (séance) et réserve voulue. */
+  /** Tours restants (séance, marge de fin comprise), réserve voulue et marge de fin (tours). */
   lapsLeft?: number | null;
   reserveLaps?: number;
+  finishMarginLaps?: number;
   /** Pneus neufs restants (écran de gestion des pneus), si connus. */
   newTyres?: number | null;
   /** Règles de durée d'arrêt de la voiture (écran des stands du jeu), si connues. */
@@ -535,6 +536,7 @@ export function pitCtxFrom(data: LiveData | null, norm: string, reserveLaps: num
   const strat = computeStrategy(data.session, data.player, tel, lapsBehindLeader(data), data.standings);
   const lapsLeft = strat?.lapsToCover ?? null;
   ctx.lapsLeft = lapsLeft;
+  ctx.finishMarginLaps = strat?.finishMarginLaps ?? 0;
   if (tel && tel.fuel_consumption > 0 && lapsLeft != null) {
     ctx.fuelNeedL = Math.max(0, (lapsLeft + reserveLaps) * tel.fuel_consumption - tel.fuel);
   }
@@ -590,15 +592,16 @@ const KEEP_RX = /penal|ratio|driver|pilote/i;
 /** Première option « aucun changement » d'un élément (ou « 0 L », « 0 % », « 0% 0 laps », « 0l/0 laps »). */
 const NO_CHANGE_RX: Matcher = { test: (o) => NO_CHANGE.test(o) || /^\s*\+?\s*0(?:[.,]0+)?\s*(?:l|gal|%)?(?:[\s/]+\d+(?:[.,]\d+)?\s*laps?)?\s*$/i.test(o) };
 
-/** Remet chaque élément du menu sur « aucun changement », en gardant l'ordre de côté. */
+/**
+ * Remet chaque élément du menu sur « aucun changement », en gardant l'ordre de côté. Tout est
+ * mémorisé **avant** la première écriture : une ligne vidée que le jeu relisait trop tard était
+ * oubliée, et « ton ordre est remis » partait avec 0 L (audit du 01/01, J-2).
+ */
 export async function deferMenuOrder(menu: PitMenuItem[]): Promise<number> {
-  deferred = [];
-  for (const it of menu) {
-    if (KEEP_RX.test(it.name) || it.current <= 0 || !NO_CHANGE_RX.test(it.options[0] ?? "")) continue;
-    if ((await live.setPitMenuItem(it.name, 0, it.options[0] ?? "").catch(() => false)) === true) {
-      deferred.push({ name: it.name, index: it.current, label: it.options[it.current] ?? "" });
-    }
-  }
+  const lines = menu.filter((it) => !KEEP_RX.test(it.name) && it.current > 0 && NO_CHANGE_RX.test(it.options[0] ?? ""));
+  const now = lines.map((it) => ({ name: it.name, index: it.current, label: it.options[it.current] ?? "" }));
+  deferred = [...deferred.filter((d) => !now.some((n) => n.name === d.name)), ...now];
+  for (const it of lines) await live.setPitMenuItem(it.name, 0, it.options[0] ?? "").catch(() => false);
   return deferred.length;
 }
 
@@ -607,13 +610,55 @@ export function hasDeferredMenu(): boolean {
   return deferred.length > 0;
 }
 
-/** Pénalité purgée : l'ordre mis de côté revient au menu. Vrai si tout est relu. */
-export async function restoreDeferredMenu(): Promise<boolean> {
-  const todo = deferred;
+/** Un ordre plus récent règle ces lignes : ce qui était de côté pour la même famille ne vaut plus. */
+function forgetDeferred(changed: readonly string[]): void {
+  const parts = new Set(changed.map(pitPartOf));
+  deferred = deferred.filter((d) => !changed.includes(d.name) && (pitPartOf(d.name) === "other" || !parts.has(pitPartOf(d.name))));
+}
+
+/** Essais de remise, et pause entre deux : au sortir de la purge, le jeu relit parfois lentement. */
+const RESTORE_TRIES = 3;
+const RESTORE_WAIT_MS = 2000;
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Pénalité purgée : l'ordre mis de côté revient au menu. Seules les lignes restées vides sont
+ * remises : ce que le pilote a réglé entre-temps (à la voix, sur la tablette ou au volant) est
+ * gardé. `restored` seulement si le menu **relu** le montre, `failed` après plusieurs essais,
+ * `none` s'il ne restait rien à remettre.
+ */
+export async function restoreDeferredMenu(wait: (ms: number) => Promise<void> = pause): Promise<"restored" | "failed" | "none"> {
+  let put = 0;
+  let sorted = false;
+  for (let i = 0; i < RESTORE_TRIES && deferred.length; i++) {
+    if (i) await wait(RESTORE_WAIT_MS);
+    const menu = await live.pitMenu().catch(() => null);
+    if (!menu) continue;
+    // Une seule fois, avant nos propres écritures : les lignes que le pilote a changées lui-même.
+    if (!sorted) {
+      sorted = true;
+      const filled = (d: PitChange) => {
+        const it = menu.find((m) => m.name === d.name);
+        return !!it && it.current > 0 && !NO_CHANGE_RX.test(it.options[it.current] ?? "");
+      };
+      forgetDeferred(deferred.filter(filled).map((d) => d.name));
+    }
+    const todo = [...deferred];
+    for (const c of expandGlobalTyres(todo, menu)) await live.setPitMenuItem(c.name, c.index, c.label).catch(() => false);
+    const after = await live.pitMenu().catch(() => null);
+    if (!after) continue;
+    const { lines } = pitPartialReport(todo, after);
+    const back = new Set(todo.filter((_, k) => lines[k].ok).map((c) => c.name));
+    put += back.size;
+    deferred = deferred.filter((d) => !back.has(d.name));
+  }
+  const left = deferred;
   deferred = [];
-  let ok = todo.length > 0;
-  for (const c of todo) ok = ((await live.setPitMenuItem(c.name, c.index, c.label).catch(() => false)) === true) && ok;
-  return ok;
+  if (put || left.length)
+    void appLog
+      .write(left.length ? "warn" : "info", "radio", `pénalité purgée : ${put} ligne(s) remise(s)${left.length ? `, pas passé : ${left.map((c) => `${c.name.trim()} → ${c.label.trim()}`).join(" ; ")}` : ""}`)
+      .catch(() => {});
+  return left.length ? "failed" : put ? "restored" : "none";
 }
 
 /** Nouvelle séance : rien de mis de côté. */
@@ -931,6 +976,8 @@ export async function applyPitChangesResult(changes: PitChange[], t: TFunction):
       undo.push({ name: it.name, index: it.current, label: it.options[it.current] ?? "" });
   }
   lastUndo = undo;
+  // Stop-and-go en attente : cet ordre-ci remplace ce qui était de côté (audit du 01/01, J-2).
+  forgetDeferred(changes.map((c) => c.name));
   // Journal : chaque ligne écrite et la réponse du jeu (relu ✓ / non relu ✗ / erreur).
   const trace: string[] = [];
   const log = (ok: boolean) =>
@@ -983,17 +1030,23 @@ function numericOptions(item: PitMenuItem): { index: number; v: number; label: s
 
 const change = (item: PitMenuItem, index: number): PitChange => ({ name: item.name, index, label: item.options[index] });
 
-/** Couverture (tours) après l'arrêt → remarque chiffrée. */
+/**
+ * Couverture (tours) après l'arrêt → remarque chiffrée. Même verdict que la fenêtre d'arrêt :
+ * ni la réserve ni la marge de fin ne font annoncer « un arrêt de plus » (D-99, D-103).
+ */
 function rangeNote(after: number | null, perLap: number | null | undefined, ctx: PitCtx, full: boolean, unit: "l" | "pct"): PitNote | null {
   const left = ctx.lapsLeft;
   if (after == null || !perLap || perLap <= 0 || left == null || left <= 0) return null;
   const covered = after / perLap;
-  if (covered >= left + (ctx.reserveLaps ?? 0)) return { key: full ? "live.pitReqFullEnough" : "live.pitReqFinish" };
+  const margin = ctx.finishMarginLaps ?? 0;
+  const verdict = finishVerdict(covered, left, ctx.reserveLaps ?? 0, margin)?.kind;
+  if (verdict === "ok") return { key: full ? "live.pitReqFullEnough" : "live.pitReqFinish" };
   if (full) {
     const hold = unit === "l" ? (after / left).toFixed(1) : ((after * 100) / left).toFixed(1);
     return { key: unit === "l" ? "live.pitReqFullShortL" : "live.pitReqFullShortPct", vars: { v: hold } };
   }
-  return { key: "live.pitReqShort", vars: { n: Math.floor(covered), m: Math.max(1, Math.ceil(left - covered)) } };
+  if (verdict === "tight") return { key: "live.pitReqTight" };
+  return { key: "live.pitReqShort", vars: { n: Math.floor(covered), m: Math.max(1, Math.ceil(left - margin - covered)) } };
 }
 
 /**
@@ -1150,7 +1203,9 @@ function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx
       return;
     }
     out.changes.push(change(ve, o.index));
-    const after = opts.find((x) => x.index === o.index)?.frac ?? null;
+    // Un niveau visé sous l'énergie à bord n'en retire pas.
+    const level = opts.find((x) => x.index === o.index)?.frac ?? null;
+    const after = level != null ? Math.max(level, ctx.energyNow ?? 0) : null;
     const r = rangeNote(after, ctx.energyPerLap, ctx, order.kind === "full", "pct");
     if (r) out.notes.push(r);
     return;
@@ -1177,7 +1232,8 @@ function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx
     if (r) out.notes.push(r);
     return;
   }
-  if (order.kind === "none") {
+  /** Pas d'essence à l'arrêt ; faux si le menu ne sait pas le faire (et c'est dit). */
+  const keepFuel = (): boolean => {
     const nc = fuel.options.findIndex((o) => NO_CHANGE.test(o));
     // Menu absolu (relevé LMP2 : « 5l/0 laps » … « 75l/12 laps », niveau total visé) : le
     // niveau le plus haut sans dépasser le bord, pour ne jamais demander de vidange.
@@ -1189,8 +1245,12 @@ function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx
     else {
       // Le menu ne descend pas assez bas : on ne règle pas une quantité au hasard.
       out.notes.push({ key: "live.pitReqFuelFloor", vars: { n: Math.round(nums[0].v) } });
-      return;
+      return false;
     }
+    return true;
+  };
+  if (order.kind === "none") {
+    if (!keepFuel()) return;
     const r = rangeNote(now, ctx.fuelPerLap, ctx, false, "l");
     if (r && r.key === "live.pitReqShort") out.notes.push(r);
     return;
@@ -1205,9 +1265,12 @@ function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx
     return;
   }
   if (add <= 0.5 && order.kind !== "litres") {
-    const nc = fuel.options.findIndex((o) => NO_CHANGE.test(o));
-    if (nc >= 0) out.changes.push(change(fuel, nc));
-    out.notes.push({ key: "live.pitReqNothingToAdd" });
+    // Déjà à bord de quoi faire ce qui est demandé (« pour 5 tours ») : pas d'essence. « Tu as
+    // de quoi finir » seulement si les tours qui restent sont couverts, réserve comprise.
+    if (!keepFuel()) return;
+    const r = order.kind === "end" ? null : rangeNote(now, ctx.fuelPerLap, ctx, false, "l");
+    if (order.kind === "end" || r?.key === "live.pitReqFinish") out.notes.push({ key: "live.pitReqNothingToAdd" });
+    else if (r) out.notes.push(r);
     return;
   }
   const pick = atLeast(fuel, relative ? add : add + now);

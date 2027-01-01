@@ -18,7 +18,7 @@ import { detectCorners, summarizeCorners, type Corner } from "../../telemetry/co
 import { computeLapMetrics, summarizeLapMetrics } from "../../telemetry/lapMetrics";
 import { compareToBestApex, summarizeTheoreticalBest } from "../../telemetry/theoreticalBest";
 import { cachedConfigFlag, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_TELEM_LINK, readConfigFlag } from "../../configFlag";
-import { completeLaps, fastestOfficialLap, lapStatuses } from "../../telemetry/officialLaps";
+import { bestCompleteLap, completeLaps, lapSeconds, lapStatuses } from "../../telemetry/officialLaps";
 import { circuitCorners } from "../../engineer/cornerVoice";
 import { DETECTED_CORNERS_NOTE, makeCornerNamer, type CornerNamer } from "../knowledge/corner-numbering";
 import { buildSetupSummary } from "./setup-context";
@@ -114,12 +114,8 @@ function slowestWheel(wheels: number[][]): number[] {
 }
 
 const fastestLap = (meta: TelemetryMeta) => {
-  if (cachedConfigFlag(FLAG_OFFICIAL_LAPS)) {
-    const best = fastestOfficialLap(meta.laps);
-    if (best) return { ...best, duration: best.game_time ?? best.duration };
-  }
-  const laps = completeLaps(meta.laps);
-  return laps.length ? laps.reduce((a, b) => (b.duration < a.duration ? b : a)) : null;
+  const best = bestCompleteLap(meta.laps);
+  return best && { ...best, duration: lapSeconds(best) };
 };
 
 /** Électronique enregistrée (ABS / TC / map / répartition) ; "" si absente. */

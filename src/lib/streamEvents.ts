@@ -51,10 +51,28 @@ export function parsePenalty(text: string): PenaltyEvent | null {
   return null;
 }
 
-/** Motifs écrits par le jeu → clé de traduction (`sessionDetail.penReason_*`). */
-const REASON_KEYS: Record<string, string> = {
+/** Motifs de pénalité connus, communs à la page de séance (`sessionDetail.penReason_*`) et à la voix. */
+export type PenaltyReasonKey =
+  | "speeding"
+  | "startSpeed"
+  | "trackLimits"
+  | "redLight"
+  | "erratic"
+  | "outOfPosition"
+  | "tooSlow"
+  | "jumpStart"
+  | "illegalPass"
+  | "energy";
+
+/**
+ * Motifs écrits par le jeu → clé de traduction. « Speeding » tout seul n'est pas la voie des
+ * stands : sur 167 fichiers de résultats, il tombe toujours dans les 7 premières secondes de
+ * course (départ lancé trop vite) ; les stands s'écrivent « Speeding In Pitlane »
+ * (audit 2027-01-01, V-1).
+ */
+const REASON_KEYS: Record<string, PenaltyReasonKey> = {
   "speeding in pitlane": "speeding",
-  speeding: "speeding",
+  speeding: "startSpeed",
   "track limits": "trackLimits",
   "exiting pits under red": "redLight",
   "erratic driving": "erratic",
@@ -68,11 +86,13 @@ const REASON_KEYS: Record<string, string> = {
   "erlaubtes energielimit überschritten": "energy",
   "limite di energia superato": "energy",
   "límite de energía permitida superado": "energy",
+  "超出能量使用限制": "energy",
+  "허용된 에너지 한도를 초과했습니다": "energy",
 };
 
 /** Clé de traduction d'un motif connu, sinon `null` (le motif s'affiche tel quel). */
-export function penaltyReasonKey(reason: string): string | null {
-  return REASON_KEYS[reason.trim().replace(/\.$/, "").toLowerCase()] ?? null;
+export function penaltyReasonKey(reason: string): PenaltyReasonKey | null {
+  return REASON_KEYS[reason.trim().replace(/[.。]$/, "").toLowerCase()] ?? null;
 }
 
 /** Type de pénalité du jeu → clé de traduction (`sessionDetail.penType_*`), sinon `null`. */

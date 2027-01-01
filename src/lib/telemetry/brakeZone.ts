@@ -49,34 +49,66 @@ function speedAt(t: LapTrace, d: number): number | null {
   return i >= 0 && Number.isFinite(t.speed[i]) ? t.speed[i] : null;
 }
 
-/** Frein relâché puis repris sur moins que ça, sans que la voiture reprenne de la vitesse : un seul freinage. */
-const SAME_BRAKING_M = 40;
-
-/** Index où commence vraiment le freinage dont l'appui débute en `k` : une courte levée de pied ne le coupe pas. */
-function brakingStart(t: LapTrace, k: number): number {
-  let start = k;
-  for (;;) {
-    let j = start - 1;
-    while (j >= 0 && t.brake[j] < BRAKE_ON_PCT && t.dist[start] - t.dist[j] <= SAME_BRAKING_M) j--;
-    if (j < 0 || t.brake[j] < BRAKE_ON_PCT || t.speed[start] > t.speed[j] + 1) return start;
-    while (j > 0 && t.brake[j - 1] >= BRAKE_ON_PCT) j--;
-    start = j;
-  }
-}
+/** Appui repris avant ça (m), sans que la voiture ait repris de la vitesse : toujours le même freinage. */
+const SAME_BRAKING_M = 150;
+/** Vitesse reprise (km/h) à partir de laquelle l'appui suivant est un autre freinage. */
+const REGAIN_KMH = 1;
+/** Un appui qui ralentit moins que ça (km/h) est un effleurement : il ne cache pas le vrai freinage. */
+const BRUSH_KMH = 10;
 
 /**
- * Début du freinage de la référence dans la fenêtre [`from`, `to`] ; null s'il n'y en a pas.
- * Même définition que pour le tour courant (`detectCorners`) : début du dernier appui avant
- * l'apex, pas le premier front montant de la fenêtre (audit 2026-12-19, T-12).
+ * Début du freinage qui mène à l'apex (indices), cherché à partir de `from` : **la** définition
+ * du point de freinage, commune aux virages détectés, à la carte et au coach (tour de
+ * référence et tour en cours). Les appuis sont réunis tant que la voiture ne reprend pas de
+ * vitesse ; on garde le dernier qui ralentit vraiment, sinon le plus fort. −1 sans freinage,
+ * ou s'il finit à plus de `maxBackM` mètres de l'apex.
+ *
+ * Mesuré sur 23 tours réels (172 freinages) : 14 débuts faux de plus de 8 m, contre 59 avec le
+ * seul dernier appui (audit 2027-01-01, K-1).
  */
-function brakeOnset(t: LapTrace, from: number, to: number): number | null {
-  const a = indexAt(t.dist, Math.max(from, t.dist[0] ?? 0));
-  if (a < 0) return null;
-  let onset: number | null = null;
-  for (let i = Math.max(a, 1); i < t.dist.length && t.dist[i] <= to; i++) {
-    if (t.brake[i] >= BRAKE_ON_PCT && t.brake[i - 1] < BRAKE_ON_PCT) onset = i;
+export function brakingBefore(t: Pick<LapTrace, "dist" | "speed" | "brake">, from: number, apex: number, maxBackM = Infinity): number {
+  const on = (i: number) => t.brake[i] >= BRAKE_ON_PCT;
+  let last = -1;
+  let hardest = -1;
+  let hardestDrop = -1;
+  let k = Math.max(0, from);
+  while (k <= apex) {
+    if (!on(k)) {
+      k++;
+      continue;
+    }
+    const start = k;
+    let low = t.speed[k];
+    let released = k;
+    for (;;) {
+      for (; k <= apex && on(k); k++) low = Math.min(low, t.speed[k]);
+      released = k - 1;
+      let j = k;
+      for (; j <= apex && !on(j) && t.speed[j] <= t.speed[released] + REGAIN_KMH && t.dist[j] - t.dist[released] <= SAME_BRAKING_M; j++) low = Math.min(low, t.speed[j]);
+      k = j;
+      if (j > apex || !on(j)) break;
+    }
+    if (t.dist[apex] - t.dist[released] > maxBackM) continue;
+    const drop = t.speed[start] - low;
+    if (drop >= BRUSH_KMH) last = start;
+    if (drop > hardestDrop) {
+      hardestDrop = drop;
+      hardest = start;
+    }
   }
-  return onset == null ? null : t.dist[brakingStart(t, onset)];
+  return last >= 0 ? last : hardest;
+}
+
+/** Début du freinage dans la fenêtre [`from`, `to`] (m) ; null s'il n'y en a pas. */
+function brakeOnset(t: LapTrace, from: number, to: number): number | null {
+  let a = indexAt(t.dist, Math.max(from, t.dist[0] ?? 0));
+  if (a < 0) return null;
+  // Déjà sur le frein au début de la fenêtre : c'est le freinage du virage d'avant.
+  while (a < t.dist.length && t.brake[a] >= BRAKE_ON_PCT) a++;
+  let b = a;
+  while (b + 1 < t.dist.length && t.dist[b + 1] <= to) b++;
+  const k = b < t.dist.length ? brakingBefore(t, a, b) : -1;
+  return k < 0 ? null : t.dist[k];
 }
 
 /** Preuves d'un virage (`brakeDist`, `apexDist`, `minSpeed` du tour courant). */
@@ -86,11 +118,11 @@ export function brakeZoneEvidence(
   ref: LapTrace | null,
 ): BrakeZoneEvidence {
   const exitAt = corner.apexDist + EXIT_AFTER_M;
-  const at = indexAt(cur.dist, corner.brakeDist);
+  const from = corner.brakeDist - SEARCH_BEFORE_M;
   return {
     // Même lecture que la référence : un appui repris ne décale pas le début du freinage.
-    brakeDist: at >= 0 && cur.brake[at] >= BRAKE_ON_PCT ? cur.dist[brakingStart(cur, at)] : corner.brakeDist,
-    refBrakeDist: ref ? brakeOnset(ref, corner.brakeDist - SEARCH_BEFORE_M, corner.apexDist) : null,
+    brakeDist: brakeOnset(cur, from, corner.apexDist) ?? corner.brakeDist,
+    refBrakeDist: ref ? brakeOnset(ref, from, corner.apexDist) : null,
     minSpeed: corner.minSpeed,
     refMinSpeed: corner.refMinSpeed,
     exitSpeed: speedAt(cur, exitAt),
@@ -144,8 +176,9 @@ export function cornerMarkers(corner: { brakeDist: number; apexDist: number }, t
   const apex = slow >= 0 ? slow : near(corner.apexDist);
 
   // Freinage : pic avant le point le plus lent, puis premier passage sous le seuil.
-  const onset = own ? null : brakeOnset(t, corner.brakeDist - SEARCH_BEFORE_M, t.dist[apex]);
-  const from = own ? brakingStart(t, near(corner.brakeDist)) : onset != null ? near(onset) : -1;
+  // Sur mon tour, un freinage commun à deux virages est coupé entre les deux : on part de là.
+  const onset = brakeOnset(t, corner.brakeDist - SEARCH_BEFORE_M, t.dist[apex]) ?? (own ? corner.brakeDist : null);
+  const from = onset != null ? near(onset) : -1;
   if (from >= 0 && from <= apex) {
     let peak = from;
     for (let k = from; k <= apex; k++) if (t.brake[k] > t.brake[peak]) peak = k;

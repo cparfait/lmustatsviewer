@@ -9,6 +9,7 @@
  * - « je peux allonger le relais ? » → `stintAdvice`
  */
 
+import { SAVE_MAX_PCT } from "./pitWindow";
 import { CLIFF_PCT, WHEELS, type WheelId } from "./tyres";
 
 /** Marge d'essence (tours) sous laquelle pousser met l'arrivée en danger. */
@@ -27,8 +28,8 @@ export const EASY_SAVE_PCT = 3;
 export const PACE_EVEN_S = 0.3;
 /** Écart au meilleur tour personnel qui mérite d'être dit (s). */
 export const PACE_OFF_BEST_S = 0.5;
-/** Économie proposée pour allonger un relais (%). */
-export const STINT_SAVE_PCT = 3;
+/** Tours de plus chiffrés quand on allonge un relais. */
+export const EXTRA_LAPS_MAX = 2;
 
 /** Pneus : gomme restante (%) et usure par tour (% / tour, null = inconnue) des 4 roues. */
 export interface TyreState {
@@ -191,18 +192,30 @@ export interface StintInput {
   tyres: TyreState | null;
   /** Part du tour en cours déjà faite (0-1) : l'autonomie part d'ici. */
   lapFrac?: number;
+  /** Conso par tour de la ressource qui limite (litres, ou % d'énergie) ; absente = tours de plus non chiffrés. */
+  perLap?: number | null;
+}
+
+/** Un tour de plus (ou deux) : ce qu'il faut consommer par tour, et l'effort que ça demande. */
+export interface ExtraLap {
+  /** Conso à ne pas dépasser, dans l'unité de `perLap`. */
+  target: number;
+  /** Économie demandée (%, entier supérieur). */
+  pct: number;
 }
 
 export type StintAdvice =
   | { verdict: "noStop"; marginLaps: number }
-  | { verdict: "fuel"; lastLap: number; saveLap: number | null; energy: boolean }
+  | { verdict: "fuel"; lastLap: number; extra: ExtraLap[]; tooMuchPct: number | null; energy: boolean }
   | { verdict: "tyres"; lastLap: number; fuelLap: number; wheel: WheelId }
   | { verdict: "unknown" };
 
 /**
- * Jusqu'où le relais peut aller : la plus courte des limites essence/énergie (avec
- * le gain d'une économie de `STINT_SAVE_PCT` %) et pneus (falaise). Sans arrêt
- * nécessaire pour finir, rien à allonger.
+ * Jusqu'où le relais peut aller : la plus courte des limites essence/énergie et pneus
+ * (falaise). Sans arrêt nécessaire pour finir, rien à allonger. Quand l'essence ou l'énergie
+ * décide, `extra` chiffre un puis deux tours de plus (D-136) : jamais au-delà des pneus ni de
+ * l'arrivée, et pas au-dessus de `SAVE_MAX_PCT` % d'économie. Si le premier tour de plus
+ * demande déjà davantage, `tooMuchPct` dit combien.
  */
 export function stintAdvice(i: StintInput): StintAdvice {
   if (i.rangeLaps == null || !(i.rangeLaps > 0)) return { verdict: "unknown" };
@@ -213,13 +226,22 @@ export function stintAdvice(i: StintInput): StintAdvice {
   const lim = tyreLimit(i.tyres);
   const tyreLap = lim ? i.lap + Math.floor(lim.laps + f + 1e-9) : null;
   if (lim && tyreLap != null && tyreLap < fuelLap) return { verdict: "tyres", lastLap: tyreLap, fuelLap, wheel: lim.wheel };
-  // L'économie allonge jusqu'aux pneus au plus, et jamais au-delà de l'arrivée.
-  const saved = Math.min(
-    i.lap + Math.floor(i.rangeLaps / (1 - STINT_SAVE_PCT / 100) + f + 1e-9),
-    tyreLap ?? Infinity,
-    i.lapsLeft != null ? i.lap + Math.floor(i.lapsLeft) : Infinity,
-  );
-  return { verdict: "fuel", lastLap: fuelLap, saveLap: saved > fuelLap ? saved : null, energy: i.limitedBy === "energy" };
+  const last = Math.min(tyreLap ?? Infinity, i.lapsLeft != null ? i.lap + Math.floor(i.lapsLeft + f + 1e-9) : Infinity);
+  const extra: ExtraLap[] = [];
+  let tooMuchPct: number | null = null;
+  if (i.perLap != null && i.perLap > 0) {
+    for (let n = 1; n <= EXTRA_LAPS_MAX && fuelLap + n <= last; n++) {
+      // Distance d'ici à la ligne visée : ce qui reste à bord doit la couvrir.
+      const share = i.rangeLaps / (fuelLap + n - i.lap - f);
+      const pct = Math.max(1, Math.ceil((1 - share) * 100 - 1e-9));
+      if (pct > SAVE_MAX_PCT) {
+        if (n === 1) tooMuchPct = pct;
+        break;
+      }
+      extra.push({ target: i.perLap * share, pct });
+    }
+  }
+  return { verdict: "fuel", lastLap: fuelLap, extra, tooMuchPct, energy: i.limitedBy === "energy" };
 }
 
 // ── Réglages du volant : TC, ABS, répartiteur, map ───────────────────────────

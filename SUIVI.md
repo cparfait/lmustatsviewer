@@ -184,6 +184,9 @@ Construire la **V3** de LMU Stats Viewer :
 | D-132 | Utilisation de l'IA suivie sur le PC ; questions non comprises gardées, envoyées si le pilote le veut (2026-12-30) | [D-132-utilisation-ia-et-questions-non-comprises.md](docs/decisions/D-132-utilisation-ia-et-questions-non-comprises.md) |
 | D-133 | Derek et Nina : l'ingénieur s'accorde avec sa voix (2026-12-30) | [D-133-derek-et-nina.md](docs/decisions/D-133-derek-et-nina.md) |
 | D-134 | Mémoire rendue quand elle ne sert pas : overlays, voix, télémétrie (2026-12-31) | [D-134-memoire-rendue.md](docs/decisions/D-134-memoire-rendue.md) |
+| D-135 | Partage : un accès par PC, cinq au plus ; jamais d'effacement annoncé à tort (2027-01-01) | [D-135-un-acces-par-pc.md](docs/decisions/D-135-un-acces-par-pc.md) |
+| D-136 | « Un ou deux tours de plus » : conso à viser dite à la voix, 8 % d'économie au plus (2027-01-01) | [D-136-tours-de-plus-chiffres.md](docs/decisions/D-136-tours-de-plus-chiffres.md) |
+| D-137 | Conso mesurée en essais : sec et pluie à part (2027-01-01) | [D-137-conso-sec-et-pluie.md](docs/decisions/D-137-conso-sec-et-pluie.md) |
 
 ---
 
@@ -418,7 +421,7 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 27. Mémoire du coach par circuit : faite (D-90), à essayer en jeu
 28. Audit du 2026-12-28 : [rapport](docs/audits/AUDIT-2026-12-28.md), 8 points graves et ordres au stand corrigés, le reste à faire
 29. Audit du 2026-12-31, avant la 1.2.2 : [rapport](docs/audits/AUDIT-2026-12-31.md), corrigé le jour même (§10) ; restent la publication (§8) et les essais en jeu
-30. Audit du 2027-01-01 : [rapport](docs/audits/AUDIT-2027-01-01.md), 15 points graves à corriger, le reste à trier, six décisions de Cris (§14)
+30. Audit du 2027-01-01 : [rapport](docs/audits/AUDIT-2027-01-01.md), les 25 points à corriger avant la 1.2.2 le sont (§15), serveur en ligne ; restent `zbus` 5.19.3 (contrôle GitHub), les essais en jeu, les autres points et six décisions de Cris (§14)
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

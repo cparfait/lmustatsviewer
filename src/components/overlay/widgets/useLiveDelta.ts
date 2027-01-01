@@ -16,6 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { config, type LiveData } from "@/lib/api";
+import { deltaDist } from "@/lib/overlayExtras";
 import { detectCorners } from "@/lib/telemetry/corners";
 
 export interface CornerDelta {
@@ -160,7 +161,7 @@ export function useLiveDelta(data: LiveData | null): LiveDelta {
     const inPits = me?.in_pits ?? false;
 
     const lapNum = p.total_laps;
-    const d = tel.lap_dist;
+    const d = deltaDist(tel);
     const tCur = p.current_lap_time;
 
     const resetCurrentLap = () => {
@@ -225,10 +226,10 @@ export function useLiveDelta(data: LiveData | null): LiveDelta {
     } else if (lapNum > lastLapNum.current) {
       finalizeLap(p.last_lap_time);
       lastLapNum.current = lapNum;
-    } else if (lastDist.current > 0 && d + 5 < lastDist.current) {
+    } else if (lastDist.current > 0 && tel.lap_dist + 5 < lastDist.current) {
       resetCurrentLap();
     }
-    lastDist.current = d;
+    lastDist.current = tel.lap_dist; // mesurée, pas estimée : seul un vrai retour en arrière compte
     if (inPits) tainted.current = true;
 
     // ── Accumulation du tour courant (distance strictement croissante) ──

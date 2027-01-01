@@ -10,6 +10,7 @@
  */
 
 import type { LiveStanding } from "@/lib/api";
+import { gapWith } from "@/lib/livePosition";
 
 /** Longueur maximale du résumé (mots). */
 export const MAX_WORDS = 25;
@@ -56,13 +57,13 @@ export type TakeoverItem =
 export function classNeighbourGaps(
   standings: readonly LiveStanding[],
   me: LiveStanding | null | undefined,
+  trackLen = 0,
 ): { ahead: number | null; behind: number | null } {
   const gap = (dir: -1 | 1): number | null => {
     if (!me) return null;
     const nb = standings.find((s) => s.vehicle_class === me.vehicle_class && s.class_position === me.class_position + dir);
-    if (!nb || nb.laps_behind_leader !== me.laps_behind_leader) return null;
-    const g = Math.abs(nb.time_behind_leader - me.time_behind_leader);
-    return g > 0 && g <= NEIGHBOUR_MAX_S ? g : null;
+    const g = nb ? gapWith(me, nb, standings, trackLen) : null;
+    return g && g <= NEIGHBOUR_MAX_S ? g : null;
   };
   return { ahead: gap(-1), behind: gap(1) };
 }

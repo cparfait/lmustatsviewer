@@ -10,6 +10,7 @@
  */
 
 import type { LiveWheel, RestLoadedSetup } from "@/lib/api";
+import { scopeClass } from "@/lib/livePosition";
 import type { StrategySnapshot } from "@/lib/strategy";
 
 /** Marge (tours) en dessous de laquelle « de quoi finir » devient « mais juste ». */
@@ -61,14 +62,14 @@ export function gridBrief(i: {
 
 /**
  * Place sur la grille au tour de formation : position au général et, en multiclasse
- * quand elle diffère, position dans la classe. Null sans position connue.
+ * quand elle diffère, position dans la classe (pas si l'on y est seul : « 1 de ta classe »
+ * en partant 19e). Null sans position connue.
  */
 export function gridSlot(
   standings: readonly { is_player: boolean; position: number; class_position: number; vehicle_class: string }[],
 ): { p: number; c: number | null } | null {
   const me = standings.find((s) => s.is_player);
   if (!me || !(me.position > 0)) return null;
-  const multi = new Set(standings.map((s) => s.vehicle_class)).size > 1;
-  const c = multi && me.class_position > 0 && me.class_position !== me.position ? me.class_position : null;
+  const c = scopeClass(standings) != null && me.class_position !== me.position ? me.class_position : null;
   return { p: me.position, c };
 }

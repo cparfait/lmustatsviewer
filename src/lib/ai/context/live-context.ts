@@ -141,7 +141,7 @@ export function buildLiveContext(data: LiveData): string {
     if (me && cp?.multiclass) {
       const gap = (other: LiveStanding | null, label: string): string => {
         if (!other) return `${label}: — (you lead the class)`;
-        const g = gapBetween(other, me);
+        const g = gapBetween(other, me, data.standings, data.session?.track_length ?? 0);
         if (g != null) return `${label}: ${n(g, 3, "s")}`;
         const laps = me.laps_behind_leader - other.laps_behind_leader;
         return `${label}: ${laps > 0 ? `+${laps} lap(s)` : "N/A"}`;

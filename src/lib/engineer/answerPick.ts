@@ -9,7 +9,7 @@
  */
 
 import { latinRx } from "@/lib/latinize";
-import { route } from "./router";
+import { answerPhrases, route } from "./router";
 
 /** Au-delà, la phrase n'est pas une simple réponse : la lecture restreinte ne compte pas. */
 const SHORT_WORDS = 3;
@@ -93,13 +93,38 @@ const NO_WORDS: ReadonlySet<string> = new Set([
   "abandonne",
 ]);
 
-/** « oui » / « non » compris dans une réponse courte, ou `null`. */
-export function pitOrderAnswer(norm: string): "yes" | "no" | null {
-  const n = norm.trim().replace(/\s+/g, " ");
-  if (!n || n.split(" ").length > 3) return null;
-  if (YES_WORDS.has(n)) return "yes";
-  if (NO_WORDS.has(n)) return "no";
-  return null;
+/** Mots d'une réponse faite de plusieurs oui (« oui oui c'est bon vas-y »). */
+const LONG_ANSWER_WORDS = 8;
+
+/** La phrase n'est-elle faite que de phrases de ces listes, mises bout à bout ? */
+function madeOf(words: string[], lists: readonly ReadonlySet<string>[]): boolean {
+  if (!words.length) return true;
+  for (let k = Math.min(4, words.length); k > 0; k--) {
+    const head = words.slice(0, k).join(" ");
+    if (lists.some((l) => l.has(head)) && madeOf(words.slice(k), lists)) return true;
+  }
+  return false;
+}
+
+/**
+ * « oui » / « non » compris dans une réponse courte, ou `null`. Les mots de la langue d'abord
+ * (« no » est un oui en polonais), puis les mots mal entendus ci-dessus. Plusieurs oui à la
+ * suite restent un oui : « oui, ok », « ja, ja » et « sim, pode ir » n'étaient pas compris
+ * (audit du 01/01, Q-1).
+ */
+export function pitOrderAnswer(norm: string, lang = "fr"): "yes" | "no" | null {
+  const words = norm.trim().split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > LONG_ANSWER_WORDS) return null;
+  const own = answerPhrases(lang);
+  const n = words.join(" ");
+  if (own.yes.has(n)) return "yes";
+  if (own.no.has(n)) return "no";
+  if (words.length <= SHORT_WORDS) {
+    if (YES_WORDS.has(n)) return "yes";
+    if (NO_WORDS.has(n)) return "no";
+  }
+  if (madeOf(words, [own.yes, YES_WORDS])) return "yes";
+  return madeOf(words, [own.no, NO_WORDS]) ? "no" : null;
 }
 
 /**

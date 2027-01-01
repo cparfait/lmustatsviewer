@@ -138,6 +138,13 @@ export interface DiagConfig {
 
 // ── Planchers de seuils par niveau (§7) ──────────────────────────────────────
 const DIST_FLOOR: Record<DriverLevel, number> = { beginner: 15, intermediate: 8, fast: 5 };
+/**
+ * Au-delà, les deux tours ne freinent pas au même endroit du virage (lever de pied, trafic, appui
+ * d'un autre virage) : on se tait. Entre vrais tours d'une même voiture, 168 écarts sur 170
+ * vérifiés sont justes de 8 à 60 m ; 3 sur 6 au-delà (audit 2027-01-01, K-1). Et « freine
+ * 80 mètres plus tard » mène droit dans le mur si l'écart est faux.
+ */
+const BRAKE_SHIFT_MAX_M = 60;
 const DT_FLOOR: Record<DriverLevel, number> = { beginner: 0.4, intermediate: 0.15, fast: 0.1 };
 const V_FLOOR: Record<DriverLevel, number> = { beginner: 8, intermediate: 5, fast: 4 };
 const G_FLOOR: Record<DriverLevel, number> = { beginner: 0.25, intermediate: 0.15, fast: 0.1 };
@@ -267,7 +274,8 @@ function thresholds(
 
 /** Cibles d'un virage (réf dense ou réf courte) — même forme pour comparer. */
 interface PaceTargets {
-  brakeDist: number;
+  /** null : la cible passe ce virage sans freiner. */
+  brakeDist: number | null;
   vmin: number;
   vexit: number;
   fullThrottleDist: number;
@@ -278,7 +286,7 @@ interface PaceTargets {
 /** Cibles de la réf **dense** projetées dans la fenêtre. */
 function denseTargets(m: CornerMeasurement): PaceTargets {
   return {
-    brakeDist: m.refBrakeDist,
+    brakeDist: m.refNoBrake ? null : m.refBrakeDist,
     vmin: m.refVmin,
     vexit: m.refVexit,
     fullThrottleDist: m.refFullThrottleDist,
@@ -344,6 +352,11 @@ function lossAlone(m: CornerMeasurement, cfg: DiagConfig): boolean {
   return m.dtVsRef != null && m.dtVsRef >= DT_FLOOR[cfg.level] * wear;
 }
 
+/** Écart du point de freinage avec la cible (m, + = plus tard) ; null si l'un des deux ne freine pas. */
+function brakeShift(m: CornerMeasurement, tg: PaceTargets): number | null {
+  return m.noBrake || tg.brakeDist == null ? null : m.brakeDist - tg.brakeDist;
+}
+
 /** Dépassements de *pace* de la mesure `m` vs les cibles `tg`, aux seuils `thr`. */
 function paceHits(
   m: CornerMeasurement,
@@ -352,8 +365,8 @@ function paceHits(
   tg: PaceTargets,
 ): Partial<Record<PaceCode, boolean>> {
   const hit: Partial<Record<PaceCode, boolean>> = {};
-  // Pas de freinage (virage pris à fond) : rien à comparer, pas « freine 150 m plus tard ».
-  hit["brake-timing"] = !m.noBrake && Math.abs(m.brakeDist - tg.brakeDist) > thr.distThr;
+  const shift = Math.abs(brakeShift(m, tg) ?? 0);
+  hit["brake-timing"] = shift > thr.distThr && shift <= BRAKE_SHIFT_MAX_M;
   hit["over-slow"] = tg.vmin - m.vmin > thr.vThr && !m.lockupProxy;
   hit["entry-too-fast"] = m.vmin > tg.vmin + thr.vThr && m.vexit < tg.vexit - thr.vThr;
   hit["late-throttle"] = m.fullThrottleDist - tg.fullThrottleDist > thr.distThr;
@@ -448,7 +461,7 @@ function build(
       return { ...base, magnitude: 0, unit: "s", sign: 0, relative: false }; // magnitude via `emit`
 
     case "brake-timing": {
-      const d = m.brakeDist - tg.brakeDist;
+      const d = brakeShift(m, tg) ?? 0;
       return { ...base, magnitude: Math.abs(d), unit: "m", sign: d > 0 ? 1 : -1, relative };
     }
     case "over-slow":
@@ -510,7 +523,7 @@ export function diagnoseCorner(
   //    un écart armé ne doit pas gonfler sa propre dispersion (sinon la confirmation
   //    au 2ᵉ passage retombe sous 2σ). `dtHist` reste complet → nourrit la constance.
   const raw2 = combinedHits(m, cs, cfg, 2, false);
-  if (!raw2["brake-timing"] && !m.noBrake) push(cs.brakeHist, m.brakeDist);
+  if (!raw2["brake-timing"] && !m.noBrake && Math.abs(brakeShift(m, effTargets) ?? 0) <= BRAKE_SHIFT_MAX_M) push(cs.brakeHist, m.brakeDist);
   if (!raw2["over-slow"] && !raw2["entry-too-fast"]) push(cs.vminHist, m.vmin);
   if (m.dtVsRef !== null) push(cs.dtHist, m.dtVsRef);
 

@@ -4,13 +4,15 @@
 > se font dans `SUIVI.md` §7 ; ce fichier garde le détail et l'historique de chaque point.
 > Marqueurs : ⏳ ouvert · ✅ fait · 🔴 risque/danger · ℹ️ information · 🔒 verrouillé.
 
-- ⏳ **Audit du 2027-01-01** — [rapport](../audits/AUDIT-2027-01-01.md), 185 points dont 15 graves, rien de corrigé. À faire :
-  1. ⏳ Avant la 1.2.2 : la liste du §1 (corrections courtes, ordres au stand, coach, multi-classes, J-3, P-1).
-  2. ⏳ Six décisions de Cris, §14.
-  3. ⏳ À confirmer en jeu, §12 : arrêt au stand du joueur (C-7), neutralisation complète (V-18), setup « vide » (T-20), amortisseurs (T-23), tour de référence du coach (K-3).
-  4. ⏳ 32 propositions, §13, à commencer par une seule fonction par règle (I-1) et le banc de prédiction (I-2).
+- ⏳ **Audit du 2027-01-01** — [rapport](../audits/AUDIT-2027-01-01.md), 185 points. Les 25 à corriger avant la 1.2.2 le sont, dont les 15 graves (§15). À faire :
+  1. ⏳ Essais en jeu : `VALIDATION-EN-JEU.md`, section du 1er janvier.
+  2. 🔴 Passer `zbus` en 5.19.3 avant la sortie : le contrôle « audit » de GitHub échoue (RUSTSEC-2026-0752, Linux seulement) et la publication attend des contrôles verts. Serveur : ✅ en ligne (migration 17, D-135) et sur GitHub (`6c03555`).
+  3. ⏳ Six décisions de Cris, §14.
+  4. ⏳ À confirmer en jeu, §12 : arrêt au stand du joueur (C-7), neutralisation complète (V-18), setup « vide » (T-20), amortisseurs (T-23), tour de référence du coach (K-3).
+  5. ⏳ 160 points moins graves, ordre conseillé au §14, et trois remarques en fin de §15.
+  6. ⏳ 32 propositions, §13, à commencer par une seule fonction par règle (I-1, faite pour « même tour ») et le banc de prédiction (I-2).
 - ✅ **Audit du 2026-12-31, avant la 1.2.2** — [rapport](../audits/AUDIT-2026-12-31.md) corrigé le jour même (§10). Reste :
-  1. ⏳ Publication : date et `dev` du changelog, `version.json`, serveur à déployer avant l'app.
+  1. ⏳ Publication : date et `dev` du changelog, `version.json`. Serveur : en ligne depuis le 2027-01-01.
   2. ⏳ Essais en jeu : `VALIDATION-EN-JEU.md`, section du 31 décembre.
   3. ⏳ Choix de Cris : page Classements au tutoiement (U-5, page verrouillée 🔒).
   4. ⏳ Régénérer les paquets de phrases de Nina (`scripts/piper-pack`) : leurs phrases accordées au féminin n'y sont pas encore.
@@ -19,7 +21,7 @@
   2. ⏳ Deux choix de Cris, §8 : erreur répétée à chaque tour (A-4), deux ordres de stand de suite.
   3. ⏳ À confirmer en jeu : stands fermés (R-14), dernier choc gardé par le jeu (A-5), distance négative avant la ligne (C-8).
 - ✅ **Audit du 2026-12-27** — [rapport](../audits/AUDIT-2026-12-27.md) corrigé le jour même. Reste :
-  1. ⏳ Déployer le serveur (migration 15, D-116) **avant** de publier la 1.2.2 : d'ici là, passer en anonyme garde l'ancien repère.
+  1. ✅ Serveur déployé (migration 15, D-116) : vu en production le 2027-01-01.
   2. ⏳ Essais en piste : `VALIDATION-EN-JEU.md`, section du 27 décembre.
   3. ⏳ Séance masquée seule : peut revenir après suppression du compte et reconnexion. Piste : garder une empreinte de la séance.
   4. ⏳ Ajout d'un outil : confirmation affichée par Rust, pour qu'une page compromise ne puisse rien ajouter.

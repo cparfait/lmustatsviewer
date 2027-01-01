@@ -92,6 +92,19 @@ export function dropPitOrder(why: string): void {
 /** Réglages de l'ordre en attente (pour les publier s'il est refusé ou périmé). */
 let pending: PitChange[] = [];
 
+/** Fin du dernier ordre écrit dans le menu du jeu (s, `orderClockS`). */
+let writtenAt = -Infinity;
+/** Délai pendant lequel un refus seul vise l'ordre qui vient d'être écrit (s). */
+const TAKE_BACK_S = 30;
+
+/**
+ * Un ordre vient d'être écrit : « annule », « laisse tomber » le reprennent (le retour arrière
+ * est relu, D-42) au lieu d'un « reçu » qui laissait croire qu'il était retiré.
+ */
+export function orderJustWritten(): boolean {
+  return orderClockS() - writtenAt <= TAKE_BACK_S;
+}
+
 /**
  * Réponse à l'ordre relu. `null` : aucun ordre n'attendait. Sinon, la phrase de
  * l'ingénieur (fait, refusé, trop tard…).
@@ -114,6 +127,7 @@ export async function resolvePitOrder(yes: boolean, data: LiveData | null, t: TF
   }
   if (take.kind === "go") {
     const r = await applyPitChangesResult(take.changes, t);
+    writtenAt = orderClockS();
     publishPitOrder(r.ok ? "done" : "failed", take.changes);
     return r.text;
   }
@@ -144,6 +158,7 @@ export async function applyRegiePitSet(name: string, index: number, t: TFunction
     return true;
   }
   const r = await applyPitChangesResult([change], t);
+  writtenAt = orderClockS();
   publishPitOrder(r.ok ? "done" : "failed", [change], "tablet");
   return r.ok;
 }

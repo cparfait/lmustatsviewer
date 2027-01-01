@@ -115,6 +115,7 @@ export function CommunitySettings() {
       return t("community.errNetwork");
     if (e === "daily_quota") return t("community.errQuota");
     if (e === "http_401") return t("community.errAuth");
+    if (isRefused(e)) return t("community.refusedText");
     if (e === "steam_required") return t("community.errSteam");
     return t("community.errGeneric", { error: e });
   };
@@ -154,7 +155,8 @@ export function CommunitySettings() {
       setStatus(await community.disable());
       toast(t("community.disabledToast"));
     } catch (e) {
-      toastError(String(e));
+      if (isRefused(e)) await offerSteamDelete();
+      else toastError(String(e));
     } finally {
       setBusy(false);
     }
@@ -164,11 +166,49 @@ export function CommunitySettings() {
     setBusy(true);
     try {
       setStatus(await community.setAnonymous(value));
-    } catch {
-      toastError(t("community.errNetwork"));
+    } catch (e) {
+      if (isRefused(e)) await offerSteamDelete();
+      else toastError(t("community.errNetwork"));
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Steam prouve que ce sont tes tours, sur un PC que le serveur ne connaît pas, ou plus. */
+  const proveWithSteam = async (): Promise<boolean> => {
+    try {
+      const r = await steam.run("recover");
+      if (r.status !== "ok" && r.status !== "cancelled") toastError(steamError(t, r.status));
+      return r.status === "ok";
+    } catch {
+      toastError(t("community.steamFailed"));
+      return false;
+    }
+  };
+
+  const deleteNow = async () => {
+    setBusy(true);
+    try {
+      setStatus(await community.deleteData());
+      toastSuccess(t("community.deleteDone"));
+    } catch (e) {
+      if (isRefused(e)) await offerSteamDelete();
+      else toastError(t("community.deleteFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Demande refusée : rien n'a été fait sur le serveur. On le dit, et Steam permet d'effacer. */
+  const offerSteamDelete = async () => {
+    refresh();
+    const ok = await confirmDialog({
+      title: t("community.refusedTitle"),
+      message: t("community.refusedText"),
+      confirmLabel: t("community.deleteRemoteBtn"),
+      destructive: true,
+    });
+    if (ok && (await proveWithSteam())) await deleteNow();
   };
 
   const deleteData = async () => {
@@ -179,28 +219,9 @@ export function CommunitySettings() {
       destructive: true,
     });
     if (!ok) return;
-    // Autre PC (aucune identité ici) : Steam prouve que ce sont vos tours.
-    if (!status?.registered && !status?.vault_tag) {
-      try {
-        const r = await steam.run("recover");
-        if (r.status !== "ok") {
-          if (r.status !== "cancelled") toastError(steamError(t, r.status));
-          return;
-        }
-      } catch {
-        toastError(t("community.steamFailed"));
-        return;
-      }
-    }
-    setBusy(true);
-    try {
-      setStatus(await community.deleteData());
-      toastSuccess(t("community.deleteDone"));
-    } catch {
-      toastError(t("community.deleteFailed"));
-    } finally {
-      setBusy(false);
-    }
+    // Aucune identité ici : partage fait depuis un autre PC.
+    if (!status?.registered && !status?.vault_tag && !(await proveWithSteam())) return;
+    await deleteNow();
   };
 
   // Avatar Steam (affiché par défaut) : le retirer ou le rétablir.
@@ -264,7 +285,7 @@ export function CommunitySettings() {
             ))}
           </div>
         )}
-        {status?.enabled && err && (
+        {err && (status?.enabled || isRefused(status?.last_error)) && (
           <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {err}
@@ -530,6 +551,9 @@ export function AvatarFetch({ status, onDone, withDecline = false }: { status: C
     </span>
   );
 }
+
+/** Le serveur ne reconnaît plus ce PC (`community.rs`) : ce qui était demandé n'a pas été fait. */
+const isRefused = (e: unknown) => String(e).includes("access_refused");
 
 type SteamResult = { status: string; tag: string | null; anonymous: boolean | null; existing?: boolean | null };
 

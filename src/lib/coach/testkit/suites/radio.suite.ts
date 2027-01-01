@@ -956,8 +956,10 @@ function cloudSegmentsSuite() {
     const inv = new Set(segmentInventory(lex));
     // Plafond relevé avec le résumé de reprise du volant et les réponses des virages muets,
     // puis avec les trois conseils aux pédales (gaz relâchés, roue libre, frein peu appuyé),
-    // puis avec le verdict des essais de réglage (dixièmes, tours qui manquent, effet mesuré).
-    ok(inv.size > 200 && inv.size < 1_300, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
+    // puis avec le verdict des essais de réglage (dixièmes, tours qui manquent, effet mesuré),
+    // puis avec l'énergie « pour N tours » et l'arrivée au classement général (audit du 01/01),
+    // puis avec « un ou deux tours de plus » chiffrés (D-136, +5).
+    ok(inv.size > 200 && inv.size < 1_325, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
     const chars = [...inv].reduce((k, x) => k + x.length, 0);
     // Plafond relevé avec les annonces du ratio carburant, les réponses chiffrées du stand (1.0.11),
     // puis les 6 formulations du coach par virage (D-49), puis jusqu'à 8 formulations (D-50),
@@ -965,8 +967,10 @@ function cloudSegmentsSuite() {
     // répartition, blocages, dépassement, undercut, boîte), puis le résumé de reprise du
     // volant et les virages muets, puis le verdict du virage travaillé et les prévisions vérifiées (D-87),
     // puis la fenêtre d'arrêt au tour annoncé, « box box » énergie et le dixième au singulier (audit des messages),
-    // puis le verdict des essais de réglage, et l'essai pas tranché (29/12, +200 caractères).
-    ok(chars < 28_800, `${lang} : préparation bon marché (${chars} caractères)`);
+    // puis le verdict des essais de réglage, et l'essai pas tranché (29/12, +200 caractères),
+    // puis l'énergie « pour N tours » et l'arrivée au classement général (01/01, +400 caractères),
+    // puis « un ou deux tours de plus » chiffrés (D-136, +150 caractères).
+    ok(chars < 29_350, `${lang} : préparation bon marché (${chars} caractères)`);
     ok([...inv].every((x) => x && !/\d/.test(x) && !x.includes("{{") && !x.includes("|")), `${lang} : morceaux sans chiffre ni variable`);
     const when = b.live.inLaps.replace(/\{\{\s*n\s*\}\}/, "2");
     let covered = 0;

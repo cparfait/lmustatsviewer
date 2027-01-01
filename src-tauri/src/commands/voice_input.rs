@@ -34,7 +34,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
-use vosk::Recognizer;
+use vosk::{DecodingState, Recognizer};
 
 /// Fréquence de travail (Vosk).
 pub(crate) const SR: usize = 16_000;
@@ -56,6 +56,11 @@ const WAKE_MAX_S: f32 = 8.0;
 const WAKE_AWAIT_S: f32 = 6.0;
 /// Lectures partielles consécutives contenant le mot avant de déclencher.
 const WAKE_CONFIRM: u32 = 2;
+/// Guet du mot : phrase close d'office au-delà (s), même sans silence (bruit continu).
+const WAKE_PHRASE_MAX_S: f32 = 30.0;
+/// Phrase close après ce délai (s) : coupée en plein bruit (Vosk coupe de lui-même vers
+/// 20 s), peut-être au milieu du mot ; les dernières secondes de son sont relues.
+const WAKE_PHRASE_CUT_S: f32 = 15.0;
 /// File audio **vide** depuis ce délai (s) → micro considéré comme perdu. Jugé à
 /// l'attente d'un bloc, jamais au temps passé à traiter : une dictée (mot
 /// déclencheur) peut prendre plus de 3 s pendant que le micro continue d'envoyer.
@@ -476,12 +481,85 @@ fn open_device(
 }
 
 /// État du mot déclencheur (dans le fil audio).
+/// Ce que le guet du mot demande au moteur (une fausse oreille le remplace dans les tests).
+trait Ear {
+    /// Lit un bloc ; vrai quand le moteur voit la fin d'une phrase (silence).
+    fn hear(&mut self, samples: &[i16]) -> bool;
+    /// Texte de la phrase en cours, que le moteur relit **en entier** à chaque appel.
+    fn partial(&mut self) -> String;
+    /// Clôt la phrase ; la suivante repart de zéro.
+    fn close(&mut self);
+}
+
+impl Ear for Recognizer {
+    fn hear(&mut self, samples: &[i16]) -> bool {
+        matches!(self.accept_waveform(samples), Ok(DecodingState::Finalized))
+    }
+    fn partial(&mut self) -> String {
+        self.partial_result().partial.to_string()
+    }
+    fn close(&mut self) {
+        self.reset();
+    }
+}
+
+/// Guet du mot déclencheur, phrase après phrase. Jamais close, la phrase s'allongeait sans
+/// fin : 41 % d'un cœur après une minute sans parole, 100 % avant deux, puis un micro en
+/// retard qui perdait les questions, bouton compris (audit du 01/01, J-1).
+#[derive(Default)]
+struct Watch {
+    /// Lectures de suite contenant le mot.
+    hits: u32,
+    /// Longueur de la phrase en cours (échantillons).
+    open: usize,
+}
+
+impl Watch {
+    /// Un bloc de plus ; vrai quand le mot est entendu. `recent` : dernières secondes de
+    /// son, ce bloc compris.
+    fn step(
+        &mut self,
+        ear: &mut impl Ear,
+        samples: &[i16],
+        word: &str,
+        recent: impl FnOnce() -> Vec<i16>,
+    ) -> bool {
+        let ended = ear.hear(samples);
+        self.open += samples.len();
+        // Sans mot déclencheur (reconnaisseur de réponse), rien ne doit être pris pour un
+        // mot : la fenêtre de réponse a son propre chemin.
+        let heard = !word.is_empty() && has_wake(&ear.partial(), word);
+        self.hits = if heard { self.hits + 1 } else { 0 };
+        if self.hits >= WAKE_CONFIRM {
+            return true;
+        }
+        let open_s = self.open as f32 / SR as f32;
+        if ended || open_s >= WAKE_PHRASE_MAX_S {
+            ear.close();
+            *self = Self::default();
+            if open_s >= WAKE_PHRASE_CUT_S {
+                let tail = recent();
+                ear.hear(&tail);
+                self.open = tail.len();
+            }
+        }
+        false
+    }
+}
+
 enum Wake {
-    Idle { hits: u32 },
+    Idle(Watch),
     /// Mot entendu : la phrase continue jusqu'au silence.
     Armed { buf: Vec<i16>, vad: Vad },
     /// « Ingénieur » seul : on attend la question.
     Awaiting { since: usize, buf: Vec<i16>, vad: Vad },
+}
+
+impl Wake {
+    /// Au repos, le guet repart de zéro.
+    fn idle() -> Self {
+        Wake::Idle(Watch::default())
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -535,7 +613,7 @@ fn run(
     // mot déclencheur) : il est alors libéré dès que la fenêtre se referme.
     let mut rec_for_answer = false;
     let mut model_error_sent = false;
-    let mut wake = Wake::Idle { hits: 0 };
+    let mut wake = Wake::idle();
     let mut was_muted = false;
     // « Ingénieur » seul : l'ingénieur répond « je t'écoute » ; l'attente de la
     // question reprend (6 s pleines) quand sa voix se tait, au lieu d'être perdue.
@@ -567,7 +645,7 @@ fn run(
             if let Some(r) = rec.as_mut() {
                 r.reset();
             }
-            wake = Wake::Idle { hits: 0 };
+            wake = Wake::idle();
             question_pending = false;
             next_try = Instant::now();
         }
@@ -674,7 +752,7 @@ fn run(
                 if rec.is_none() && next_model_try.is_none() {
                     next_model_try = Some(Instant::now());
                 }
-            } else if rec.is_some() && rec_for_answer && matches!(wake, Wake::Idle { .. }) {
+            } else if rec.is_some() && rec_for_answer && matches!(wake, Wake::Idle(_)) {
                 // Fenêtre fermée : on relâche le modèle (sinon « oui » serait pris
                 // pour un mot déclencheur et lancerait des commandes fantômes).
                 rec = None;
@@ -724,7 +802,7 @@ fn run(
         if muted && !(question_pending && question_started) {
             if !was_muted {
                 r.reset();
-                wake = Wake::Idle { hits: 0 };
+                wake = Wake::idle();
                 // Le bip d'écoute suivra la fin de la voix de l'ingénieur.
                 let mut c = ctl.lock().unwrap_or_else(|e| e.into_inner());
                 c.answer_signaled = false;
@@ -736,14 +814,14 @@ fn run(
             continue;
         }
         // Fin de l'accusé (« je t'écoute ») : la question a de nouveau 6 s pleines.
-        if std::mem::take(&mut was_muted) && question_pending && matches!(wake, Wake::Idle { .. }) {
+        if std::mem::take(&mut was_muted) && question_pending && matches!(wake, Wake::Idle(_)) {
             r.reset();
             question_started = false;
             wake = Wake::Awaiting { since: now, buf: Vec::new(), vad: Vad::new() };
             let _ = app.emit("wake-resume", ());
         }
         // Réponse attendue (« oui » / « non ») : on écoute la phrase suivante sans mot.
-        if matches!(wake, Wake::Idle { .. }) {
+        if matches!(wake, Wake::Idle(_)) {
             let signal = {
                 let mut c = ctl.lock().unwrap_or_else(|e| e.into_inner());
                 match c.answer_until {
@@ -770,14 +848,9 @@ fn run(
         let w = word.as_deref().unwrap_or("");
         // Copie du tampon circulaire, seulement quand on en a besoin.
         let ring_now = || ctl.lock().unwrap_or_else(|e| e.into_inner()).ring.iter().copied().collect::<Vec<i16>>();
-        wake = match std::mem::replace(&mut wake, Wake::Idle { hits: 0 }) {
-            Wake::Idle { hits } => {
-                let _ = r.accept_waveform(&chunk);
-                // Sans mot déclencheur (reconnaisseur de réponse), rien ne doit être
-                // pris pour un mot : la fenêtre de réponse a son propre chemin.
-                let heard = !w.is_empty() && has_wake(r.partial_result().partial, w);
-                let hits = if heard { hits + 1 } else { 0 };
-                if hits >= WAKE_CONFIRM {
+        wake = match std::mem::replace(&mut wake, Wake::idle()) {
+            Wake::Idle(mut watch) => {
+                if watch.step(r, &chunk, w, ring_now) {
                     let _ = app.emit("wake-word", ());
                     r.reset();
                     let buf = ring_now();
@@ -785,7 +858,7 @@ fn run(
                     vad.feed(&buf);
                     Wake::Armed { buf, vad }
                 } else {
-                    Wake::Idle { hits }
+                    Wake::Idle(watch)
                 }
             }
             Wake::Armed { mut buf, mut vad } => {
@@ -798,7 +871,7 @@ fn run(
                         // Fausse détection : rien n'est envoyé, la radio reprend.
                         None => {
                             let _ = app.emit("wake-timeout", ());
-                            Wake::Idle { hits: 0 }
+                            Wake::idle()
                         }
                         Some(rest) if rest.is_empty() => {
                             // L'app fait répondre « je t'écoute » (phrase variée).
@@ -809,7 +882,7 @@ fn run(
                         }
                         Some(rest) => {
                             let _ = app.emit("wake-utterance", UtterancePayload { text: rest, strict: None });
-                            Wake::Idle { hits: 0 }
+                            Wake::idle()
                         }
                     }
                 } else {
@@ -846,7 +919,7 @@ fn run(
                             let _ = app.emit("wake-utterance", UtterancePayload { text, strict: None });
                         }
                         question_pending = false;
-                        Wake::Idle { hits: 0 }
+                        Wake::idle()
                     } else {
                         Wake::Awaiting { since, buf, vad }
                     }
@@ -854,7 +927,7 @@ fn run(
                     ctl.lock().unwrap_or_else(|e| e.into_inner()).answer_until = None;
                     let _ = app.emit("wake-timeout", ());
                     question_pending = false;
-                    Wake::Idle { hits: 0 }
+                    Wake::idle()
                 } else {
                     Wake::Awaiting { since, buf, vad }
                 }
@@ -1233,6 +1306,129 @@ mod tests {
         // L'élision n'ouvre pas la porte à un autre mot.
         assert_eq!(after_wake("l'ingénieux carburant", "ingénieur"), None);
         assert_eq!(after_wake("l'essentiel", "ingénieur"), None);
+    }
+
+    /// Fausse oreille. Un bloc = 10 ms : 0 silence, 1 bruit, 2 le mot (0,5 s d'affilée).
+    struct FakeEar {
+        open: Vec<i16>,
+        /// Plus longue phrase relue : c'est elle qui fait le coût du guet.
+        longest: usize,
+        /// Silence (blocs) et longueur (blocs) qui finissent une phrase.
+        silence: usize,
+        limit: usize,
+    }
+
+    impl FakeEar {
+        fn new(silence: usize, limit: usize) -> Self {
+            Self { open: Vec::new(), longest: 0, silence, limit }
+        }
+        fn text(&self) -> String {
+            let word = self.open.split(|&b| b != 2).any(|run| run.len() >= 50);
+            if word { "[unk] ingénieur" } else { "[unk]" }.to_string()
+        }
+    }
+
+    impl Ear for FakeEar {
+        fn hear(&mut self, samples: &[i16]) -> bool {
+            self.open.extend(samples.iter().step_by(SR / 100));
+            let quiet = self.open.iter().rev().take_while(|&&b| b == 0).count();
+            quiet >= self.silence || self.open.len() >= self.limit
+        }
+        fn partial(&mut self) -> String {
+            self.longest = self.longest.max(self.open.len());
+            self.text()
+        }
+        fn close(&mut self) {
+            self.open.clear();
+        }
+    }
+
+    /// Passe des blocs de 10 ms au guet ; blocs où le mot est entendu (le guet repart alors
+    /// de zéro, comme dans la boucle du micro).
+    fn watch_all(ear: &mut FakeEar, blocks: &[i16], word: &str) -> Vec<usize> {
+        let (mut watch, mut heard) = (Watch::default(), Vec::new());
+        for (i, &b) in blocks.iter().enumerate() {
+            let recent = || {
+                let from = (i + 1).saturating_sub((RING_S * 100.0) as usize);
+                blocks[from..=i].iter().flat_map(|&b| vec![b; SR / 100]).collect()
+            };
+            if watch.step(ear, &vec![b; SR / 100], word, recent) {
+                heard.push(i);
+                ear.open.clear();
+                watch = Watch::default();
+            }
+        }
+        heard
+    }
+
+    /// Trois minutes sans parole : la phrase relue à chaque bloc ne doit pas grossir, et le
+    /// mot dit ensuite est entendu (audit du 01/01, J-1).
+    #[test]
+    fn wake_watch_never_grows() {
+        let minutes = 3 * 60 * 100;
+        for (bruit, silence, limit, longest) in [
+            (0, 50, usize::MAX, 110), // silence : close à chaque fin de phrase (mot compris)
+            (1, 50, 2000, 2000),     // bruit continu : le moteur coupe à 20 s
+            (1, usize::MAX, usize::MAX, 3000), // moteur qui ne coupe jamais : 30 s
+        ] {
+            let mut ear = FakeEar::new(silence, limit);
+            let mut blocks = vec![bruit; minutes];
+            blocks.extend([2; 60]);
+            blocks.extend([bruit; 100]);
+            let heard = watch_all(&mut ear, &blocks, "ingénieur");
+            assert_eq!(heard.len(), 1, "mot entendu une fois, et une seule");
+            assert!((minutes..minutes + 60).contains(&heard[0]), "pendant qu'il est dit");
+            assert!(ear.longest <= longest, "phrase de {} blocs relue", ear.longest);
+        }
+    }
+
+    /// Phrase coupée d'office au milieu du mot : il est quand même entendu, une seule fois.
+    #[test]
+    fn wake_word_across_a_cut() {
+        for limit in [2000, usize::MAX] {
+            let cut = limit.min(3000);
+            for start in (cut - 70..cut + 10).step_by(5) {
+                let mut blocks = vec![1; start];
+                blocks.extend([2; 60]);
+                blocks.extend([1; 1000]);
+                let heard = watch_all(&mut FakeEar::new(usize::MAX, limit), &blocks, "ingénieur");
+                assert_eq!(heard.len(), 1, "coupure à {cut}, mot à {start}");
+                assert!(heard[0] < start + 70, "sans attendre la phrase suivante");
+            }
+        }
+        // Sans mot déclencheur (réponse « oui » attendue), le guet ne déclenche jamais.
+        assert!(watch_all(&mut FakeEar::new(50, 2000), &[2; 300], "").is_empty());
+    }
+
+    /// Vrai moteur, son enregistré : coût du guet et mots entendus. `WAKE_WAV` = fichier brut
+    /// 16 kHz mono 16 bits, `WAKE_LANG` et `WAKE_WORD` au besoin.
+    #[test]
+    #[ignore = "nécessite un modèle vocal (resources/stt) et WAKE_WAV"]
+    fn wake_watch_with_the_real_engine() {
+        let var = |k: &str, d: &str| std::env::var(k).unwrap_or(d.to_string());
+        let (lang, word) = (var("WAKE_LANG", "fr"), var("WAKE_WORD", "ingénieur"));
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/stt/models").join(lang);
+        let model = vosk::Model::new(dir.to_string_lossy()).expect("modèle vocal");
+        let raw = std::fs::read(std::env::var("WAKE_WAV").expect("WAKE_WAV")).unwrap();
+        let sound: Vec<i16> = raw.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+        let mut rec = Recognizer::new_with_grammar(&model, SR as f32, &[&word, "[unk]"]).unwrap();
+        let (mut watch, mut heard, step) = (Watch::default(), Vec::new(), SR / 100);
+        let mut slowest = 0f32;
+        for (minute, part) in sound.chunks(SR * 60).enumerate() {
+            let t = Instant::now();
+            for (i, chunk) in part.chunks(step).enumerate() {
+                let end = minute * SR * 60 + i * step + chunk.len();
+                let recent = || sound[end.saturating_sub((RING_S * SR as f32) as usize)..end].to_vec();
+                if watch.step(&mut rec, chunk, &word, recent) {
+                    heard.push(end as f32 / SR as f32);
+                    rec.reset();
+                    watch = Watch::default();
+                }
+            }
+            slowest = slowest.max(t.elapsed().as_secs_f32() / (part.len() as f32 / SR as f32));
+        }
+        println!("mot entendu à {heard:.1?} s ; minute la plus chère : {:.1} % d'un cœur", slowest * 100.0);
+        assert!(slowest < 0.2, "le guet prend du retard");
     }
 
     #[test]

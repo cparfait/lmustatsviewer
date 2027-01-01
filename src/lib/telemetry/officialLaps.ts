@@ -78,3 +78,16 @@ export function completeLaps(laps: TelemetryLapInfo[]): TelemetryLapInfo[] {
     (l, i) => i < laps.length - 1 && l.duration > 30 && (i > 0 || (l.game_time != null && Math.abs(l.game_time - l.duration) <= 1)),
   );
 }
+
+/**
+ * LE meilleur tour d'un enregistrement, à ouvrir, à citer ou à comparer : chrono officiel du
+ * jeu, sinon le tour entier le plus rapide ; null si aucun tour n'est entier. Une seule règle
+ * pour la page Télémétrie et le Coach IA : un bout de tour donné pour « ton meilleur tour »
+ * faisait lire « −131 s » face au record (audit 2027-01-01, T-3 et K-8).
+ */
+export function bestCompleteLap(laps: TelemetryLapInfo[]): TelemetryLapInfo | null {
+  return (
+    fastestOfficialLap(laps) ??
+    completeLaps(laps).reduce<TelemetryLapInfo | null>((b, l) => (!b || l.duration < b.duration ? l : b), null)
+  );
+}

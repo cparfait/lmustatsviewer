@@ -16,6 +16,22 @@ export interface CareerFilter {
   to: number | null;
 }
 
+/**
+ * Année ouverte d'office : la dernière où l'on a couru. Prendre l'année du calendrier vidait la
+ * page chaque 1er janvier (audit 2027-01-01, S-1). Heure locale, comme les dates affichées.
+ */
+export function lastSeason(races: readonly Pick<CareerRace, "timestamp">[], now = new Date()): number {
+  const last = races.reduce((m, r) => Math.max(m, r.timestamp), 0);
+  return (last > 0 ? new Date(last * 1000) : now).getFullYear();
+}
+
+/** Bornes d'une année (epoch secondes, heure locale) ; « all » = sans borne. */
+export function seasonBounds(year: string): { from: number | null; to: number | null } {
+  if (year === "all") return { from: null, to: null };
+  const y = Number(year);
+  return { from: new Date(y, 0, 1).getTime() / 1000, to: new Date(y + 1, 0, 1).getTime() / 1000 - 1 };
+}
+
 export const isFinished = (r: CareerRace) => /finished/i.test(r.finish_status);
 /**
  * Abandon = statut « DNF » du jeu seul (D-102), comme le profil (`queries.rs`). Une

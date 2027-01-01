@@ -88,6 +88,7 @@ import type { CornerNamer } from "@/lib/ai/knowledge/corner-numbering";
 import { buildCommunityReferenceText } from "@/lib/ai/context/community-context";
 import { loadEventLocator, type EventLocator } from "@/lib/eventLocator";
 import { summarizeLapAnalysis, type LapAnalysis } from "@/lib/telemetry/analysis";
+import { bestCompleteLap, lapSeconds } from "@/lib/telemetry/officialLaps";
 import {
   postRacePrompt,
   POST_RACE_MAX_TOKENS,
@@ -1870,12 +1871,12 @@ export function TelemetryCoachPanel({
   useEffect(() => {
     setHistoryText("");
     let cancelled = false;
-    const laps = meta.laps.filter((l) => l.duration > 0);
-    const fastest = laps.length ? Math.min(...laps.map((l) => l.duration)) : null;
+    // Tour entier seulement : un bout de tour de 31 s devenait « ton meilleur tour » (audit 2027-01-01, K-8).
+    const best = bestCompleteLap(meta.laps);
     buildTrackHistoryText({
       track: meta.info.track,
       car: meta.info.car_model,
-      currentBest: fastest,
+      currentBest: best && lapSeconds(best),
     })
       .then((txt) => {
         if (!cancelled) setHistoryText(txt);

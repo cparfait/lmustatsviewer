@@ -3,6 +3,42 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (tours de plus) — « Deux tours de plus ? » chiffré à la voix, conso sec et pluie à part (D-136, D-137)
+
+- 📋 Cris, après une note de veille : « Oui, dans cet ordre », pour Q-3, puis la réponse « un ou deux tours de plus », puis la conso séparée sec et pluie.
+- ✅ **Q-3** : déjà corrigée le même jour par la session de l'audit. Contrôlée, rien à reprendre.
+- ✅ **Tours de plus** (D-136) : « je peux allonger ? » donne la conso à viser pour un puis deux tours, en litres ou en énergie, 8 % d'économie au plus, sans dépasser les pneus ni l'arrivée. Sinon « c'est trop », et de combien. Remplace les 3 % fixes (`spStintSave` et `saveLap` retirés).
+- ✅ **Trouvé en essayant** : « deux tours de plus » n'était compris dans presque aucune langue. Ajouté partout, avec « allonger de deux tours ».
+- ✅ **Conso sec et pluie** (D-137) : rangées à part, rien juste après un changement de temps. Page Stratégie et ingénieur prennent celle qui correspond.
+- ✅ **Tests** : `npm test` 43 239 réussis, 0 échec ; typage correct. `test:regressions` : 88 746 questions, aucune réponse changée par ces ajouts. Rust et serveur pas touchés.
+- ℹ️ **Anciens tests modifiés** : `advice.suite` (conso à viser à la place du tour gagné à 3 %, 85 phrases de conseil au lieu de 81) ; `radio.suite` (plafonds de la voix préparée : 1 325 morceaux et 29 350 caractères, +5 et +150). `test:regressions` liste ces écarts, tous voulus ; L-11 et « la pluie s'arrête » viennent de la session de l'audit.
+- ⏳ **Rien essayé en jeu** : deux lignes dans `VALIDATION-EN-JEU.md`, section du 1er janvier.
+- ℹ️ Vu sans y toucher : l'usure des pneus et le rythme moyen des essais mélangent encore sec et pluie (même cause que D-137).
+
+**Prochaine étape** : essais en jeu. Commité et poussé à la demande de Cris, dans le même commit que les corrections de l'audit côté app (mêmes fichiers).
+
+### 2027-01-01 (corrections de l'audit du jour) — Les 25 points « avant la sortie » corrigés, serveur en ligne
+
+- 📋 Cris : « Corrige la liste », c'est-à-dire la liste « À corriger avant la sortie » de l'audit du jour, sans commit ni publication. Mesures avant et après, et écarts avec le rapport : `docs/audits/AUDIT-2027-01-01.md` §15.
+- ✅ **Fin de course** (C-1, C-3) : une fois le temps écoulé, l'app ne compte plus de tour de réserve, et la marge d'un demi-tour ne demande plus d'arrêt. En rejouant la course du 31/12 : sans tour chronométré, « environ 2 tours d'essence » était dit dans le dernier tour ; c'est « dernier tour » maintenant.
+- ✅ **Multi-classes** (C-2, V-2) : la règle « même tour que moi » n'est plus écrite qu'à un endroit (`livePosition.ts`), un test refuse toute copie. Seul de sa classe, la place au général est donnée partout.
+- ✅ **Réponses et ordres** (Q-1 à Q-5, Q-12, Q-17, V-1, J-2) : « oui, ok » écrit l'ordre, « annule » juste après le reprend (relu, puis « oui »), l'autonomie compte l'énergie, la pluie est annoncée jusqu'à l'arrivée, le départ trop rapide a son nom, l'ordre revient après un stop-and-go.
+- ✅ **Trouvé en relisant** (complète Q-5) : « la pluie va durer ? », « les pneus vont durer jusqu'à la fin ? » étaient pris pour des ordres au stand, déjà dans la 1.2.1. Après « mets 30 litres », un « oui » mettait alors des pneus pluie. Corrigé : 0 question sur 1 624 prise pour un ordre, contre 510 avant (`quickAsk.ts`, `withoutLasting` dans `pitRequest.ts`) ; les ordres voisins sont lus comme avant.
+- ✅ **Coach** (K-1, K-2, K-8) : freinage mesuré de la même façon des deux côtés (`passMeasure.ts`), voiture de devant vue, meilleur tour complet seulement.
+- ✅ **App** (J-1, J-3, T-3, T-14, T-15, U-1, S-1) : mot déclencheur à 2,4 % d'un cœur après 10 min, jeu ouvert ou fermé d'après son programme, lecteur ouvert sur le bon tour, courbes des secteurs dessinées, delta par virage stable, croix des réglages d'overlay dégagée, Profil sur la dernière saison courue.
+- ✅ **Partage** (P-1, P-14, D-135) : un accès par PC, cinq au plus. Serveur qui refuse : « Rien n'a été changé », plus de faux « données effacées ». Une phrase refusée ne bloque plus les autres.
+- ✅ **Tests** : `npm test` 42 908 réussis, 0 échec ; Rust 551 ; serveur 134. `test:regressions` : 88 746 questions, 1 réponse changée et voulue (« la pluie s'arrête » mettait des pneus pluie, elle donne la prévision), 5 écarts voulus (ci-dessous). Nouvelle suite `audit0101.suite.ts` : avec l'ancien code remis fichier par fichier, elle échoue pour chaque calcul corrigé.
+- ℹ️ **Anciens tests modifiés** : L-11 (`pure.suite`) donne maintenant de vraies positions en piste, car « même tour » se lit là ; plafonds de la voix préparée à 1 320 morceaux et 29 200 caractères (`radio.suite`), pour l'énergie « pour N tours » et l'arrivée au général ; `steam.test` : le premier PC garde son accès ; `phrases.test` : phrase refusée écartée (204) au lieu d'un lot refusé (400) ; `audit3112.suite` : un paramètre en moins.
+- ✅ **Vu à l'écran** dans une copie isolée, jeu fermé, serveur simulé : U-1, S-1, T-14, T-3, J-3, P-1.
+- ⏳ **Rien essayé en jeu** : `VALIDATION-EN-JEU.md`, section du 1er janvier. Aucune de nos données ne contient une voiture de la même classe à un vrai tour : C-2 n'est prouvé que sur des courses simulées.
+- ✅ **Serveur mis en ligne** à la demande de Cris (`deploy.sh --smoke`) : version `2027-01-01_1425 2b56b6d+modifié`, API « healthy », test de bout en bout tout OK. Migration 17 en place, base sauvegardée juste avant (`lmu-avant-maj-20270101-132531.dump`). Vérifié en ligne : une phrase refusée est écartée (204, 400 avant) et les pages du site répondent. Le site n'a pas changé.
+- ✅ **Code du serveur commité et poussé** à la demande de Cris (`6c03555` : 7 fichiers et D-135), identique à celui en ligne. Une mise à jour lancée depuis GitHub est donc sans risque. Les corrections de l'app sont commitées à part, avec D-136 et D-137.
+- ⚠️ **GitHub : le contrôle « audit » échoue depuis le 1er janvier**, sans lien avec ces corrections. Avis RUSTSEC-2026-0752 sur `zbus` 5.19.2, propre à Linux et absent de l'app Windows. La publication attend pourtant des contrôles verts : `cargo update -p zbus --precise 5.19.3` (essayé à blanc, 2 paquets changent).
+- ℹ️ Un PC coupé avant cette mise en ligne reste coupé : il doit se reconnecter une fois avec Steam. L'autre garde alors son accès.
+- ℹ️ Remarqué sans y toucher : trois points en fin de §15.
+
+**Prochaine étape** : `zbus` 5.19.3 avant la sortie, puis essais en jeu. Ensuite les six décisions du §14 et l'ordre conseillé (S-2, S-3, S-8, T-1, T-2, T-13, U-2).
+
 ### 2027-01-01 (site) — Zones de freinage : choix de la classe dans la case
 
 - 📋 Cris, sur la page d'un circuit : « la zone de freinage n'affiche rien alors que l'on a bcp de monde », puis « il faut un choix dans cette case pour la classe ».

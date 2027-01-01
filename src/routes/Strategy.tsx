@@ -15,7 +15,7 @@ import { confirmDialog, promptDialog, toastError, toastSuccess } from "@/stores/
 import { pitLossMapsOf, useAppStore } from "@/stores/app";
 import { measuredPitLoss } from "@/lib/storedPitLoss";
 import { usePageState } from "@/lib/usePageState";
-import { GOALS, OPTIONAL, REQUIRED, emptyPrep, fuelAtMult, isDone, ready, sheetWear, wearAtMult, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
+import { GOALS, OPTIONAL, REQUIRED, emptyPrep, fuelAtMult, isDone, ready, sheetWear, wearAtMult, wetRun, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
 import { fuelMultOf, usePrepStore, wearMultOf } from "@/lib/racePlan/useRacePrep";
 import { communityRace, ownLiveries, pickCommunityCar, wearFor } from "@/lib/communityRace";
 import { clock, hm, nextPlannedStop, planStints, wholeStintLaps, type Plan, type TyreSet } from "@/lib/racePlan/stintPlan";
@@ -201,16 +201,20 @@ async function fromCommunity(d: LiveData): Promise<Partial<SheetForm>> {
 /**
  * Valeurs mesurées en essais pour un circuit × voiture. Conso, énergie et usure sont
  * rangées en x1 : on les ramène aux multiplicateurs (`fuelMult`, `wearMult`) de la
- * séance en cours (x1 hors jeu).
+ * séance en cours (x1 hors jeu). `wet` : séance sous la pluie, ta conso sous la pluie si elle est
+ * mesurée, sinon celle du sec.
  */
-function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number | undefined, fuelMult: number, wearMult: number): Partial<SheetForm> {
+function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number | undefined, fuelMult: number, wearMult: number, wet: boolean): Partial<SheetForm> {
   const out: Partial<SheetForm> = { track: combo.split("::")[0] };
   if (m?.lapS) out.lap = fmtLap(m.lapS);
   else if (m?.bestS) out.lap = fmtLap(m.bestS * 1.01);
   const f = fuelAtMult(m, fuelMult);
-  if (f.fuelPerLap) out.fuel = round(f.fuelPerLap, 2);
+  const rain = wet ? fuelAtMult(m, fuelMult, true) : {};
+  const fuel = rain.fuelPerLap ?? f.fuelPerLap;
+  const energy = rain.energyPerLap ?? f.energyPerLap;
+  if (fuel) out.fuel = round(fuel, 2);
   if (m?.fuelCap) out.tank = round(m.fuelCap, 0);
-  if (f.energyPerLap) out.energy = round(f.energyPerLap * 100, 1);
+  if (energy) out.energy = round(energy * 100, 1);
   Object.assign(out, wearFields(m, wearMult));
   const loss = m?.pitLossS ?? playerLoss;
   if (loss) out.loss = String(Math.round(loss));
@@ -591,7 +595,7 @@ export function Strategy() {
           onUse={async () => {
             // Multiplicateurs de carburant et d'usure de la séance en cours (x1 hors jeu ou inconnu).
             const d = isTauri() ? await live.getData().catch(() => null) : null;
-            const n = sheet.apply(fromPrep(combo, prep.m, measuredPitLoss(pitLossMapsOf(useAppStore.getState()), combo) ?? undefined, fuelMultOf(d), wearMultOf(d)), "prep", true);
+            const n = sheet.apply(fromPrep(combo, prep.m, measuredPitLoss(pitLossMapsOf(useAppStore.getState()), combo) ?? undefined, fuelMultOf(d), wearMultOf(d), !!d && wetRun(d)), "prep", true);
             if (n) toastSuccess(t("strategy.usedMeasures", { count: n }));
             setStep(1);
           }}
@@ -641,9 +645,11 @@ function PrepCard({
     switch (task) {
       case "pace":
         return m.lapS ? t("strategy.valAvg", { v: fmtLap(m.lapS) }) : null;
-      case "fuel": {
+      case "fuel":
+      case "wet": {
         // Valeurs rangées en x1 (multiplicateur de carburant du jeu) : affichées comme telles.
-        const parts = [m.fuelPerLap ? t("strategy.valFuel", { v: nf(m.fuelPerLap, 2) }) : null, m.energyPerLap ? t("strategy.valEnergy", { v: nf(m.energyPerLap * 100, 1) }) : null];
+        const { fuelPerLap, energyPerLap: energy } = fuelAtMult(m, 1, task === "wet");
+        const parts = [fuelPerLap ? t("strategy.valFuel", { v: nf(fuelPerLap, 2) }) : null, energy ? t("strategy.valEnergy", { v: nf(energy * 100, 1) }) : null];
         const txt = parts.filter(Boolean).join(" · ");
         return txt ? `${txt} (x1)` : null;
       }

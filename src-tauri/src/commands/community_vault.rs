@@ -35,12 +35,17 @@ pub fn clear() {
     erase_entry(TARGET)
 }
 
+/// Une seule entrée pour tous les tests : ceux qui s'en servent passent chacun leur tour.
+#[cfg(test)]
+pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
 
     #[test]
     fn aller_retour_puis_effacement() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let e = VaultEntry {
             server: "https://lmu.test".into(),
             install_id: "8a9bfad8-c61c-4c59-9395-5fe91731f379".into(),

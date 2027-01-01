@@ -13,6 +13,7 @@
  */
 
 import type { LiveData } from "@/lib/api";
+import { gapWith } from "@/lib/livePosition";
 
 export const FUZZY_S = 2;
 export const UNDERCUT_RANGE_S = 10;
@@ -44,16 +45,14 @@ export class RivalPitWatcher {
       this.prev.set(s.driver, s.in_pits);
       if (was !== false || !s.in_pits) continue; // front montant uniquement (1re vue exclue)
       if (!me || me.in_pits || s.vehicle_class !== me.vehicle_class) continue;
-      if (s.laps_behind_leader !== me.laps_behind_leader) continue;
+      const gap = gapWith(me, s, data.standings, data.session?.track_length ?? 0);
+      if (!gap) continue; // un tour d'écart, ou inconnu
       if (s.class_position === me.class_position - 1) {
-        const gap = me.time_behind_leader - s.time_behind_leader;
-        if (!(gap > 0)) continue;
         const margin = pitLossS - gap;
         const outcome = pitLossS > 0 ? (margin > FUZZY_S ? "behind" : margin < -FUZZY_S ? "front" : "close") : null;
         out.push({ driver: s.driver, side: "ahead", outcome, gap, stops: s.num_pitstops });
       } else if (s.class_position === me.class_position + 1) {
-        const gap = s.time_behind_leader - me.time_behind_leader;
-        if (!(gap > 0) || gap > pitLossS + UNDERCUT_RANGE_S) continue;
+        if (gap > pitLossS + UNDERCUT_RANGE_S) continue;
         out.push({ driver: s.driver, side: "behind", outcome: null, gap, stops: s.num_pitstops });
       }
     }

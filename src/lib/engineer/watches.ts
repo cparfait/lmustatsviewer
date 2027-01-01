@@ -90,7 +90,7 @@ export class WatchList {
     }
     if (!this.list.length || !sc || !p) return [];
 
-    const near = scopedPosition(data.standings, classPositions);
+    const near = scopedPosition(data.standings, classPositions, sc.track_length);
     const fired: Watch[] = [];
     const keep: Watch[] = [];
     for (const w of this.list) {

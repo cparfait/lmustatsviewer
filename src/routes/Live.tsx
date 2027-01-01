@@ -70,7 +70,7 @@ import { ClassBadge } from "@/components/ClassBadge";
 import { TrackFlag } from "@/components/TrackFlag";
 import { classLabel, classSolidColor, liveClassColor, liveClassKey } from "@/lib/staticData";
 import { toast, toastSuccess, toastError, confirmDialog } from "@/stores/dialogs";
-import { computeStrategy, type StrategySnapshot, lapsBehindLeader } from "@/lib/strategy";
+import { computeStrategy, fuelToAddShown, type StrategySnapshot, lapsBehindLeader } from "@/lib/strategy";
 import { playerClassPosition } from "@/lib/livePosition";
 import { flagFromPhase, type FlagKind } from "@/lib/engineer/useRaceEngineer";
 import type { Tr } from "@/i18n";
@@ -1644,24 +1644,20 @@ function OverviewView({ data }: { data: LiveData }) {
   const best = player?.best_lap_time ?? 0;
   const delta = player?.lap_delta ?? 0;
 
-  // Écarts à la place devant / derrière AU CLASSEMENT. Ordre : valeur native LMU
-  // de place (`mTimeGapPlaceAhead/Behind`, fréquence télémétrie) ; sinon voiture
-  // en piste (`mTimeGapCarAhead/Behind`, ancienne source : peut être un attardé
-  // ou une autre classe) ; sinon classement rF2 (~5 Hz).
+  // Écarts à la place devant / derrière AU CLASSEMENT : valeur native LMU de place
+  // (`mTimeGapPlaceAhead/Behind`, fréquence télémétrie) ; sinon classement rF2 (~5 Hz).
+  // Jamais la voiture la plus proche en piste (`gap_ahead` / `gap_behind`) : ce peut être
+  // un attardé ou une autre classe.
   const playerStanding = standings.find((s) => s.is_player);
   const ext = data.extended;
   const gapAhead =
     ext && (ext.gap_place_ahead ?? 0) > 0
       ? (ext.gap_place_ahead ?? 0)
-      : ext && ext.gap_ahead > 0
-        ? ext.gap_ahead
-        : (playerStanding?.time_behind_next ?? 0);
+      : (playerStanding?.time_behind_next ?? 0);
   const gapBehind =
     ext && (ext.gap_place_behind ?? 0) > 0
       ? (ext.gap_place_behind ?? 0)
-      : ext && ext.gap_behind > 0
-        ? ext.gap_behind
-        : playerStanding != null
+      : playerStanding != null
         ? (standings.find((s) => s.position === playerStanding.position + 1)
             ?.time_behind_next ?? 0)
         : 0;
@@ -1670,6 +1666,7 @@ function OverviewView({ data }: { data: LiveData }) {
   const fuelLaps =
     tel && tel.fuel_laps_remaining > 0 ? Math.floor(tel.fuel_laps_remaining) : 0;
   const fuelToFinish = computeStrategy(data.session, player, tel, lapsBehindLeader(data), data.standings);
+  const toAdd = fuelToAddShown(fuelToFinish);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
@@ -1828,11 +1825,11 @@ function OverviewView({ data }: { data: LiveData }) {
                 </span>
               )}
             </div>
-            {fuelToFinish && fuelToFinish.fuelToAdd != null && (
+            {fuelToFinish && toAdd != null && (
               <span
                 className={cn(
                   "mt-1 font-mono text-sm font-bold tabular-nums",
-                  fuelToFinish.fuelToAdd > 0.05
+                  toAdd > 0.05
                     ? "text-destructive"
                     : "text-success"
                 )}
@@ -1842,9 +1839,9 @@ function OverviewView({ data }: { data: LiveData }) {
                 })}
               >
                 {t("live.lFuelToFinish")} :{" "}
-                {fuelToFinish.fuelToAdd > 0.05
-                  ? `+${fmtUnit("vol", fuelToFinish.fuelToAdd, 1)}`
-                  : `✓ ${fmtUnit("vol", Math.abs(fuelToFinish.fuelToAdd), 1)}`}
+                {toAdd > 0.05
+                  ? `+${fmtUnit("vol", toAdd, 1)}`
+                  : `✓ ${fmtUnit("vol", Math.abs(toAdd), 1)}`}
               </span>
             )}
           </div>
@@ -2194,15 +2191,16 @@ function KV({
 
 /**
  * Métrique « carburant pour finir » : carburant à ajouter pour terminer.
- *  - manque → `+X.X L` en rouge (il faut ravitailler).
+ *  - manque → `+X.X L` en rouge (il faut ravitailler, marge de fin comprise).
  *  - suffisant → `✓ X.X L` en vert (surplus restant).
  */
 function FuelToFinishKV({ info }: { info: StrategySnapshot | null }) {
   const { t } = useTranslation();
-  if (!info || info.fuelToAdd == null || info.fuelNeeded == null) {
+  const toAdd = fuelToAddShown(info);
+  if (!info || toAdd == null || info.fuelNeeded == null) {
     return <KV label={t("live.lFuelToFinish")} v="—" />;
   }
-  const need = info.fuelToAdd > 0.05;
+  const need = toAdd > 0.05;
   return (
     <div className="flex flex-col" title={t("live.fuelNeededFor", { laps: info.sessionLapsLeft, total: info.fuelNeeded.toFixed(1) })}>
       <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
@@ -2215,8 +2213,8 @@ function FuelToFinishKV({ info }: { info: StrategySnapshot | null }) {
         )}
       >
         {need
-          ? `+${fmtUnit("vol", info.fuelToAdd, 1)}`
-          : `✓ ${fmtUnit("vol", Math.abs(info.fuelToAdd), 1)}`}
+          ? `+${fmtUnit("vol", toAdd, 1)}`
+          : `✓ ${fmtUnit("vol", Math.abs(toAdd), 1)}`}
       </span>
     </div>
   );

@@ -18,7 +18,9 @@
  * s'indexe sur cet UID, jamais sur l'ordre `n` (qui bouge dès qu'un kink apparaît).
  */
 
+import { brakingBefore } from "@/lib/telemetry/brakeZone";
 import { detectCorners, type DetectCornersOptions } from "@/lib/telemetry/corners";
+import { idxAtDist, measurePass, throttleSearchEnd } from "./passMeasure";
 import type { CoachRef, CoachCornerRow } from "@/lib/api";
 
 /** Ordre fixe des 8 canaux d'une réf dense (§3.1). */
@@ -36,6 +38,8 @@ export type ChannelName = (typeof CHANNELS)[number];
 
 /** Recul de la borne d'entrée avant le point de freinage (m). */
 export const WINDOW_LEAD_M = 150;
+/** Un freinage qui finit plus loin que ça de l'apex n'est pas celui de ce virage (m). */
+const BRAKE_BACK_M = 240;
 /** Tolérance d'appariement d'apex pour conserver un `corner_uid` (m). */
 export const APEX_MATCH_M = 40;
 /** Seuil « plein gaz » pour la sortie (%). */
@@ -59,6 +63,10 @@ export interface CoachWindow {
   refVentry: number;
   refVexit: number;
   refFullThrottleDist: number;
+  refGLatMax?: number;
+  refBrakeReleaseDist?: number;
+  /** La référence passe ce virage sans freiner : pas de point de freinage à comparer. */
+  refNoBrake?: boolean;
 }
 
 /** Virage brut auto-détecté sur un tour bouclé (avant attribution d'UID). */
@@ -126,22 +134,41 @@ export function refToLapBuffer(ref: CoachRef): LapBuffer {
 
 // ── Fenêtres projetées depuis une réf ────────────────────────────────────────
 
-/** Construit les fenêtres exploitables d'une réf, triées par entrée. */
+/** Moins de points que ça : pas de grille à relire, on garde les valeurs enregistrées. */
+const MIN_GRID_POINTS = 20;
+
+/**
+ * Construit les fenêtres exploitables d'une réf, triées par entrée. Point de freinage et cibles
+ * sont relus sur sa grille dense, avec la même fonction que le tour en cours (`measurePass`) :
+ * les valeurs enregistrées par une ancienne version de l'app mesuraient autre chose.
+ */
 export function windowsFromRef(ref: CoachRef): CoachWindow[] {
-  const ws = ref.corners
-    .map((c: CoachCornerRow) => ({
-      corner_uid: c.corner_uid,
-      n: c.n,
-      startDist: Math.max(0, c.brake_dist - WINDOW_LEAD_M),
-      endDist: c.exit_dist,
-      brakeDist: c.brake_dist,
-      apexDist: c.apex_dist,
-      exitDist: c.exit_dist,
-      refVmin: c.vmin,
-      refVentry: c.ventry,
-      refVexit: c.vexit,
-      refFullThrottleDist: c.full_throttle_dist,
-    }))
+  const buf = ref.n_points >= MIN_GRID_POINTS && ref.step_m > 0 && ref.channels?.length ? refToLapBuffer(ref) : null;
+  const rows = [...ref.corners].sort((a, b) => a.apex_dist - b.apex_dist);
+  const brakeStart = (c: CoachCornerRow, i: number): number => {
+    if (!buf) return c.brake_dist;
+    const floor = i > 0 ? idxAtDist(buf.dist, rows[i - 1].apex_dist) : 0;
+    const k = brakingBefore(buf, floor, idxAtDist(buf.dist, c.apex_dist), BRAKE_BACK_M);
+    // Sans freinage, ou freinage commun au virage d'avant : l'entrée enregistrée.
+    return k > floor ? buf.dist[k] : c.brake_dist;
+  };
+  const ws: CoachWindow[] = rows
+    .map((c, i) => {
+      const brakeDist = brakeStart(c, i);
+      return {
+        corner_uid: c.corner_uid,
+        n: c.n,
+        startDist: Math.max(0, brakeDist - WINDOW_LEAD_M),
+        endDist: c.exit_dist,
+        brakeDist,
+        apexDist: c.apex_dist,
+        exitDist: c.exit_dist,
+        refVmin: c.vmin,
+        refVentry: c.ventry,
+        refVexit: c.vexit,
+        refFullThrottleDist: c.full_throttle_dist,
+      };
+    })
     .sort((a, b) => a.startDist - b.startDist);
   // Deux virages proches (chicane) : chaque fenêtre s'arrête où commence la suivante, au
   // plus tard à son freinage, jamais avant l'apex du premier. Sans cela, le second virage
@@ -154,7 +181,21 @@ export function windowsFromRef(ref: CoachRef): CoachWindow[] {
     a.endDist = Math.min(a.endDist, cut);
     b.startDist = Math.max(b.startDist, cut);
   }
-  return ws;
+  if (!buf) return ws;
+  return ws.map((w, k) => {
+    const m = measurePass(buf, w, throttleSearchEnd(w, ws[k + 1]));
+    if (!m) return w;
+    return {
+      ...w,
+      ...(m.brakeIdx < 0 ? { refNoBrake: true } : { brakeDist: m.brakeDist }),
+      refVmin: m.vmin,
+      refVentry: m.ventry,
+      refVexit: m.vexit,
+      refFullThrottleDist: m.fullThrottleDist,
+      refGLatMax: m.gLatMax,
+      refBrakeReleaseDist: m.brakeReleaseDist,
+    };
+  });
 }
 
 // ── Auto-détection (tour bouclé) ─────────────────────────────────────────────

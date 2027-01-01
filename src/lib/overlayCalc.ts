@@ -26,16 +26,12 @@ export function smoothingFactor(dtMs: number): number {
 export type Gap = { kind: "time"; v: number } | { kind: "laps"; v: number } | null;
 
 /** Écart de `behind` sur `ahead` (null si `behind` est la référence elle-même). */
-function gapFrom(ahead: LiveStanding, behind: LiveStanding): Gap {
+function gapFrom(ahead: LiveStanding, behind: LiveStanding, standings: readonly LiveStanding[], trackLen: number): Gap {
   if (ahead === behind) return null;
+  // Un tour de différence au compteur mais moins d'un tour en piste : en secondes (audit L-11).
+  const v = gapBetween(ahead, behind, standings, trackLen);
   const laps = behind.laps_behind_leader - ahead.laps_behind_leader;
-  const v = behind.time_behind_leader - ahead.time_behind_leader;
-  // Un tour de différence au compteur mais moins d'un tour d'écart en temps : les deux
-  // voitures sont de part et d'autre de la ligne, l'écart reste en secondes (audit L-11).
-  const ref = behind.best_lap_time > 0 ? behind.best_lap_time : behind.last_lap_time;
-  const split = laps === 1 && ref > 0 && Number.isFinite(v) && v > 0 && v < ref;
-  if (laps > 0 && !split) return { kind: "laps", v: laps };
-  return { kind: "time", v: Number.isFinite(v) ? Math.max(0, v) : 0 };
+  return v == null && laps > 0 ? { kind: "laps", v: laps } : { kind: "time", v: v ?? 0 };
 }
 
 /** « +1.7 », « +2L », « — ». */
@@ -69,7 +65,9 @@ export interface StandingsView {
  */
 export function standingsView(
   standings: LiveStanding[],
-  opts: { max: number; classOnly: boolean; classNumbers: boolean; top?: number },
+  opts: { max: number; classOnly: boolean; classNumbers: boolean; top?: number; trackLen?: number },
+  /** Classement complet, si `standings` n'en est qu'une partie (écarts de place en place). */
+  field: readonly LiveStanding[] = standings,
 ): StandingsView {
   const me = standings.find((s) => s.is_player);
   const all = [...standings].sort((a, b) => a.position - b.position);
@@ -97,8 +95,8 @@ export function standingsView(
     return {
       s,
       pos: useClass && s.class_position > 0 ? s.class_position : s.position,
-      leaderGap: leader ? gapFrom(leader, s) : null,
-      interval: i > 0 ? gapFrom(pool[i - 1], s) : null,
+      leaderGap: leader ? gapFrom(leader, s, field, opts.trackLen ?? 0) : null,
+      interval: i > 0 ? gapFrom(pool[i - 1], s, field, opts.trackLen ?? 0) : null,
     };
   });
   return { lines, splitAfter };
@@ -145,7 +143,7 @@ export function shareRows(sizes: number[], mine: number, max: number): number[] 
  */
 export function classStandingsView(
   standings: LiveStanding[],
-  opts: { max: number; classOnly: boolean; classNumbers: boolean },
+  opts: { max: number; classOnly: boolean; classNumbers: boolean; trackLen?: number },
 ): ClassGroup[] {
   const by = new Map<string, LiveStanding[]>();
   for (const s of [...standings].sort((a, b) => a.position - b.position)) {
@@ -165,7 +163,7 @@ export function classStandingsView(
       mine: i === mine,
       // Peu de lignes : le leader, puis une fenêtre autour du joueur.
       ...(rows[i] > 0
-        ? standingsView(pool, { max: rows[i], classOnly: false, classNumbers: opts.classNumbers, top: rows[i] >= 6 ? 3 : 1 })
+        ? standingsView(pool, { max: rows[i], classOnly: false, classNumbers: opts.classNumbers, top: rows[i] >= 6 ? 3 : 1, trackLen: opts.trackLen }, standings)
         : { lines: [], splitAfter: -1 }),
     }))
     .filter((g) => g.lines.length > 0);
@@ -244,7 +242,7 @@ export interface RivalView {
  * Voitures juste devant et juste derrière **dans la classe du joueur** en
  * multiclasse (une Hypercar qui double une GT3 n'est pas son rival).
  */
-export function rivalView(standings: LiveStanding[]): RivalView {
+export function rivalView(standings: LiveStanding[], trackLen = 0): RivalView {
   const me = standings.find((s) => s.is_player);
   if (!me) return { ahead: null, behind: null, gapAhead: null, gapBehind: null };
   const multi = isMulticlass(standings);
@@ -257,8 +255,8 @@ export function rivalView(standings: LiveStanding[]): RivalView {
   return {
     ahead,
     behind,
-    gapAhead: ahead ? gapBetween(ahead, me) : null,
-    gapBehind: behind ? gapBetween(me, behind) : null,
+    gapAhead: ahead ? gapBetween(ahead, me, standings, trackLen) : null,
+    gapBehind: behind ? gapBetween(me, behind, standings, trackLen) : null,
   };
 }
 

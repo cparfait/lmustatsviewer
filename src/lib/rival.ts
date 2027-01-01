@@ -11,6 +11,7 @@
  */
 
 import type { LiveData, LiveStanding } from "@/lib/api";
+import { sameLap } from "@/lib/livePosition";
 import { classOrder } from "@/lib/utils";
 import { classRank } from "@/lib/engineer/text";
 
@@ -41,11 +42,8 @@ export function nearestRival(
   if (!me) return null;
   const ahead = data.standings.find((s) => s.position === me.position - 1);
   const behind = data.standings.find((s) => s.position === me.position + 1);
-  // Une voiture à un tour ou plus (progression comptée sur la piste) n'est pas un rival à
-  // « 1,8 s » : l'écart du jeu ne dit pas le tour (audit 2026-12-19, L-6).
-  const len = data.session?.track_length ?? 0;
-  const prog = (s: LiveStanding) => s.total_laps + (len > 0 ? Math.max(0, Math.min(1, s.lap_dist / len)) : 0);
-  const sameLap = (a: LiveStanding, b: LiveStanding) => len <= 0 || Math.abs(prog(a) - prog(b)) < 1;
+  // Une voiture à un tour ou plus n'est pas un rival à « 1,8 s » : l'écart du jeu ne dit pas le
+  // tour (audit 2026-12-19, L-6).
   const gapAhead = ahead && me.time_behind_next > 0 && sameLap(ahead, me) ? me.time_behind_next : Infinity;
   const gapBehind = behind && behind.time_behind_next > 0 && sameLap(behind, me) ? behind.time_behind_next : Infinity;
 

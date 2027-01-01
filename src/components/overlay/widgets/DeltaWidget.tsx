@@ -10,7 +10,7 @@ import { fmtDelta } from "@/components/overlay/format";
 import type { WidgetProps } from "./types";
 import { SEMANTIC } from "@/components/overlay/look";
 import { TraceCanvas } from "@/components/overlay/TraceCanvas";
-import { DeltaRefRecorder, type DeltaRef } from "@/lib/overlayExtras";
+import { deltaDist, DeltaRefRecorder, type DeltaRef } from "@/lib/overlayExtras";
 import { useLiveDelta } from "./useLiveDelta";
 
 /** Références en plus, dans l'ordre d'affichage (clé d'élément → référence). */
@@ -44,7 +44,7 @@ export function DeltaWidget({ data, content, accent, t }: WidgetProps) {
     const me = data.standings.find((s) => s.is_player);
     rec.current.push({
       lap: p.total_laps,
-      dist: tel.lap_dist,
+      dist: deltaDist(tel),
       time: p.current_lap_time,
       inPits: me?.in_pits ?? false,
       lastLap: p.last_lap_time,
@@ -56,7 +56,7 @@ export function DeltaWidget({ data, content, accent, t }: WidgetProps) {
     if (ref === "allTime") return allTime.delta;
     const p = data.player;
     const tel = data.telemetry;
-    return p && tel ? rec.current.delta(ref, tel.lap_dist, p.current_lap_time) : null;
+    return p && tel ? rec.current.delta(ref, deltaDist(tel), p.current_lap_time) : null;
   };
 
   // « Barre sur la 1re référence cochée » : elle prend la grande barre, le delta

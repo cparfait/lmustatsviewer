@@ -12,11 +12,14 @@
  * quand son interface est dans une autre langue ? (VALIDATION-EN-JEU.md).
  */
 
+import { penaltyReasonKey } from "@/lib/streamEvents";
+
 export type PenaltyType = "stopGo" | "driveThrough" | "time";
 
 export type PenaltyCause =
   | "cutTrack"
   | "pitSpeeding"
+  | "startSpeeding"
   | "falseStart"
   | "exitRed"
   | "passBeforeGreen"
@@ -28,6 +31,10 @@ export type PenaltyCause =
   | "yellowIgnored"
   | "safetyCar"
   | "dangerousDriving"
+  | "erratic"
+  | "outOfPosition"
+  | "tooSlow"
+  | "illegalPass"
   | "unsafeRelease"
   | "other";
 
@@ -52,10 +59,16 @@ export type GameMsg =
 
 const has = (s: string, ...parts: string[]) => parts.some((p) => s.includes(p));
 
+/** Motif en fin de message : « Stop/Go Penalty: … », « … penalty for … ». */
+const REASON_AT_END = /penalty(?::| for)\s*"?(.+?)"?\s*$/;
+
 /** Cause d'une pénalité d'après la fin du message. */
 function causeOf(rest: string): PenaltyCause {
+  // Le motif « énergie » est écrit dans la langue du jeu : la table des motifs le connaît.
+  if (penaltyReasonKey(REASON_AT_END.exec(rest)?.[1] ?? "") === "energy") return "virtualEnergy";
   if (has(rest, "cut track", "track limits", "cutting")) return "cutTrack";
-  if (has(rest, "speeding")) return "pitSpeeding";
+  // « Speeding » sans « pit » : départ lancé trop vite, pas la voie des stands (audit 2027-01-01, V-1).
+  if (has(rest, "speeding")) return has(rest, "pit") ? "pitSpeeding" : "startSpeeding";
   if (has(rest, "false start", "start procedure")) return "falseStart";
   // Avant « pit exit » : « unsafe release » parle aussi de la sortie des stands.
   if (has(rest, "unsafe release")) return "unsafeRelease";
@@ -66,7 +79,11 @@ function causeOf(rest: string): PenaltyCause {
   if (has(rest, "yellow")) return "yellowIgnored";
   if (has(rest, "contact", "collision", "causing an accident")) return "contact";
   if (has(rest, "dangerous", "unsafe driving", "driving unsafely", "reckless")) return "dangerousDriving";
-  if (has(rest, "passed before", "illegally passed", "illegal pass")) return "passBeforeGreen";
+  if (has(rest, "erratic")) return "erratic";
+  if (has(rest, "out of position")) return "outOfPosition";
+  if (has(rest, "too slow")) return "tooSlow";
+  if (has(rest, "passed before", "illegally passed")) return "passBeforeGreen";
+  if (has(rest, "illegal pass")) return "illegalPass";
   if (has(rest, "blue flag")) return "blueIgnored";
   if (has(rest, "stint")) return "stintTime";
   return "other";

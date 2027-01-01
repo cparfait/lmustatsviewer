@@ -774,6 +774,34 @@ fn restore_from_vault(db: &DbState) -> Result<bool, AppError> {
     Ok(true)
 }
 
+/// Erreur rendue quand le serveur ne reconnaît plus ce PC : rien n'a été fait là-bas.
+const REFUSED: &str = "access_refused";
+
+fn is_refused(e: &AppError) -> bool {
+    matches!(e, AppError::Internal(m) if m == REFUSED)
+}
+
+/// Le serveur ne reconnaît plus ce PC (401) : données effacées depuis un autre PC, ou accès
+/// remplacé. Il peut donc rester des tours là-bas : ne jamais annoncer un effacement (audit du
+/// 01/01, P-1). Cet accès ne servira plus ; il est oublié, et l'app propose la connexion Steam,
+/// qui retrouve le partage s'il existe encore.
+fn refused(db: &DbState) -> Result<AppError, AppError> {
+    reset_local(db)?;
+    Ok(AppError::Internal(REFUSED.into()))
+}
+
+/// Oublie le partage sur ce PC : réglages, accusés d'envoi, identité.
+fn reset_local(db: &DbState) -> Result<(), AppError> {
+    for k in [K_ENABLED, K_ENABLED_AT, K_HISTORY, K_ANON, K_LAST_SENT, K_LAST_ERROR, K_ANON_PENDING] {
+        db::config_set(db, k, "")?;
+    }
+    forget_identity(db)?;
+    db::get_conn(db)?
+        .execute("DELETE FROM community_outbox", [])
+        .map_err(|e| AppError::Database(e.to_string()))?;
+    Ok(())
+}
+
 /// Oublie l'identité (base + coffre).
 fn forget_identity(db: &DbState) -> Result<(), AppError> {
     for k in [K_INSTALL, K_TAG, K_TOKEN, K_STEAM, K_AVATAR_OFF, K_AVATAR_READY, K_NATION_SENT, K_PROFILE_SYNCED, K_MEASURES_SENT] {
@@ -826,6 +854,7 @@ pub fn community_preview(db: State<'_, DbState>) -> Result<String, AppError> {
 async fn patch_anonymous(db: &DbState, anonymous: bool, rotate: bool) -> Result<(), AppError> {
     match patch_anonymity(db, anonymous, rotate).await?.0 {
         c if (200..300).contains(&c) => Ok(()),
+        401 => Err(refused(db)?),
         c => Err(AppError::Internal(format!("serveur : HTTP {c}"))),
     }
 }
@@ -992,14 +1021,19 @@ pub async fn community_disable(db: State<'_, DbState>) -> Result<CommunityStatus
 
 /// Désactiver le partage : plus rien ne part, et les temps déjà partagés sont
 /// ANONYMISÉS sur le serveur (ils restent dans les statistiques, sans nom). Hors
-/// connexion, l'anonymisation est retentée par la synchronisation jusqu'à confirmation.
+/// connexion, l'anonymisation est retentée par la synchronisation jusqu'à confirmation. PC que
+/// le serveur ne reconnaît plus : erreur `access_refused`, les temps gardent leur nom là-bas.
 async fn disable_inner(db: &DbState) -> Result<CommunityStatus, AppError> {
     let rotate = becomes_anonymous(db, true)?;
     db::config_set(db, K_ENABLED, "0")?;
     db::config_set(db, K_ANON, "1")?;
     if token(db)?.is_some() {
-        let ok = patch_anonymous(db, true, rotate).await.is_ok();
-        db::config_set(db, K_ANON_PENDING, if ok { "" } else { "1" })?;
+        let pending = match patch_anonymous(db, true, rotate).await {
+            Ok(()) => "",
+            Err(e) if is_refused(&e) => return Err(e),
+            Err(_) => "1",
+        };
+        db::config_set(db, K_ANON_PENDING, pending)?;
     }
     status(db)
 }
@@ -1035,19 +1069,13 @@ async fn delete_inner(db: &DbState) -> Result<CommunityStatus, AppError> {
             .send()
             .await
             .map_err(net_err)?;
-        let code = resp.status().as_u16();
-        // 401 : l'installation n'existe déjà plus côté serveur.
-        if code != 204 && code != 401 {
-            return Err(AppError::Internal(format!("serveur : HTTP {code}")));
+        match resp.status().as_u16() {
+            204 => {}
+            401 => return Err(refused(db)?),
+            code => return Err(AppError::Internal(format!("serveur : HTTP {code}"))),
         }
     }
-    for k in [K_ENABLED, K_ENABLED_AT, K_HISTORY, K_ANON, K_LAST_SENT, K_LAST_ERROR, K_ANON_PENDING] {
-        db::config_set(db, k, "")?;
-    }
-    forget_identity(db)?;
-    db::get_conn(db)?
-        .execute("DELETE FROM community_outbox", [])
-        .map_err(|e| AppError::Database(e.to_string()))?;
+    reset_local(db)?;
     status(db)
 }
 
@@ -1131,7 +1159,7 @@ pub struct SteamPoll {
 }
 
 /// Interroge le serveur. `register` / `recover` réussis : l'identité obtenue remplace
-/// celle de ce PC (jeton neuf, l'ancien est révoqué) ; `link` : ce PC est lié.
+/// celle de ce PC (les autres PC gardent leur accès) ; `link` : ce PC est lié.
 #[tauri::command]
 pub async fn community_steam_poll(poll_id: String, db: State<'_, DbState>) -> Result<SteamPoll, AppError> {
     let base = api_base(&db)?;
@@ -1213,8 +1241,13 @@ pub async fn community_sync(db: State<'_, DbState>) -> Result<SyncReport, AppErr
 
 async fn sync(db: &DbState) -> Result<SyncReport, AppError> {
     // Anonymisation en attente (partage désactivé hors connexion) : prioritaire.
-    if cfg_bool(db, K_ANON_PENDING)? && patch_anonymous(db, true, true).await.is_ok() {
-        db::config_set(db, K_ANON_PENDING, "")?;
+    if cfg_bool(db, K_ANON_PENDING)? {
+        match patch_anonymous(db, true, true).await {
+            Ok(()) => db::config_set(db, K_ANON_PENDING, "")?,
+            // Jamais fait, et plus possible depuis ce PC : la Configuration le dit.
+            Err(e) if is_refused(&e) => db::config_set(db, K_LAST_ERROR, REFUSED)?,
+            Err(_) => {}
+        }
     }
     if !cfg_bool(db, K_ENABLED)? {
         return Ok(SyncReport::default());
@@ -2017,6 +2050,61 @@ mod tests {
         }
         apply_new_tag(&st, &json!({"anonymous": true, "tag": "#0a9f"})).unwrap();
         assert_eq!(tag(), "#0a9f");
+    }
+
+    /// Faux serveur : répond `code` à chaque demande ; rend son adresse.
+    fn server_answering(code: u16) -> String {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for c in server.incoming() {
+                let Ok(mut c) = c else { return };
+                let _ = c.read(&mut [0u8; 4096]);
+                let _ = c.write_all(format!("HTTP/1.1 {code} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes());
+            }
+        });
+        url
+    }
+
+    /// Audit du 01/01, P-1 : second PC connecté avec le même compte Steam, le premier annonçait
+    /// « Tes données ont été effacées du serveur » alors que tout y restait.
+    #[test]
+    fn a_refused_pc_never_claims_the_data_is_gone() {
+        let _vault = vault::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let pc = |code: u16| {
+            let st = db::state_from(db::open_test_db());
+            db::config_set(&st, K_URL, &server_answering(code)).unwrap();
+            store_identity(&st, "8a9bfad8-c61c-4c59-9395-5fe91731f379", "#d3c7", "jeton-de-test").unwrap();
+            for k in [K_ENABLED, K_STEAM] {
+                db::config_set(&st, k, "1").unwrap();
+            }
+            st
+        };
+        tauri::async_runtime::block_on(async {
+            // Refus : une erreur à chaque demande, et un PC qui peut se reconnecter avec Steam.
+            let (a, b, c) = (pc(401), pc(401), pc(401));
+            for (st, out) in [(&a, delete_inner(&a).await), (&b, disable_inner(&b).await), (&c, set_anonymous_inner(&c, true).await)] {
+                assert!(out.is_err_and(|e| is_refused(&e)));
+                let s = status(st).unwrap();
+                assert!(!s.registered && !s.enabled && s.vault_tag.is_none());
+            }
+            // Partage coupé hors connexion, puis refusé : plus d'essai en boucle, et c'est dit.
+            let d = pc(401);
+            db::config_set(&d, K_ENABLED, "0").unwrap();
+            db::config_set(&d, K_ANON_PENDING, "1").unwrap();
+            sync(&d).await.unwrap();
+            assert_eq!(status(&d).unwrap().last_error.as_deref(), Some(REFUSED));
+            assert!(!cfg_bool(&d, K_ANON_PENDING).unwrap());
+
+            // Effacé pour de bon : succès. Serveur en panne : erreur, rien n'est oublié ici.
+            assert!(!delete_inner(&pc(204)).await.unwrap().registered);
+            let e = pc(503);
+            assert!(delete_inner(&e).await.is_err_and(|e| !is_refused(&e)));
+            assert!(disable_inner(&e).await.unwrap().registered);
+            assert!(cfg_bool(&e, K_ANON_PENDING).unwrap(), "anonymisation retentée plus tard");
+        });
+        vault::clear();
     }
 
     fn rl(n: i64, time: Option<f64>, et: f64, pit: bool, fuel: f64, wear: f64) -> RaceLap {

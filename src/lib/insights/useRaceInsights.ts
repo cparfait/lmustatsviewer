@@ -205,7 +205,7 @@ export class InsightsSession {
     }
 
     // ── Plateau : duel, classement par virage, dépassements ──
-    this.duel = this.duelZones.update(d.standings, d.mini_zone_len ?? 0);
+    this.duel = this.duelZones.update(d.standings, d.mini_zone_len ?? 0, d.session?.track_length ?? 0);
     const apexes = cornerNamer.known.map((c) => c.dist);
     this.field.setTrack(apexes, sc.track_length);
     this.field.feed(d.standings, sc.session_time);

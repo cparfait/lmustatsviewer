@@ -31,6 +31,8 @@ function fakeGame() {
     loads: [] as string[],
     /** Lignes que le jeu refuse. */
     refuse: new Set<string>(),
+    /** Lignes écrites, mais relues trop tard : le jeu répond « non » alors que c'est fait. */
+    slow: new Set<string>(),
     loadOk: true,
     rules: "[]",
   };
@@ -44,7 +46,7 @@ function fakeGame() {
       s.writes.push(`${a.name}${a.index}`);
       if (!it || s.refuse.has(it.name)) return false;
       it.current = a.index as number;
-      return true;
+      return !s.slow.has(it.name);
     }
     if (cmd === "load_setup_in_game") return s.loads.push(a.name as string), s.loadOk;
     if (cmd === "list_setup_entries") return [];
@@ -176,6 +178,38 @@ async function penalty(g: Game): Promise<void> {
   g.s.refuse.clear();
   g.s.menu = [item("FUEL:", FUEL, 40)];
   eq(await servePenaltyInMenu(false), false, "pas de ligne de pénalité : rien");
+}
+
+async function penaltyOrderBack(g: Game): Promise<void> {
+  section("écritures — stop-and-go purgé : l'ordre remis est relu dans le menu (audit 01/01, J-2)");
+  const now = async () => {};
+  const line = (name: string) => g.s.menu.find((m) => m.name === name)!.current;
+  const defer = async () => {
+    g.s.menu = [item("STOP/GO PENALTY:", ["No", "Yes"]), item("FUEL:", FUEL, 40), item("TIRES:", TYRES, 1)];
+    await servePenaltyInMenu(true);
+  };
+  g.s.slow.add("FUEL:");
+  await defer();
+  eq([line("FUEL:"), line("TIRES:")], [0, 0], "menu vidé pendant la purge");
+  eq(await restoreDeferredMenu(now), "restored", "le jeu relit trop tard : l'ordre est remis quand même");
+  eq([line("FUEL:"), line("TIRES:")], [40, 1], "… essence comprise, pas 0 L");
+  g.s.slow.clear();
+
+  await defer();
+  await applyPitChangesResult([{ name: "FUEL:", index: 30, label: FUEL[30] }], t);
+  eq([await restoreDeferredMenu(now), line("FUEL:"), line("TIRES:")], ["restored", 30, 1], "30 L dictés pendant la purge : gardés, pneus remis");
+  await defer();
+  g.s.menu[1].current = 25;
+  eq([await restoreDeferredMenu(now), line("FUEL:"), line("TIRES:")], ["restored", 25, 1], "25 L réglés au volant : gardés aussi");
+
+  await defer();
+  g.s.refuse.add("TIRES:");
+  g.s.writes.length = 0;
+  eq([await restoreDeferredMenu(now), line("FUEL:"), line("TIRES:")], ["failed", 40, 0], "pneus refusés : ce n'est pas « ton ordre est remis »");
+  eq(g.s.writes.filter((w) => w.startsWith("TIRES:")).length, 3, "… après trois essais");
+  ok(!hasDeferredMenu(), "… et rien ne ressort plus tard");
+  g.s.refuse.clear();
+  eq(await restoreDeferredMenu(now), "none", "rien de côté : rien à dire");
 }
 
 async function nextStop(g: Game): Promise<void> {
@@ -311,6 +345,7 @@ export async function run(): Promise<void> {
     await orders(g);
     await confirmations(g);
     await penalty(g);
+    await penaltyOrderBack(g);
     await nextStop(g);
     await autoEnergy(g);
     await sessionSetup(g);

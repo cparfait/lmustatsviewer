@@ -48,6 +48,8 @@ export const UNIT_KEYS: Record<string, Params> = {
   "live.spTopSpeedLast": { best: "speed", last: "speed" },
   "live.spFuelShort": { n: "vol" },
   "live.spFuelHorizonShort": { need: "vol", short: "vol" },
+  "live.spStintMoreFuel1": { a: "perLap" },
+  "live.spStintMoreFuel2": { b: "perLap" },
   "live.spEnoughL": { n: "vol" },
   "live.spEnoughSayL": { n: "vol" },
   "live.spFeelColdFront": TEMP,

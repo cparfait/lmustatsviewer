@@ -13,7 +13,7 @@ import { engineer } from "@/lib/engineer/state";
 import { TyreWearTracker, wheelWear } from "@/lib/engineer/tyres";
 import { energyPerLap } from "@/lib/engineer/answers";
 import { noteMeasure } from "@/lib/liveMeasures";
-import { emptyPrep, mergeMeasures, migratePrepMap, PrepTracker, sessionMult, type PrepState } from "./prep";
+import { emptyPrep, mergeMeasures, migratePrepMap, PrepTracker, sessionMult, WetStreak, wetRun, type PrepState } from "./prep";
 
 interface PrepStore {
   byCombo: Record<string, PrepState>;
@@ -63,6 +63,9 @@ export function useRacePrep(): void {
     let off: (() => void) | null = null;
     const tracker = new PrepTracker();
     const wear = new TyreWearTracker();
+    const streak = new WetStreak();
+    /** Le tour en cours est passé par les stands ou une neutralisation : absent de la conso. */
+    let unmeasured = false;
     let combo = "";
     let laps = -1;
 
@@ -86,6 +89,8 @@ export function useRacePrep(): void {
           combo = c;
           tracker.reset();
           wear.reset();
+          streak.reset();
+          unmeasured = false;
           laps = -1;
           usePrepStore.setState({ current: c });
           // Usure relevée sur ce combo : estimation de l'ingénieur avant ses propres mesures.
@@ -93,6 +98,12 @@ export function useRacePrep(): void {
         }
         if (!combo) return;
         const lapDone = laps >= 0 && p.total_laps > laps;
+        if (me.in_pits || d.session?.game_phase === 6) unmeasured = true;
+        let wet: boolean | null = null;
+        if (lapDone) {
+          wet = streak.lap(wetRun(d), !unmeasured);
+          unmeasured = me.in_pits;
+        }
         if (lapDone) {
           engineer.tyreWear.setMultiplier(d.extended?.tire_mult);
           const w = wheelWear(d.telemetry?.wheels);
@@ -113,14 +124,19 @@ export function useRacePrep(): void {
         if (lapDone || (pitLoss != null && out.m?.pitLossS !== pitLoss)) {
           const tel = d.telemetry;
           const wears = wear.measuredPerLap().filter((x): x is number => x != null).map((x) => x / wearMultOf(d));
+          const fuel = tel && tel.fuel_consumption > 0 ? tel.fuel_consumption / fuelMultOf(d) : undefined;
+          const energy = (d.extended?.virtual_energy ?? 0) > 0 ? (energyPerLap(d) ?? 0) / fuelMultOf(d) || undefined : undefined;
           const m = mergeMeasures(out.m, {
             lapS: lapDone && tracker.lastClean ? p.last_lap_time : undefined,
             bestS: p.best_lap_time,
             // Conso et énergie rangées en x1, comme l'usure : la feuille de relais les
             // ramène au multiplicateur de carburant de la séance visée.
-            fuelPerLap: tel && tel.fuel_consumption > 0 ? tel.fuel_consumption / fuelMultOf(d) : undefined,
+            // Sec et pluie à part (D-137) ; juste après un changement de temps, rien.
+            fuelPerLap: wet === false ? fuel : undefined,
+            fuelWetPerLap: wet === true ? fuel : undefined,
             fuelCap: tel?.fuel_capacity,
-            energyPerLap: (d.extended?.virtual_energy ?? 0) > 0 ? ((energyPerLap(d) ?? 0) / fuelMultOf(d) || undefined) : undefined,
+            energyPerLap: wet === false ? energy : undefined,
+            energyWetPerLap: wet === true ? energy : undefined,
             // Rangée en x1 : à la course, l'ingénieur la ramène au multiplicateur de la séance.
             wearPerLap: wears.length ? Math.max(...wears) : undefined,
             wearWheels: wears.length === 4 ? wears : undefined,

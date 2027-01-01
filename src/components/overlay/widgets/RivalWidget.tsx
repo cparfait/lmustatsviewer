@@ -61,7 +61,7 @@ function Row({
 }
 
 export function RivalWidget({ data, content, accent, t }: WidgetProps) {
-  const view = rivalView(data.standings);
+  const view = rivalView(data.standings, data.session?.track_length ?? 0);
   const me = data.standings.find((s) => s.is_player);
 
   // Tendance : l'écart est relevé à chaque tour bouclé par le joueur ; la variation

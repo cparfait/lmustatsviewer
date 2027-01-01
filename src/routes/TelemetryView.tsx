@@ -58,14 +58,13 @@ import type {
   TelemetryMeta,
   TelemetryChannelData,
   TelemetryFileInfo,
-  TelemetryLapInfo,
 } from "@/lib/api";
 import { useTheme } from "@/stores/theme";
 import { formatGap, formatDateTime, formatTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { sessionTypeLabel } from "@/lib/sessionLabels";
 import { FLAG_CHASSIS_LANES, FLAG_CORNER_BUBBLE, FLAG_EVIDENCE_CARDS, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_PEAK_PEDALS, FLAG_TELEM_LINK, useConfigFlag } from "@/lib/configFlag";
-import { completeLaps, fastestOfficialLap, lapStatuses } from "@/lib/telemetry/officialLaps";
+import { bestCompleteLap, fastestOfficialLap, lapStatuses } from "@/lib/telemetry/officialLaps";
 import { brakeZoneEvidence } from "@/lib/telemetry/brakeZone";
 import { resampleByDist } from "@/lib/telemetry/studioGeom";
 import { EXTRA_COLORS, MAX_EXTRAS } from "@/lib/telemetry/studio3d";
@@ -186,13 +185,6 @@ const WEAK_COUNTS = Array.from(
   (_, k) => FOCUS_COUNT_MIN + k,
 );
 
-/** Tour entier le plus rapide d'un fichier (`completeLaps`, audit T-1), ou `null`. */
-function fastestLap(laps: TelemetryLapInfo[]): TelemetryLapInfo | null {
-  let best: TelemetryLapInfo | null = null;
-  for (const l of completeLaps(laps)) if (!best || l.duration < best.duration) best = l;
-  return best;
-}
-
 /**
  * Fenêtre de zoom (unités de `dist`, m) centrée sur un virage : de 40 m avant le
  * point de freinage à 150 m après l'apex (entrée → apex → début de sortie).
@@ -256,9 +248,6 @@ export function TelemetryView() {
       setLdBusy(false);
     }
   };
-  /** Tour le plus rapide : au chrono officiel (tours valides hors pause) si l'option est active. */
-  const pickFastest = (laps: TelemetryLapInfo[]) =>
-    (officialOn ? fastestOfficialLap(laps) : null) ?? fastestLap(laps);
   const lapStatus = useMemo(() => (meta && officialOn ? lapStatuses(meta.laps) : null), [meta, officialOn]);
   /** Meilleur tour affiché pour un fichier : chrono officiel (3 secteurs) s'il en a, sinon segment. */
   const fileBest = (f: TelemetryFileInfo) => (officialOn && f.lap_times.length > 0 ? f.best_game_lap : f.best_lap);
@@ -370,11 +359,12 @@ export function TelemetryView() {
       .then((m) => {
         if (cancelled) return;
         setMeta(m);
-        // `?lap=N` (lien depuis une session) : ce tour s'il existe ; sinon 1er tour
-        // « roulé » si présent, sinon session entière.
+        // `?lap=N` (lien depuis une session) : ce tour s'il existe ; sinon le meilleur tour
+        // entier (le 1er est une sortie des stands ou un tour de formation), sinon le 1er,
+        // sinon session entière.
         const wanted = Number(params.get("lap"));
         const asked = params.get("lap") != null && m.laps.some((l) => l.lap === wanted) ? wanted : null;
-        setLap(asked ?? (m.laps.length > 1 ? m.laps[0].lap : null));
+        setLap(asked ?? (m.laps.length > 1 ? (bestCompleteLap(m.laps) ?? m.laps[0]).lap : null));
       })
       .catch((e) => {
         if (!cancelled) setError(String(e));
@@ -417,9 +407,7 @@ export function TelemetryView() {
       setTrackSurface(null);
       return;
     }
-    // Tour le plus rapide (hors dernier segment, toujours partiel) ; au chrono
-    // officiel si l'option est active.
-    const best = (officialOn ? fastestOfficialLap(meta.laps) : null) ?? fastestLap(meta.laps);
+    const best = bestCompleteLap(meta.laps);
     if (!best) {
       setTrackSurface(null);
       return;
@@ -450,7 +438,7 @@ export function TelemetryView() {
     return () => {
       cancelled = true;
     };
-  }, [path, meta, officialOn]);
+  }, [path, meta]);
 
   // Métadonnées du fichier de référence (peut être un autre fichier).
   useEffect(() => {
@@ -1042,7 +1030,7 @@ export function TelemetryView() {
   };
   // « Comparer à mon meilleur tour » : prend le tour le plus rapide du MÊME
   // fichier comme référence (action explicite ; la référence reste `null` sinon).
-  const bestLap = pickFastest(meta.laps);
+  const bestLap = bestCompleteLap(meta.laps);
   const bestIsRef = !!bestLap && refPath === path && refLap === bestLap.lap;
   const compareToBest = () => {
     if (!bestLap || lap === null || bestLap.lap === lap) return;

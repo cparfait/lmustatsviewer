@@ -14,7 +14,7 @@ import { filterRaces, highlights, recurring, summarize } from "@/lib/career";
 import { recommend, applyStep, nextVersionName, stepsFor } from "@/lib/setupAssistant";
 import { trackSun, trackGeo, isNight } from "@/lib/racePlan/sun";
 import { planStints, clock, fullStintLaps, hm, type PlanInput } from "@/lib/racePlan/stintPlan";
-import { PrepTracker, emptyPrep, ready, isDone, mergeMeasures, LAP_AVG_MAX, fuelAtMult, migratePrepMap, sessionMult, sheetWear, wearAtMult, type PrepState } from "@/lib/racePlan/prep";
+import { PrepTracker, emptyPrep, ready, isDone, mergeMeasures, LAP_AVG_MAX, fuelAtMult, WetStreak, wetRun, migratePrepMap, sessionMult, sheetWear, wearAtMult, type PrepState } from "@/lib/racePlan/prep";
 import { planStop } from "@/lib/racePlan/stopPlan";
 import type { PitMenuItem } from "@/lib/api";
 
@@ -140,6 +140,18 @@ export function run(): void {
     eq(fuelAtMult(m, null), { fuelPerLap: 3, energyPerLap: 0.04 }, "multiplicateur inconnu : x1");
     eq(fuelAtMult({ energyPerLap: 0.3, fuelX1: true }, 5).energyPerLap, 1, "énergie plafonnée à 100 %/tour");
     eq(fuelAtMult({ fuelPerLap: 3 }, 2), {}, "valeur sans marque d'unité : ignorée");
+    // Sec et pluie à part (D-137).
+    const both = mergeMeasures(m, { fuelWetPerLap: 2.5, energyWetPerLap: 0.03 });
+    eq([both.fuelPerLap, both.energyPerLap], [3, 0.04], "un tour sous la pluie ne touche pas la conso du sec");
+    eq(fuelAtMult(both, 2, true), { fuelPerLap: 5, energyPerLap: 0.06 }, "conso sous la pluie, au multiplicateur de la séance");
+    eq(fuelAtMult(m, 1, true), { fuelPerLap: undefined, energyPerLap: undefined }, "jamais mesurée sous la pluie : inconnue, pas celle du sec");
+    const w = (wet: number, tyre: string) => wetRun({ weather: { path_wetness_avg: wet }, telemetry: { front_compound: tyre } } as unknown as LiveData);
+    eq([w(0, "Medium"), w(0.3, "Medium"), w(0.05, "Wet")], [false, true, true], "pluie : piste mouillée, ou pneus pluie montés");
+    const st = new WetStreak();
+    eq([st.lap(false, false), st.lap(false, true)], [false, false], "premières conditions de la séance : rangées tout de suite");
+    eq([st.lap(true, false), st.lap(true, true), st.lap(true, true)], [null, null, null], "la pluie arrive : la médiane mélange encore, rien n'est rangé");
+    eq(st.lap(true, true), true, "trois tours mesurés sous la pluie : majorité de la médiane");
+    eq([st.lap(false, true), st.lap(true, true)], [null, null], "va-et-vient : on attend de nouveau");
     const legacy: Record<string, PrepState> = {
       "Spa::A": { ...emptyPrep(), fuel: 3, m: { fuelPerLap: 6, energyPerLap: 0.08, wearPerLap: 1.2, lapS: 130 } },
       "Spa::B": { ...emptyPrep(), m: { fuelPerLap: 3, fuelX1: true } },
@@ -354,5 +366,9 @@ export function run(): void {
     ok(!ready(state), "perte au stand et usure manquent");
     push(frame(5, 110), { pitLossKnown: true, warmupKnown: false, wearKnown: true });
     ok(ready(state), "prêt une fois perte au stand et usure connues");
+    const dryFuel = state.fuel;
+    for (let l = 6; l <= 9; l++) push(frame(l, 101, { wet: 0.5 }));
+    eq(state.fuel, dryFuel, "tours sous la pluie : la conso du sec n'avance pas");
+    ok(state.wet >= 3, "… ils comptent dans « rythme sur piste mouillée »");
   }
 }

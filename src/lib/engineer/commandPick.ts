@@ -59,12 +59,13 @@ export function commandFromPhrases(free: string, strict: string, lang: string, a
 
 /**
  * « Répare tout » entendu « elle est partout » par la dictée libre : la liste, elle, l'a
- * bien lu. Mêmes règles que ci-dessus (prise de parole courte ou pas d'IA, dictée libre
- * d'abord). À part, car un ordre du stand se relit avant d'être écrit.
+ * bien lu. Prise de parole courte seulement (4 mots), avec ou sans IA : la liste fermée colle
+ * ses mots sur n'importe quelle phrase (« elle est partout cette poussière »). Dictée libre
+ * d'abord. À part, car un ordre du stand se relit avant d'être écrit.
  */
-export function repairFromList(free: string, strict: string, lang: string, aiReady: boolean): RepairIntent | null {
+export function repairFromList(free: string, strict: string, lang: string): RepairIntent | null {
   const words = free.trim().split(/\s+/).filter(Boolean).length;
-  if (aiReady && words > 4) return null;
+  if (words > 4) return null;
   if (free.trim() && matchIntent(free, lang)) return null;
   return repairIntent(strict, lang);
 }

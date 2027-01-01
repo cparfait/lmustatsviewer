@@ -740,7 +740,8 @@ function OverlaySettingsDrawer({
   };
 
   return (
-    <Modal label={t(`overlays.items.${id}.title`)} onClose={onClose} speech={false} className="items-stretch justify-end bg-black/40 p-0">
+    // `pt-8` : sous les boutons de la fenêtre (`WindowControls`, 32 px), qui couvraient la croix du volet.
+    <Modal label={t(`overlays.items.${id}.title`)} onClose={onClose} speech={false} className="items-stretch justify-end bg-black/40 p-0 pt-8 [:fullscreen_&]:pt-0">
       <div className="flex h-full w-full max-w-md flex-col border-l-2 border-primary/80 bg-card shadow-2xl">
         <div className="flex items-center gap-3 border-b border-border px-5 py-3.5">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ background: accent }}>

@@ -455,7 +455,7 @@ const ICON_OK = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" str
 const ICON_ERR = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>';
 
 /** `?v=` de la feuille de style : le même que les pages du site (vérifié par un test). */
-const SITE_CSS_VERSION = 104;
+const SITE_CSS_VERSION = 105;
 
 /**
  * Page affichée dans le navigateur au retour de Steam : aux couleurs du site (même feuille

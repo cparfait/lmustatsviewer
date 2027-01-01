@@ -90,26 +90,52 @@ function brakeHtml(o, b) {
     </tbody></table></div>`;
 }
 
-async function brakePanel(isMod) {
+/**
+ * La case a son propre choix de classe : les freinages n'ont pas de sens toutes classes mêlées.
+ * Au départ : la classe de la page, sinon celle qui a le plus de pilotes. Le reste de la page
+ * ne bouge pas. `classes` : classes roulées sur ce tracé.
+ */
+async function brakePanel(isMod, classes) {
   // Circuit de mod : certains gardent le nom de tracé du circuit qu'ils remplacent.
   $("brakes").hidden = isMod;
   if (isMod) return;
   const body = $("brakesBody");
-  const msg = (title, text) => { body.innerHTML = `<div class="bz-wait">${title ? `<b>${esc(title)}</b>` : ""}<span class="muted">${esc(text)}</span></div>`; };
-  if (!q.class) return msg("", t("brakes.pick"));
+  const wait = (title, text) => `<div class="bz-wait">${title ? `<b>${esc(title)}</b>` : ""}<span class="muted">${esc(text)}</span></div>`;
   try {
     const r = await fetch(`/assets/tracks/${slugify(q.course)}.json?v=1`);
     const o = r.ok ? await r.json() : null;
-    const b = o && (await api("combos/brakes", { course: q.course, class: q.class, car: q.car, m: o.m }));
-    if (!b) { $("brakes").hidden = true; return; }
-    if (!b.zones.length) return msg(t("brakes.wait"), t("brakes.waitD", { n: Math.min(b.drivers, b.min_drivers), min: b.min_drivers }));
-    body.innerHTML = brakeHtml(o, b);
+    if (!o) { $("brakes").hidden = true; return; }
+    // Le filtre voiture ne vaut que pour la classe de la page (ou pour toutes si elle n'en a pas).
+    const load = (cls) => api("combos/brakes", { course: q.course, class: cls, car: !q.class || cls === q.class ? q.car : "", m: o.m }).catch(() => null);
+    const names = [...new Set([...(q.class ? [q.class] : []), ...classes])];
+    let list = await Promise.all(names.map(async (cls) => ({ cls, b: await load(cls) })));
+    if (!list.some((x) => x.b)) { body.innerHTML = wait("", t("offline")); return; }
+    // Voiture choisie sans classe : seules les classes où elle a des tours.
+    if (q.car && !q.class && list.some((x) => x.b?.drivers)) list = list.filter((x) => x.b?.drivers);
+    const score = (x) => (x.b?.zones.length ? 1e6 : 0) + (x.b?.drivers ?? 0);
+    const first = list.find((x) => x.cls === q.class) ?? list.reduce((m, x) => (score(x) > score(m) ? x : m));
+    body.innerHTML = `<div class="bz-pick"><div class="fsel"><span class="fsel-k">${esc(t("f.class"))}</span><select data-key="class">${list
+      .map((x) => `<option value="${esc(x.cls)}"${x === first ? " selected" : ""}>${esc(classLabel(x.cls))}${x.b ? ` · ${fmtNum(x.b.drivers)}` : ""}</option>`)
+      .join("")}</select></div></div><div id="brakesView"></div>`;
+    const view = $("brakesView");
+    const show = (cls) => {
+      const b = list.find((x) => x.cls === cls)?.b;
+      view.innerHTML = !b
+        ? wait("", t("offline"))
+        : b.zones.length
+          ? brakeHtml(o, b)
+          : wait(t("brakes.wait"), t("brakes.waitD", { n: Math.min(b.drivers, b.min_drivers), min: b.min_drivers }));
+    };
+    const sel = body.querySelector("select");
+    enhanceSelect(sel);
+    sel.addEventListener("change", () => show(sel.value));
+    show(first.cls);
     // Survol d'une ligne : sa zone ressort sur la carte, et inversement.
-    const light = (z) => body.querySelectorAll("[data-z]").forEach((e) => e.classList.toggle("lit", e.dataset.z === z));
-    body.addEventListener("pointerover", (e) => light(e.target.closest("[data-z]")?.dataset.z));
-    body.addEventListener("pointerleave", () => light(undefined));
+    const light = (z) => view.querySelectorAll("[data-z]").forEach((e) => e.classList.toggle("lit", e.dataset.z === z));
+    view.addEventListener("pointerover", (e) => light(e.target.closest("[data-z]")?.dataset.z));
+    view.addEventListener("pointerleave", () => light(undefined));
   } catch {
-    msg("", t("offline"));
+    body.innerHTML = wait("", t("offline"));
   }
 }
 
@@ -143,12 +169,12 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   $("headClass").innerHTML = q.class ? classBadge(q.class) : `<span class="cls cls-all">${esc(t("f.allClasses"))}</span>`;
   $("subtitle").textContent = !isMod && q.track !== q.course ? q.track : "";
   if (q.class) document.getElementById("combo").dataset.cls = classKey(q.class);
-  void brakePanel(isMod);
 
   // Barre de filtres (comme dans l'app). La liste des voitures vient du combo SANS filtre voiture.
   const tracks = [...new Set(combos.map((c) => c.track))].sort((a, b) => modLast(a, b) || a.localeCompare(b));
   const courses = [...new Set(combos.filter((c) => c.track === q.track).map((c) => c.track_course))];
   const classes = combos.filter((c) => c.track === q.track && c.track_course === q.course);
+  void brakePanel(isMod, classes.map((c) => c.car_class));
   const base = q.car ? await api("combos/detail", { ...q, car: "" }).catch(() => null) : detail;
   const carOptions = (base?.by_car ?? []).map((c) => c.car_model).sort();
   const allVersions = (base?.versions ?? []).map((v) => v.version);

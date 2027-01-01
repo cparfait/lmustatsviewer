@@ -10,6 +10,7 @@ import { TyreTempAverage } from "@/lib/ai/insights";
 import type { ExpectedUse } from "./expected";
 import { ClosingTracker } from "./closing";
 import { EnergyTracker, PitWindowTracker } from "./pitWindow";
+import { PlanList } from "./conditionalOrder";
 import { WatchList } from "./watches";
 import { radioSettingsBus } from "./radioSettingsBus";
 import { RadioPolicy } from "./policy";
@@ -97,6 +98,8 @@ class EngineerState {
     this.onPrefsChanged?.();
   }
   watches = new WatchList();
+  /** Consignes « s'il pleut, on passe en pneus pluie » (`conditionalOrder.ts`). */
+  plans = new PlanList();
   /** Fichier `.wet` retenu pour le circuit courant (non validé). */
   forecast: ForecastState | null = null;
   /** La prévision a été confrontée à la mesure live de cette session et colle. */
@@ -186,6 +189,7 @@ class EngineerState {
     this.tyreTemps.reset();
     this.warmup.reset();
     this.watches.clear();
+    this.plans.clear();
     this.forecastValid = false;
     this.lastPitCallLap = -99;
     this.sectorTip = null;

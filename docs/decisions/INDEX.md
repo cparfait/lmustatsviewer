@@ -138,4 +138,7 @@
 | D-138 | IA à la radio : questions générales cadrées sur LMU, limite des stands, dictée redite (2027-01-01) | [D-138-ia-questions-generales.md](D-138-ia-questions-generales.md) |
 | D-139 | Questions sur la communauté posées à la radio (2027-01-01) | [D-139-questions-communaute-voix.md](D-139-questions-communaute-voix.md) |
 | D-140 | Ordre au stand mal corrigé : il est relu avant le « oui » (2027-01-01) | [D-140-correction-d-un-ordre-relu.md](D-140-correction-d-un-ordre-relu.md) |
+| D-141 | Ordre au stand : les deux moitiés d'une correction, toujours relu (2027-01-01) | [D-141-correction-en-deux-moities.md](D-141-correction-en-deux-moities.md) |
 | D-142 | Slicks, pneus froids, ABS : l'app corrige l'IA (2027-01-01) | [D-142-l-app-corrige-l-ia.md](D-142-l-app-corrige-l-ia.md) |
+| D-143 | « J'ai l'arrière qui décroche » : où dans le virage, puis un conseil (2027-01-01) | [D-143-ressenti-ou-dans-le-virage.md](D-143-ressenti-ou-dans-le-virage.md) |
+| D-144 | « S'il pleut, pneus pluie » : une consigne pour plus tard (2027-01-01) | [D-144-consignes-au-conditionnel.md](D-144-consignes-au-conditionnel.md) |

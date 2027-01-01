@@ -14,7 +14,7 @@
  *    propre chemin, quelle que soit la dernière question.
  */
 
-export type QuestionKind = "pitCall" | "lapPref" | "crashCheck" | "carPick" | "didYouMean";
+export type QuestionKind = "pitCall" | "lapPref" | "crashCheck" | "carPick" | "didYouMean" | "feelPhase";
 
 export interface OpenQuestion {
   kind: QuestionKind;
@@ -34,6 +34,8 @@ export const QUESTION_TTL_S: Record<QuestionKind, number> = {
   carPick: 45,
   // « Tu veux dire : les pneus ? » (`didYouMean.ts`).
   didYouMean: 30,
+  // « Entrée, milieu ou sortie de virage ? » (`carFeel.ts`).
+  feelPhase: 45,
 };
 
 export class QuestionBook {
@@ -103,7 +105,7 @@ export function resolveShortAnswer(
 ): ShortAnswer {
   if (latest === "lapPref") return "askAgain";
   // « Ça va ? » : la réponse courte est lue avant (`crashReply.ts`) ; ici, simple reçu.
-  if (latest === "crashCheck" || latest === "didYouMean") return "received";
+  if (latest === "crashCheck" || latest === "didYouMean" || latest === "feelPhase") return "received";
   if (latest === "pitCall") return word === "no" ? "stayOut" : "ackPit";
   // Aucune question ouverte : « ok » garde l'ancien sens si une fenêtre d'arrêt a été
   // annoncée dans ce relais ; « oui » / « non » seuls ne décident rien.

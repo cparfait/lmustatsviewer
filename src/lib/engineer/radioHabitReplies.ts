@@ -100,6 +100,7 @@ export function forgetRadio(d: LiveData | null, say: Say): string {
   engineer.habits.forget();
   engineer.lapReports.clear();
   engineer.watches.clear();
+  engineer.plans.clear();
   for (const k of Object.keys(engineer.lapPrefs.prefs) as SessionKind[]) if (engineer.lapPrefs.prefs[k] !== "auto") engineer.setLapPref(k, "auto");
   engineer.policy.setRegime("normal", d?.player?.total_laps ?? 0, d?.player?.num_pitstops ?? 0);
   engineer.policy.clearTopics();

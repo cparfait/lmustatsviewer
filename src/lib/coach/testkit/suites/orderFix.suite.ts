@@ -117,7 +117,7 @@ async function safetyNet(): Promise<void> {
     reset();
     await ask("mets 40 litres");
     const gap = await ask("quel est l'écart devant");
-    ok(!/40 l/.test(gap.text), `question comprise : pas de relecture en plus (${gap.text})`);
+    ok(/40 l/.test(gap.text), `question comprise : répondue, puis l'ordre relu (D-141) (${gap.text})`);
 
     // Freinage : la relecture attend, le « oui » d'ici là n'écrit rien (D-117).
     reset();

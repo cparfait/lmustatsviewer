@@ -28,9 +28,11 @@ import { dictLang } from "@/i18n/dicts";
 import { womanSpeaks } from "@/lib/speaker";
 import { banterFacts, banterMessages, cleanComeback, echoes, goodComeback, isUncensoredModel, pickLine, pickName, type BanterTurn } from "@/lib/engineer/banter";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, wantsSilence, withoutInsults } from "@/lib/engineer/insults";
+import { advisedPhase, feelPending, feelPhaseGrammar, parseFeelPhase } from "@/lib/engineer/carFeel";
+import { condMet, dropsPlan, parseConditional } from "@/lib/engineer/conditionalOrder";
 import { compoundAnswerKey } from "@/lib/engineer/compoundAsk";
 import { asksMissingAbs, saysNoAbs } from "@/lib/ai/knowledge/lmu-glossary";
-import { amendedAmount } from "@/lib/engineer/orderAmend";
+import { amendedAmount, amendedWithRest, type Amended } from "@/lib/engineer/orderAmend";
 import { getProvider } from "@/lib/ai/providers";
 import { aiUnitText } from "@/lib/ai/aiUnits";
 import { askCoachVoice, chat, classifyIntent, errorMessage, extractPitOrder, friendlyError } from "@/lib/ai/coach";
@@ -74,7 +76,7 @@ const RATING_OF: Record<string, Rating> = {
   rateLate: "late",
   rateWrong: "wrong",
 };
-import { answerIntent, citedCornerAnswer, lossesAt, currentPitWindow, findCited, registerWatch } from "@/lib/engineer/answers";
+import { answerIntent, citedCornerAnswer, feelAdvice, feelToAsk, lossesAt, currentPitWindow, findCited, registerWatch } from "@/lib/engineer/answers";
 import { FOLLOW_UP_S, followUp, hasPronoun, splitQuestions, type LastAsk } from "@/lib/engineer/dialogue";
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { coachRecentDiagnostics } from "@/lib/coach";
@@ -98,7 +100,7 @@ import {
   type PitChange,
   type PitCmd,
 } from "@/lib/engineer/pitVoice";
-import { mentionsPit, orderSize, parsePitOrder, parsePitOrderJson, type FuelOrder } from "@/lib/engineer/pitRequest";
+import { mentionsPit, orderSize, parsePitOrder, parsePitOrderJson, type FuelOrder, type PitOrder } from "@/lib/engineer/pitRequest";
 import { plannedPitLap } from "@/lib/engineer/pitWindow";
 import { MAX_LAP_REPORTS, parseLapReport, stopCandidates } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
@@ -130,6 +132,7 @@ import { periodicOnceOnly } from "@/lib/engineer/lapReports";
 import { onlyThisSession } from "@/lib/engineer/radioHabits";
 import { forgetRadio, kindOf, nextVoiceRate, radioRecap, talkLess, talkMore } from "@/lib/engineer/radioHabitReplies";
 import { notAtWheel, notAtWheelText } from "@/lib/engineer/pitVoice";
+import { isWetCompound } from "@/lib/engineer/tyres";
 import { carPickAnswer, type AnswerOpts } from "@/lib/engineer/answers";
 import type { Entities } from "@/lib/engineer/router";
 import { parseLapPrefReply } from "@/lib/engineer/lapPrefReply";
@@ -169,6 +172,20 @@ async function loadedGearFixed(data: LiveData | null): Promise<boolean | undefin
 }
 
 /** Relecture d'un ordre de stand, avec ses conséquences chiffrées s'il y en a. */
+/**
+ * La quantité de l'ordre qui attend est corrigée, seule ou avec autre chose (« garde les pneus
+ * et mets-en 25 », D-141). `rest` : l'autre moitié, un ordre qui ne parle pas d'essence.
+ */
+function orderFix(norm: string, lang: string): { amount: Amended; rest: PitOrder | null } | null {
+  const alone = amendedAmount(norm, lang);
+  if (alone) return { amount: alone, rest: null };
+  for (const x of amendedWithRest(norm, lang)) {
+    const rest = parsePitOrder(x.rest, lang);
+    if (rest && orderSize(rest) && !rest.fuel) return { amount: x.amount, rest };
+  }
+  return null;
+}
+
 function confirmText(t: TFunction, what: string, notes?: string): string {
   return notes ? t("live.spPitOrderConfirmNotes", { what, notes }) : t("live.spPitOrderConfirm", { what });
 }
@@ -566,6 +583,8 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
   const heard = free || strict;
   const gone = () => o.disposed?.() ?? false;
 
+  /** Trame du jeu : lue plus bas, déjà consultée par `say` (arrêté au box : plus d'ordre à relire). */
+  let data: LiveData | null = null;
   // Test sans rouler : sans session en cours, la course d'exemple prend le relais.
   let sample = false;
   // Réponse longue de l'IA découpée, un morceau par ligne droite (Atelier, opt-in).
@@ -578,13 +597,13 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
   /** « Non, … » dit devant un ordre en attente : l'annulation est dite avant la réponse. */
   let orderDropped = "";
   /**
-   * Phrase pas comprise alors qu'un ordre relu attend : c'était peut-être une correction
-   * (« mets-en 30 »), et le « oui » suivant écrivait l'ancienne quantité. L'ordre est donc relu
-   * avec la réponse, quelle qu'elle soit, et le « oui » porte sur ce qui vient d'être dit (D-140).
+   * Autre chose est répondu alors qu'un ordre relu attend : c'était peut-être une correction
+   * (« mets-en 30 »), prise pour une question ou pas comprise, et le « oui » suivant écrivait
+   * l'ancienne quantité. L'ordre est donc relu avec la réponse, quelle qu'elle soit, et le
+   * « oui » porte toujours sur ce qui vient d'être dit (D-140, étendu par D-141).
    */
-  let recallOrder = false;
   const recalled = (): HeldOrder | null => {
-    const w = recallOrder && !o.dryRun && !gone() ? waitingPitOrder() : null;
+    const w = !o.dryRun && !gone() && data?.player?.pit_state !== 3 ? waitingPitOrder() : null;
     if (!w) return null;
     const text = radioLine(t, "live.spPitOrderStill", { what: changesLabel(w.changes, t) });
     return { text, changes: w.changes, open: () => openPitOrder(w.changes, data?.player?.total_laps ?? 0, w.notes) };
@@ -736,7 +755,7 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
   const orderOpen = !o.dryRun && (engineer.pitOrders.waiting || !!heldOrder());
   const answersOrder =
     !!calmAsk && orderOpen &&
-    (["yes", "no", "ackBox", "pitUndo"].includes(calmAsk.intent ?? "") || !!pitOrderAnswer(calmAsk.norm, lang) || refusesOrder(calmAsk.norm, lang) || !!amendedAmount(calmAsk.norm, lang));
+    (["yes", "no", "ackBox", "pitUndo"].includes(calmAsk.intent ?? "") || !!pitOrderAnswer(calmAsk.norm, lang) || refusesOrder(calmAsk.norm, lang) || !!orderFix(calmAsk.norm, lang));
   const silence = swears && !r.intent && !calmAsk?.intent && !hasRequest(calm) && wantsSilence(heard, lang);
   if (calmAsk && !firstRunTest && (answersOrder || (!r.intent && !calmAsk.intent && safetyIntentOf(calmAsk.norm)))) r = calmAsk;
   else if (swears) {
@@ -812,7 +831,7 @@ What the driver said: "${free}"`,
   } else {
     resetInsults();
   }
-  let data = await live.getData().catch(() => null);
+  data = await live.getData().catch(() => null);
   // Configuration › Tester l'ingénieur : sans session en cours, une course d'exemple
   // (celle des aperçus d'overlays) donne des réponses réalistes au lieu de « pas de session ».
   if (o.dryRun && (!data || !data.connected || !data.session)) {
@@ -907,6 +926,20 @@ What the driver said: "${free}"`,
     }
   }
 
+  // Réponse à « entrée, milieu ou sortie de virage ? » (45 s) : le conseil de ce moment-là (D-143).
+  {
+    const p = feelPending.get();
+    const nowS = performance.now() / 1000;
+    const short = norm.split(" ").length <= (r.intent ? 3 : 8);
+    const said = p && !o.dryRun && short && engineer.questions.isOpen("feelPhase", nowS) ? parseFeelPhase(norm) : null;
+    if (p && !o.dryRun) {
+      // Toute autre phrase ferme la question : un « en entrée » dit plus tard ne vaut plus.
+      engineer.questions.close("feelPhase");
+      feelPending.set(null);
+    }
+    if (p && said) return say(feelAdvice(p.feel, advisedPhase(p, said), t, await loadedSvm(data)), "local");
+  }
+
   // Réponse à « tes chronos : à chaque tour, seulement les meilleurs, ou aucun ? » (45 s) :
   // « all lap times », « only my personal best ». Avant, « best lap » lisait le meilleur temps.
   if (!o.dryRun && !engineer.pitOrders.waiting && engineer.questions.isOpen("lapPref", performance.now() / 1000)) {
@@ -954,17 +987,49 @@ What the driver said: "${free}"`,
 
   if (!o.dryRun && (r.intent === "ackBox" || r.intent === "stayOut" || r.intent === "pitOrder")) dropPendingDecisions();
 
+  // « S'il commence à pleuvoir, on passe en pneus pluie » : une consigne pour plus tard, pas un
+  // ordre. Retenue, et reposée quand la condition arrive ; déjà vraie, l'ordre est relu (D-144).
+  {
+    const plan = direct || /\?\s*$/.test(free) ? null : parseConditional(norm, lang);
+    if (plan) {
+      const sized = orderSize(plan.order) > 0;
+      const met = !!data && condMet(plan.cond, data);
+      // « Si la piste sèche, slicks », dit au sec en slicks : pour plus tard, quand elle aura été mouillée.
+      const onWets = isWetCompound(data?.telemetry?.front_compound) || isWetCompound(data?.telemetry?.rear_compound);
+      const now = met && (plan.cond !== "dry" || onWets);
+      // Lecture du menu seulement : rien n'est écrit ici, même écritures coupées.
+      const prep = sized ? await preparePitOrderFrom(plan.order, data, plan.norm, t, { allowed: now ? st0.gameWrites : true, reserveLaps: st0.fuelReserveLaps, lang }) : null;
+      if (now && sized && !o.dryRun) {
+        const already = t(`live.planNow_${plan.cond}`);
+        return prep?.changes ? sayOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes) : say(`${already}. ${prep?.text ?? ""}`, "command");
+      }
+      // Menu lisible mais rien qui corresponde (pas de pneus pluie sur cette voiture) : dit tout de suite.
+      const unreadable = notAtWheel(data) || prep?.text === t("live.pitCmdNoGame");
+      if (prep && !prep.changes && !unreadable) return say(prep.text, "command");
+      const what = prep?.changes ? changesLabel(prep.changes, t) : t(sized ? "live.planAsSaid" : "live.planBox");
+      if (!o.dryRun) engineer.plans.add(plan, lang, free.replace(/[\s.!]+$/, ""), !met || now);
+      return say(radioLine(t, "live.spPlanSet", { when: t(`live.planWhen_${plan.cond}`), what }), "command");
+    }
+    if (!o.dryRun && engineer.plans.size && dropsPlan(norm, lang)) {
+      engineer.plans.clear();
+      return say(radioLine(t, "live.spPlanOff"), "command");
+    }
+  }
+
   // « 35 en fait », « non, 35 », « mets-en 30 », « la moitié suffit » : la quantité de l'ordre qui attend est corrigée, le reste
   // gardé, et le tout relu. Avant le refus : « non, 35 » n'annule pas, il corrige.
   {
     const pending = o.dryRun ? [] : (heldOrder()?.changes ?? engineer.pitOrders.peek(orderClockS()));
     const planned = pendingFuel(pending);
-    const amount = planned ? amendedAmount(norm, lang) : null;
-    if (planned && amount) {
+    const found = pending.length ? orderFix(norm, lang) : null;
+    // Pas d'essence dans l'ordre : « mets-en 30 » seul ne dit pas de quoi, « garde les pneus et mets-en 25 » si.
+    const fix = planned || found?.rest ? found : null;
+    if (fix) {
+      const { amount, rest } = fix;
       if (data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
       const fuel: FuelOrder =
-        "half" in amount ? { kind: "half" } : (amount.unit ?? planned.unit) === "l" ? { kind: "litres", value: amount.value } : { kind: "pct", value: amount.value };
-      const prep = await preparePitOrderFrom({ fuel }, data, norm, t, { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang, pending, amend: true });
+        "half" in amount ? { kind: "half" } : (amount.unit ?? planned?.unit ?? "l") === "l" ? { kind: "litres", value: amount.value } : { kind: "pct", value: amount.value };
+      const prep = await preparePitOrderFrom({ ...rest, fuel }, data, norm, t, { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang, pending, amend: true });
       if (!prep.changes) return say(prep.text, "command");
       return sayOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
     }
@@ -1239,6 +1304,20 @@ What the driver said: "${free}"`,
       return say(radioLine(t, "live.spCarPick", { car: t("live.spCarNo", { no }) }), "local");
     }
   }
+  // « J'ai l'arrière qui décroche au freinage » : rien de mesuré, pneus bons. L'ingénieur demande
+  // où dans le virage, ou conseille tout de suite si le pilote l'a dit. Pas de seconde question
+  // pendant qu'un ordre de stand attend.
+  if (r.intent === "carFeel" && localPath && !o.dryRun) {
+    const f = feelToAsk(data, { norm });
+    const known = f ? radioLine(t, "live.spFeelClean", { laps: f.laps }) : "";
+    if (f?.said) return say([f.laps ? known : "", feelAdvice(f.pending.feel, advisedPhase(f.pending, f.said), t, opts.setup)].filter(Boolean).join(". "), "local");
+    if (f && !engineer.pitOrders.waiting && !heldOrder()) {
+      feelPending.set(f.pending);
+      engineer.questions.open("feelPhase", performance.now() / 1000);
+      expectAnswer(45, feelPhaseGrammar(lang));
+      return say(f.laps ? `${known}. ${t("live.spFeelWhere")}` : radioLine(t, "live.spFeelAsk"), "local");
+    }
+  }
   // Deux questions dans une phrase, sans IA : réponse aux deux (ou à celle comprise, et
   // on demande de redire l'autre) plutôt qu'à une seule en silence.
   if (localPath && data && !direct && (!r.intent || r.ambiguous)) {
@@ -1274,11 +1353,8 @@ What the driver said: "${free}"`,
     const weak = !!cmd && !aiReady && !!free && matchIntent(free, lang) === cmd && matchIntent(free, lang, true) !== cmd && r.guess !== cmd;
     const asked = weak ? askTopic(r.guess && isAskable(r.guess) ? r.guess : cmd) : null;
     if (asked) return asked;
-    recallOrder = weak;
     if (cmd) return (await orderReply(cmd)) ?? runIntent(cmd, "phrases");
   }
-  // Plus rien de sûr à partir d'ici : l'ordre qui attend est relu avec la réponse.
-  recallOrder = !r.intent || r.ambiguous;
   /** Aveu d'incompréhension : avec l'ordre relu s'il y en a un, sinon `null` (chemin habituel). */
   const withRecall = (text: string): AskResult | null => (recalled() ? say(text, "command") : null);
 

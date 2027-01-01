@@ -53,6 +53,9 @@ Les phrases entre guillemets sont à dire au bouton de parole.
 - [ ] « Mets 30 litres », « non, 35 », « oui » : 35.
 - [ ] « Mets 40 litres », « mets-en 30 », « oui » : 30. Puis « mets 40 litres », une phrase sans queue ni tête : il relit l'ordre de 40 litres.
 - [ ] « Mets 40 litres et change les pneus », « rajoute 10 litres », « oui » : 50 et les pneus.
+- [ ] « Prépare 40 litres et 4 pneus neufs », « finalement garde les pneus et mets-en seulement 25 », « oui » : 25 litres, pneus gardés.
+- [ ] Au sec : « s'il commence à pleuvoir, on passe en pneus pluie ». Il le note, le menu ne bouge pas. Quand la pluie arrive, il le redemande ; « oui » : pneus pluie au menu.
+- [ ] « J'ai l'arrière qui décroche au freinage » : il demande où. « En entrée » : un conseil, et un réglage à essayer si ton setup est lu.
 - [ ] « Mets 20 litres », « et change les pneus », « oui » : les deux.
 - [ ] « Mets 20 litres », « annule tout », « oui » : rien n'est écrit.
 - [ ] « Change les pneus du côté gauche », « oui » : deux pneus seulement.

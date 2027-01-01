@@ -18,6 +18,8 @@ interface AmendLex {
   fix: RegExp;
   /** Verbe d'ordre : suffit devant un nombre sans unité (« mets-en 30 »). */
   verb: RegExp;
+  /** « Seulement », « que » : comme un verbe, suffit devant un nombre sans unité (« seulement 25 »). */
+  only: RegExp;
   /** Mots qui peuvent les entourer sans rien changer au sens. */
   fill: RegExp;
   /** « La moitié ». */
@@ -28,31 +30,40 @@ interface AmendLex {
 
 const AMEND: Record<string, AmendLex> = {
   fr: { fix: /\b(?:en fait|(?:je )?(?:voulais|veux) dire|non|nan|plutot|pardon|enfin|finalement|erreur|correction|attends|attendez)\b/g,
-    verb: /^(?:mets|met|mettez|remets|fais)$/, fill: /^(?:en|on|a|de|d|et|mais|euh|oh|ah|bah|ben|moi|c|est|ca|sera)$/,
+    verb: /^(?:mets|met|mettez|remets|fais|mettre)$/, fill: /^(?:en|on|a|de|d|et|mais|euh|oh|ah|bah|ben|moi|c|est|ca|sera)$/,
+    only: /^(?:seulement|que|qu|juste|uniquement)$/,
     half: /\b(?:la )?moitie\b/, enough: /^(?:suffit|suffira|suffirait|seulement|juste|va|bon|plus|que|qu|la|cela|assez)$/ },
   en: { fix: /\b(?:i mean(?:t)?|make (?:it|that)|scratch that|no|nope|actually|rather|sorry|wait|correction|instead)\b/g,
     verb: /^(?:put|set)$/, fill: /^(?:to|a|the|uh|um|er|and|but|oh|ok|okay|it|that|please|in)$/,
+    only: /^(?:only|just)$/,
     half: /\bhalf\b/, enough: /^(?:is|s|will|do|ll|enough|plenty|just|only|of|them|fine|be|would|should)$/ },
   es: { fix: /\b(?:en realidad|quiero decir|quise decir|mas bien|no|mejor|perdon|digo|espera)\b/g,
     verb: /^(?:pon|ponme|ponle|echa|echale)$/, fill: /^(?:a|de|y|pero|que|sean|eh|son)$/,
+    only: /^(?:solo|solamente|unicamente)$/,
     half: /\b(?:la )?mitad\b/, enough: /^(?:basta|con|es|suficiente|solo|eso|la|vale|sobra|llega)$/ },
   de: { fix: /\b(?:ich mein(?:e|te)|nein|nee|ne|doch|eigentlich|lieber|sorry|entschuldigung|warte|korrektur|besser|stattdessen)\b/g,
-    verb: /^(?:mach|nimm|gib|setz|tank|tanke)$/, fill: /^(?:auf|und|aber|ah|bitte|dann|mal|rein)$/,
+    verb: /^(?:mach|nimm|gib|setz|tank|tanke|tanken)$/, fill: /^(?:auf|und|aber|ah|bitte|dann|mal|rein)$/,
+    only: /^(?:nur|bloss)$/,
     half: /\b(?:die )?halfte\b/, enough: /^(?:reicht|genugt|nur|davon|ist|genug|langt|die)$/ },
   it: { fix: /\b(?:in realta|volevo dire|voglio dire|no|anzi|meglio|scusa|aspetta|intendevo|piuttosto)\b/g,
     verb: /^(?:metti|mettine|mettici|fai|facciamo)$/, fill: /^(?:a|di|ma|e|ne)$/,
+    only: /^(?:solo|soltanto|solamente)$/,
     half: /\b(?:la )?meta\b/, enough: /^(?:basta|solo|sufficiente|quello|questo|la|va|bene|soltanto)$/ },
   pt: { fix: /\b(?:na verdade|que(?:r|ro|ria) dizer|nao|alias|melhor|desculpa|espera|digo|afinal)\b/g,
     verb: /^(?:poe|coloca|bota|mete|faz)$/, fill: /^(?:a|de|mas|e|para)$/,
+    only: /^(?:so|somente|apenas)$/,
     half: /\b(?:a )?metade\b/, enough: /^(?:basta|chega|so|disso|suficiente|da|apenas|somente)$/ },
   ru: { fix: latinRx("\\b(?:на самом деле|вообще то|нет|лучше|точнее|вернее|извини|погоди|подожди)\\b", "g"),
     verb: latinRx("^(?:поставь|залей|сделай|давай)$"), fill: latinRx("^(?:а|и|но|ну)$"),
+    only: latinRx("^(?:только|всего)$"),
     half: latinRx("\\bполовин(?:а|у|ы)\\b"), enough: latinRx("^(?:хватит|достаточно|только|этого|будет|от)$") },
   pl: { fix: /\b(?:to znaczy|nie|raczej|lepiej|wlasciwie|przepraszam|sorry|czekaj|znaczy|jednak)\b/g,
     verb: /^(?:daj|ustaw|wlej|zrob)$/, fill: /^(?:niech|bedzie|a|i|ale|no)$/,
+    only: /^(?:tylko|jedynie)$/,
     half: /\bpolow(?:a|e|y)\b/, enough: /^(?:wystarczy|starczy|tylko|tego|z)$/ },
   nl: { fix: /\b(?:ik bedoel(?:de)?|nee|neen|eigenlijk|liever|sorry|wacht|toch|beter|correctie)\b/g,
     verb: /^(?:doe|zet|maak)$/, fill: /^(?:maar|op|en|er|van|dan|in)$/,
+    only: /^(?:alleen|maar|slechts)$/,
     half: /\b(?:de )?helft\b/, enough: /^(?:is|genoeg|volstaat|alleen|daarvan|slechts|de|goed)$/ },
 };
 
@@ -70,7 +81,7 @@ export function amendedAmount(norm: string, lang: string): Amended | null {
   const L = AMEND[(lang || "en").slice(0, 2).toLowerCase()] ?? AMEND.en;
   const words = norm.replace(L.half, " ½ ").replace(L.fix, " # ").trim().split(/\s+/);
   if (words.length > 8) return null;
-  const verb = words.some((w) => L.verb.test(w));
+  const verb = words.some((w) => L.verb.test(w) || L.only.test(w));
   if (words.includes("½")) return words.every((w) => w === "½" || w === "#" || [L.verb, L.fill, L.enough].some((re) => re.test(w))) ? { half: true } : null;
   const fix = words.includes("#");
   if (!fix && !verb) return null;
@@ -82,10 +93,30 @@ export function amendedAmount(norm: string, lang: string): Amended | null {
       value = Number(w);
     } else if (value != null && LITRE.test(w)) unit = "l";
     else if (value != null && PCT.test(w)) unit = "pct";
-    else if (w !== "#" && !L.fill.test(w) && !L.verb.test(w)) return null;
+    else if (w !== "#" && !L.fill.test(w) && !L.verb.test(w) && !L.only.test(w)) return null;
   }
   if (!value || (unit === "pct" && value > 100) || (unit && !fix)) return null;
   return unit ? { value, unit } : { value };
+}
+
+/**
+ * « Finalement garde les pneus et mets-en seulement 25 » : une quantité corrigée **et** autre
+ * chose dans la même phrase (D-141). Découpes possibles, la plus longue quantité d'abord ;
+ * l'appelant garde celle dont le reste est un ordre sans essence. L'un ou l'autre en premier.
+ */
+export function amendedWithRest(norm: string, lang: string): { amount: Amended; rest: string }[] {
+  const w = norm.split(" ").filter(Boolean);
+  if (w.length < 4 || w.length > 20) return [];
+  const out: { amount: Amended; rest: string }[] = [];
+  for (let i = 2; i < w.length; i++) {
+    const amount = amendedAmount(w.slice(i).join(" "), lang);
+    if (amount) out.push({ amount, rest: w.slice(0, i).join(" ") });
+  }
+  for (let i = w.length - 2; i > 0; i--) {
+    const amount = amendedAmount(w.slice(0, i).join(" "), lang);
+    if (amount) out.push({ amount, rest: w.slice(i).join(" ") });
+  }
+  return out;
 }
 
 /** Ce qui suit la nouvelle quantité quand on remplace : « à la place », « instead »… */

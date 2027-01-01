@@ -3,6 +3,18 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (trois échanges à la radio) — correction combinée, « s'il pleut… », ressenti de la voiture (D-141, D-143, D-144)
+
+- 📋 Cris : « fais les trois ».
+- ✅ **Essence** (D-141) : « garde les pneus et mets-en seulement 25 » compris en entier, et l'ordre qui attend est relu après toute autre réponse. Remplace la règle 2 de D-140.
+- ✅ **Consigne** (D-144) : « s'il pleut, on passe en pneus pluie » est noté, puis redemandé quand la pluie arrive. Aussi pour la piste qui sèche et la neutralisation. Le menu n'est écrit qu'après le « oui ».
+- ✅ **Ressenti** (D-143) : « j'ai l'arrière qui décroche » : il demande où dans le virage, puis donne un conseil, et un réglage à essayer si le setup est lu.
+- ✅ **Tests** : `npm test` 44 150 réussis, 0 échec ; typage et règles de code sans erreur ; `test:regressions` : 93 036 questions, aucune réponse changée.
+- ℹ️ Deux tests adaptés exprès : la relecture après une question comprise (D-141), et la lecture du code qui vérifie qu'un ordre proposé ne s'ouvre qu'une fois entendu (même exigence, nouvelle écriture).
+- ⏳ Rien essayé en jeu ni au micro : trois lignes ajoutées au parcours.
+
+**Prochaine étape** : Cris roule avec le parcours (`docs/PARCOURS-TEST-1.2.2.md`), dont les trois nouvelles lignes.
+
 ### 2027-01-01 (l'app corrige l'IA) — « Je passe en slicks ? », pneus froids, ABS absent (D-142)
 
 - 📋 Cris, sur les trois erreurs du petit modèle au banc : « comment corriger ? ».

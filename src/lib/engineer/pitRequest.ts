@@ -340,7 +340,7 @@ const LEX: Record<string, Lex> = {
     left: /(^| )(linke (seite|reifen)|reifen links|nur links)( |$)/,
     right: /(^| )(rechte (seite|reifen)|reifen rechts|nur rechts)( |$)/,
     wheels: [["fl", /(^| )(vorne links|links vorne)( |$)/], ["fr", /(^| )(vorne rechts|rechts vorne)( |$)/], ["rl", /(^| )(hinten links|links hinten)( |$)/], ["rr", /(^| )(hinten rechts|rechts hinten)( |$)/]],
-    keep: /(^| )(keine reifen|reifen (drauf )?lassen|gleiche reifen|reifen bleiben|keinen reifenwechsel|(die |meine )?(reifen|rader) nicht (wechseln|tauschen|anfassen|andern)|(wechsel|wechsle|tausch|tausche|andere|andre) (die |meine )?(reifen|rader) nicht|fass (die |meine )?(reifen|rader) nicht an|lass (die |meine )?(reifen|rader)( drauf| dran)?)( |$)/,
+    keep: /(^| )(keine reifen|(reifen|rader) behalten|behalt(e|en)? (die |meine )?(reifen|rader)|reifen (drauf )?lassen|gleiche reifen|reifen bleiben|keinen reifenwechsel|(die |meine )?(reifen|rader) nicht (wechseln|tauschen|anfassen|andern)|(wechsel|wechsle|tausch|tausche|andere|andre) (die |meine )?(reifen|rader) nicht|fass (die |meine )?(reifen|rader) nicht an|lass (die |meine )?(reifen|rader)( drauf| dran)?)( |$)/,
     compounds: [
       ["soft", /(^| )(weich|weiche[n]?|softreifen|softs?)( |$)/],
       ["medium", /(^| )(mittel|mittlere[n]?|mediums?)( |$)/],

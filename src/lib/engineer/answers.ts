@@ -69,7 +69,7 @@ import { paceOf } from "./endgame";
 import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "./sideCheck";
 import { gearboxFixed } from "./gearing";
 import { enoughVerdict, parseEnough } from "./enough";
-import { checkFeel, feelTyres, parseFeel } from "./carFeel";
+import { checkFeel, feelTyres, parseFeel, parseFeelPhase, type FeelPhase, type PendingFeel } from "./carFeel";
 import { recommend } from "@/lib/setupAssistant";
 import { carTyres, type CarPickWhat } from "./carPick";
 import { fmtLimitPoints, trackLimitPoints } from "./penalties";
@@ -609,6 +609,32 @@ function feelText(d: LiveData, t: Tr, o: AnswerOpts): string {
     if (r) parts.push(t("live.spFeelTry", { what: `${t(`setupAssistant.lever.${r.lever}`)}, ${t(r.dir > 0 ? "setupAssistant.up" : "setupAssistant.down")}` }));
   }
   return parts.length ? parts.join(". ") : tv(t, "live.spFeelUnknown");
+}
+
+/**
+ * Ressenti que ni les mesures ni les pneus n'expliquent : l'ingénieur demande où dans le virage
+ * (D-143). `said` : le moment déjà dit (« en sortie »), donc rien à demander. Null : réponse habituelle.
+ */
+export function feelToAsk(d: LiveData | null, o: Pick<AnswerOpts, "norm">): { pending: PendingFeel; said: FeelPhase | null; laps: number } | null {
+  const feel = parseFeel(o.norm ?? "");
+  if (!d || (feel !== "understeer" && feel !== "oversteer")) return null;
+  const c = checkFeel(feel, useChassisStore.getState().report);
+  if (c.verdict === "seen") return null;
+  if (feelTyres(feel, (d.telemetry?.wheels ?? []).map((w) => w.temp), tyreWindow(meOf(d)?.vehicle_class, wetTrack(d)))) return null;
+  const said = parseFeelPhase(o.norm ?? "");
+  return { pending: { feel, braking: said === "brake" }, said: said === "brake" ? null : said, laps: c.verdict === "clean" ? c.laps : 0 };
+}
+
+/** Conseil de pilotage pour ce moment du virage, puis un réglage si le défaut continue. */
+export function feelAdvice(feel: PendingFeel["feel"], phase: FeelPhase, t: Tr, setup: AnswerOpts["setup"]): string {
+  const parts = [tv(t, `live.spFeelTip_${feel}_${phase}`)];
+  if (setup) {
+    const r =
+      phase === "brake" ? recommend(setup, "brakeInstability", "entry", "medium") : recommend(setup, feel, phase, "medium");
+    const free = r.find((x) => !x.atLimit);
+    if (free) parts.push(t("live.spFeelStays", { what: `${t(`setupAssistant.lever.${free.lever}`)}, ${t(free.dir > 0 ? "setupAssistant.up" : "setupAssistant.down")}` }));
+  }
+  return parts.join(". ");
 }
 
 /** Sous ce nombre de tours mesurés, une réponse de conso ou d'arrêt dit qu'elle peut bouger. */
@@ -1399,7 +1425,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       return t("live.spStayOut");
 
     case "watchCancel": {
-      const n = engineer.watches.clear();
+      const n = engineer.watches.clear() + engineer.plans.clear();
       engineer.habits.keepGapBehind(null);
       return n > 0 ? t("live.spWatchCancel", { count: n }) : t("live.spWatchNone");
     }

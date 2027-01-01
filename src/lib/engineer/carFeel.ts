@@ -3,6 +3,7 @@
  * et ce que l'app a mesuré du même défaut (`chassis/measure.ts`). Module pur.
  */
 
+import { latinRx } from "@/lib/latinize";
 import type { ChassisReport, MeasuredSymptom } from "@/lib/chassis/measure";
 import type { Symptom } from "@/lib/setupAssistant";
 
@@ -13,7 +14,7 @@ const FRONT =
 const REAR =
   / (arriere|cul|rear|rears|back end|the back|tail|traser\w*|parte de atras|cola|hinterachse|hinterrad\w*|hinterreifen|heck|hinten|posterior[ei]|retrotreno|traseir\w*|achteras|achterkant|achterwielen|achterbanden|achtertrein|tyl|tylu|tyln\w*|zad|zadn\w+|korma) /;
 const SLIDES =
-  / (flotte|flottent|glisse|glissent|decroche|decrochent|derape|derapent|chasse|floats?|floating|slides?|sliding|slips?|slipping|washing|flotan?|flotando|deslizan?|deslizando|resbalan?|patinan?|schwimmt|schwimmen|rutscht|rutschen|galleggia|galleggiano|scivola|scivolano|slitta|slittano|flutua\w*|desliza\w*|escorrega\w*|zweeft|zweven|glijdt|glijden|schuift|schuiven|slizga\w*|plywa\w*|ucieka\w*|zarzuca|skolz\w+|plava\w+|plyv\w+|snosit|zanosit) /;
+  / (flotte|flottent|glisse|glissent|decroche|decrochent|derape|derapent|chasse|floats?|floating|slides?|sliding|slips?|slipping|washing|flotan?|flotando|deslizan?|deslizando|resbalan?|patinan?|schwimmt|schwimmen|rutscht|rutschen|galleggia|galleggiano|scivola|scivolano|slitta|slittano|flutua\w*|desliza\w*|escorrega\w*|zweeft|zweven|glijdt|glijden|schuift|schuiven|slizga\w*|plywa\w*|ucieka\w*|zarzuca|se (?:me |nos )?va|fugir|foge|fugindo|skolz\w+|plava\w+|plyv\w+|snosit|zanosit) /;
 /** Mots qui ne disent « ça part » que de l'arrière. */
 const LOOSE =
   / (instable|nerveux|nerveuse|loose|unstable|stepping out|snapping|suelt[oa]s?|inestable|bricht|instabil|instabile|instavel|solt[oa]s?|onrustig|breekt|niestabiln\w*|nestabil\w*|sryva\w*) /;
@@ -63,6 +64,64 @@ export function checkFeel(feel: Exclude<Feel, "lock">, report: Pick<ChassisRepor
     .filter((s) => SAME[feel].includes(s.symptom))
     .sort((a, b) => Number(b.severity === "strong") - Number(a.severity === "strong"))[0];
   return hit ? { verdict: "seen", symptom: hit } : { verdict: "clean", laps: report.laps };
+}
+
+/** Moment du virage décrit par le pilote ; `brake` : au freinage, avant de tourner. */
+export type FeelPhase = "brake" | "entry" | "mid" | "exit";
+
+const PHASES: [FeelPhase | "all", RegExp][] = [
+  ["all", latinRx(" (?:partout|tout le temps|everywhere|all the time|the whole corner|siempre|en todas partes|todo el tiempo|uberall|immer|die ganze zeit|ovunque|sempre|dappertutto|em todo lado|toda hora|везде|всегда|постоянно|wszedzie|zawsze|caly czas|overal|altijd|de hele tijd) ")],
+  ["brake", latinRx(" (?:freinage|freinant|freine|ligne droite|braking|under brakes|straight line|frenada|frenando|al frenar|en recta|bremsen|anbremsen|beim bremsen|frenata|frenando|rettilineo|freada|freando|ao frear|frenagem|travagem|travar|linha reta|торможении|торможение|торможения|торможу|прямой|hamowaniu|hamowanie|hamujac|hamuje|prostej|remmen|aanremmen|rechte lijn) ")],
+  ["entry", latinRx(" (?:entree|entrant|inscription|entry|turn in|turning in|going in|entrada|entrando|al entrar|eingang|kurveneingang|einlenken|ingresso|entrata|inserimento|входе|вход|входа|входу|wejsciu|wejscie|wejscia|ingang|insturen|inkomen) ")],
+  ["mid", latinRx(" (?:milieu|corde|mid|middle|mid corner|apex|medio|mitad|vertice|mitte|kurvenmitte|scheitel|scheitelpunkt|meta|meta curva|centro|corda|meio|a meio|середине|середина|середину|апексе|апекс|srodku|srodek|szczycie|apeksie|midden|halverwege) ")],
+  ["exit", latinRx(" (?:sortie|sortant|acceleration|accelerant|accelere|reaccelere|gaz|exit|on power|throttle|accelerating|going out|salida|acelerar|acelerando|aceleracion|ausgang|kurvenausgang|rausbeschleunigen|beschleunigen|gas|uscita|accelerando|accelerazione|saida|aceleracao|выходе|выход|выхода|разгоне|газу|wyjsciu|wyjscie|wyjscia|przyspieszaniu|gazie|uitgang|uitkomen|accelereren|uitaccelereren) ")],
+];
+
+/**
+ * Moment du virage cité, ou null s'il n'y en a pas ou s'ils se contredisent. « À l'entrée, au
+ * freinage » : le freinage. « Partout » : le milieu, l'équilibre de base de la voiture.
+ */
+export function parseFeelPhase(norm: string): FeelPhase | null {
+  const n = ` ${norm} `;
+  const hit = PHASES.filter(([, re]) => re.test(n)).map(([p]) => p);
+  if (!hit.length) return null;
+  if (hit.includes("all")) return "mid";
+  const set = hit.includes("brake") ? hit.filter((p) => p !== "entry") : hit;
+  return set.length === 1 ? (set[0] as FeelPhase) : null;
+}
+
+/** Réponses attendues à « entrée, milieu ou sortie ? », écrites comme la dictée les connaît. */
+const PHASE_GRAMMAR: Record<string, string[]> = {
+  fr: ["en entrée", "à l'entrée", "au milieu", "à la corde", "en sortie", "à la sortie", "au freinage", "à l'accélération", "partout"],
+  en: ["entry", "on entry", "middle", "mid corner", "at the apex", "exit", "on exit", "under braking", "on throttle", "everywhere"],
+  es: ["a la entrada", "en medio", "en el vértice", "a la salida", "en la frenada", "al acelerar", "siempre"],
+  de: ["am eingang", "in der mitte", "am scheitelpunkt", "am ausgang", "beim bremsen", "beim beschleunigen", "überall"],
+  it: ["in ingresso", "a metà", "a centro curva", "in uscita", "in frenata", "in accelerazione", "ovunque"],
+  pt: ["na entrada", "no meio", "na saída", "na freada", "na travagem", "na aceleração", "sempre"],
+  ru: ["на входе", "в середине", "на выходе", "на торможении", "на разгоне", "везде"],
+  pl: ["na wejściu", "w środku", "na wyjściu", "przy hamowaniu", "przy przyspieszaniu", "wszędzie"],
+  nl: ["bij de ingang", "bij het insturen", "in het midden", "bij de uitgang", "bij het uitkomen", "bij het remmen", "overal"],
+};
+export const feelPhaseGrammar = (lang: string): string[] => PHASE_GRAMMAR[(lang || "en").slice(0, 2).toLowerCase()] ?? PHASE_GRAMMAR.en;
+
+/** Ressenti dont on attend le moment du virage (posé avec la question `feelPhase`). */
+export interface PendingFeel {
+  feel: "understeer" | "oversteer";
+  /** « … au freinage » déjà dit : « en entrée » précise, le conseil reste celui du freinage. */
+  braking: boolean;
+}
+let pendingFeel: PendingFeel | null = null;
+export const feelPending = {
+  get: () => pendingFeel,
+  set: (p: PendingFeel | null) => {
+    pendingFeel = p;
+  },
+};
+
+/** Moment retenu pour le conseil : sous-virage au freinage, c'est l'entrée. */
+export function advisedPhase(p: PendingFeel, said: FeelPhase): FeelPhase {
+  if (p.feel === "understeer") return said === "brake" ? "entry" : said;
+  return said === "entry" && p.braking ? "brake" : said;
 }
 
 /** Pneus de l'essieu en cause hors de leur plage de travail (°C), sinon null. */

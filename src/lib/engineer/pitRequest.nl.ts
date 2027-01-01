@@ -135,6 +135,8 @@ const prep = (norm: string): string => {
       .replace(G(`(^| )(?:${FILL_IMP} )?(?:er )?(?:niet|geen) (?:${FILL} )?(?:er )?(?:\\d{1,3}(?:\\.\\d+)? (?:liters?|procent|ronden?)|tot (?:aan )?(?:het |de )?(?:einde|eind|finish|streep|meet))(?: ${FUEL})?(?: (?:bij|erbij|in|erin|tanken|bijtanken|bijvullen|vullen))?(?= |$)`), "$1")
       .replace(G(`(^| )(?:(?:tank|gooi|vul|doe|maak) )?(?:(?:hem|m|de tank|de auto|de wagen|maar) )*niet (?:helemaal )?(?:vol(?: ?(?:tanken|gooien|doen))?|aftanken)(?= |$)`), "$1geen volle tank")
       // « Hou de zachte », « we blijven op deze banden », « de banden blijven zitten » : on garde.
+      // « Toch de banden houden en … » : infinitif d'ordre, en tête ; « kunnen de banden houden » reste une question.
+      .replace(G(`(^ ?(?:(?:toch|maar|nee|eigenlijk|liever|dan|gewoon|oke|ok) )*)(?:(?:de|mijn|deze|die) )*${TY} houden(?= (?:en|maar|dan)(?: |$)|$)`), "$1geen banden")
       .replace(G(`(^| )(?:hou|houd|houden we|we houden|bewaar) (?:(?:nog|maar|gewoon|even|mijn|de|deze|die|dezelfde|huidige|oude) )*(?:${COMPB}|${TY})(?: (?:erop|er op|aan|zo))?(?= |$)`), "$1geen banden")
       .replace(G(`(^| )(?:(?:ik|we) )?(?:blijf|blijven)(?: (?:we|ik|nog|maar|gewoon))* (?:op|met) (?:(?:de|deze|die|dezelfde|mijn|onze|huidige|oude) )*(?:${COMPB}|${TY})(?: (?:rijden|staan))?(?= |$)`), "$1geen banden")
       .replace(G(`(^| )(?:(?:de|deze|mijn|die|huidige|oude) )*(?:${COMPB}|${TY}) (?:blijven|mogen blijven)(?: (?:zitten|erop|staan|liggen))?(?= |$)`), "$1geen banden")

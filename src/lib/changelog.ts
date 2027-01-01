@@ -261,12 +261,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "Pit orders: “yes, ok” confirms, “cancel” takes the order back, “no, 35” or “put 30” corrects it, “fix everything” is understood. Misheard: order read back first. “Will the rain last?” is a question.",
-              fr: "Ordres au stand : « oui, ok » valide, « annule » reprend l'ordre, « non, 35 » ou « mets-en 30 » le corrige, « répare tout » compris. Mal entendu : ordre relu. « La pluie va durer ? » est une question.",
-              es: "Órdenes en boxes: «sí, vale» confirma, «cancela» la retira, «no, 35» o «ponme 30» la corrige, «repara todo» se entiende. Si no te entiende, la relee. «¿Va a durar la lluvia?» es una pregunta.",
-              de: "Boxenbefehle: „ja, ok“ bestätigt, „abbrechen“ nimmt zurück, „nein, 35“ oder „mach 30“ korrigiert, „alles reparieren“ klappt. Unklar: Befehl nochmal gelesen. „Hält der Regen an?“ ist eine Frage.",
-              it: "Ordini ai box: «sì, ok» conferma, «annulla» ritira l'ordine, «no, 35» o «mettine 30» lo corregge, «ripara tutto» è capito. Se non capisce, lo rilegge. «La pioggia dura?» è una domanda.",
-              pt: "Ordens no box: «sim, ok» confirma, «cancela» desfaz a ordem, «não, 35» ou «coloca 30» corrige, «conserta tudo» é entendido. Se não entender, ele relê. «A chuva vai durar?» é uma pergunta.",
+              en: "Pit stop: “yes, ok” confirms, “cancel” drops it, “keep the tyres and put 25” corrects it, always read back. “If it rains, wet tyres”: kept, then asked again. “Will the rain last?” is a question.",
+              fr: "Arrêt : « oui, ok » valide, « annule » l'oublie, « garde les pneus et mets-en 25 » le corrige, et il relit. « S'il pleut, pneus pluie » : noté, puis redemandé. « La pluie va durer ? » : une question.",
+              es: "Parada: «sí, vale» confirma, «cancela» la quita, «mantén los neumáticos y pon 25» la corrige y la relee. «Si llueve, neumáticos de lluvia»: lo guarda y lo repite. «¿Va a durar la lluvia?»: pregunta.",
+              de: "Stopp: „ja, ok“ bestätigt, „abbrechen“ löscht, „Reifen behalten und mach 25“ korrigiert, immer vorgelesen. „Wenn es regnet, Regenreifen“: gemerkt, dann gefragt. „Hält der Regen an?“: eine Frage.",
+              it: "Sosta: «sì, ok» conferma, «annulla» la toglie, «tieni le gomme e mettine 25» la corregge e la rilegge. «Se piove, gomme da pioggia»: lo ricorda e lo richiede. «La pioggia dura?»: una domanda.",
+              pt: "Parada: «sim, ok» confirma, «cancela» desfaz, «mantém os pneus e coloca 25» corrige e ele relê. «Se chover, pneus de chuva»: guardado e perguntado na hora. «A chuva vai durar?»: uma pergunta.",
             },
           },
           {
@@ -327,12 +327,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "voice",
             text: {
-              en: "“Stop telling me about stopped cars” mutes only that, in practice and qualifying. “Speak slower” slows the voice. “What position will I finish?”: stops still to come included.",
-              fr: "« Ne me parle plus des voitures arrêtées » ne coupe que ça, en essais et en qualif. « Parle moins vite » ralentit la voix. « Je finis combien ? » : arrêts à venir compris.",
-              es: "«No me hables de los coches parados» calla solo eso, en entrenamientos y clasificación. «Habla más despacio» frena la voz. «¿En qué puesto termino?»: paradas pendientes incluidas.",
-              de: "„Keine Ansagen über stehende Autos“ schaltet nur das ab, in Training und Qualifying. „Sprich langsamer“ bremst die Stimme. „Auf welchem Platz lande ich?“: kommende Stopps eingerechnet.",
-              it: "«Non parlarmi delle auto ferme» toglie solo quello, in prova e in qualifica. «Parla più lentamente» rallenta la voce. «In che posizione finisco?»: soste future comprese.",
-              pt: "«Não fala mais dos carros parados» tira só isso, nos treinos e na classificação. «Fala mais devagar» desacelera a voz. “Em que lugar acabo?”: paradas futuras incluídas.",
+              en: "“Stop telling me about stopped cars” mutes only that. “Speak slower” slows the voice. “What position will I finish?” counts stops to come. “The rear is sliding”: he asks where, then gives a tip.",
+              fr: "« Ne me parle plus des voitures arrêtées » ne coupe que ça. « Parle moins vite » ralentit la voix. « Je finis combien ? » compte les arrêts à venir. « Je survire » : il demande où, puis conseille.",
+              es: "«No me hables de los coches parados» calla solo eso. «Habla más despacio» frena la voz. «¿En qué puesto termino?» cuenta las paradas. «El coche sobrevira»: pregunta dónde y da un consejo.",
+              de: "„Keine Ansagen über stehende Autos“ schaltet nur das ab. „Sprich langsamer“ bremst die Stimme. „Auf welchem Platz lande ich?“ zählt Stopps mit. „Das Heck rutscht“: Er fragt wo, dann ein Tipp.",
+              it: "«Non parlarmi delle auto ferme» toglie solo quello. «Parla più lentamente» rallenta la voce. «In che posizione finisco?» conta le soste. «La macchina sovrasterza»: chiede dove, poi consiglia.",
+              pt: "«Não fala mais dos carros parados» tira só isso. «Fala mais devagar» desacelera a voz. “Em que lugar acabo?” conta as paradas. «A traseira escorrega»: ele pergunta onde e dá uma dica.",
             },
           },
           {

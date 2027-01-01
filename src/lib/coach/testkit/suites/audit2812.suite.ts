@@ -395,7 +395,7 @@ function wiring(): void {
   const loop = readFileSync("src/lib/engineer/useRaceEngineer.ts", "utf8");
   // R-6 : la proposition du ratio ouvrait son ordre avant d'être dite, par-dessus celui du pilote.
   eq((loop.match(/openPitOrder\(/g) ?? []).length, 1, "ratio : un seul endroit ouvre l'ordre");
-  ok(/onHeard: \(\) => void \(offer && !pilotOrdering\(\) && openPitOrder\(/.test(loop), "… une fois la question entendue, jamais sur un ordre du pilote");
+  ok(/onHeard: \(\) => \{\s*if \(!offer \|\| pilotOrdering\(\)\) return;\s*if \(offer\.changes\.length\) openPitOrder\(/.test(loop), "… une fois la question entendue, jamais sur un ordre du pilote");
   // R-4 : ces annonces redeviennent des nouvelles.
   for (const key of ["flag:\\$\\{flag\\}", "sc:pits", "sc:advice", "weather:grip", "weather:rain", "weather:heavy"])
     ok(new RegExp(`say\\(["\`]${key}["\`].*repeatS: `).test(loop), `${key.replace(/\\/g, "")} : redite si elle redevient vraie`);

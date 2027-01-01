@@ -18,6 +18,7 @@
 
 import { otherSectorTipRecent } from "@/lib/coach/risk";
 import { spokenDriverName } from "@/lib/driverName";
+import type { TFunction } from "i18next";
 import { useEffect, useMemo, useRef } from "react";
 import { effectiveExtras, raceKindOf } from "@/lib/radioAuto";
 import { radioSettingsBus } from "./radioSettingsBus";
@@ -104,6 +105,8 @@ import { FuelRatioCaller, findRatioLine, fmtRatio, lapsShort, loadRatio, pickRat
 import { fmtLimitPoints, limitsOnPace } from "./penalties";
 import { driverRadio } from "./driverRadio";
 import { clearDeferredMenu, hasDeferredMenu, planPitCommand, resetPitUndo, restoreDeferredMenu, servePenaltyInMenu, type PitChange } from "./pitVoice";
+import { notAtWheel } from "./pitVoice";
+import { isPlanKey, preparePlanOffer, type PlanOffer } from "./planOffer";
 import {
   answerIntent,
   energyPerLap,
@@ -341,6 +344,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   /** Pneus du départ (pluie ou slicks) : conseil, puis menu proposé comme pour le ratio. */
   const startTyres = useRef(new StartTyreWatch());
   const startTyreOffer = useRef<{ changes: PitChange[]; lap: number } | null>(null);
+  /** Consigne « s'il pleut… » dont la condition est arrivée : ordre proposé, ou simple rappel. */
+  const planOffer = useRef<(PlanOffer & { lap: number }) | null>(null);
   /** Un ordre du pilote attend son « oui » (ou sa relecture attend la fin du freinage). */
   const pilotOrdering = () => engineer.pitOrders.waiting || heldOrder() != null;
   /** Remarques spontanées du coach IA (réglage, coupé par défaut). */
@@ -717,6 +722,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       startTyreOffer.current = null;
       lateSays.current = lateSays.current.filter((d) => d.key !== "tyres:startAsk");
     }
+    if (planOffer.current && pilotOrdering()) {
+      planOffer.current = null;
+      lateSays.current = lateSays.current.filter((d) => !isPlanKey(d.key));
+    }
     if (lateSays.current.length) {
       for (const d of lateSays.current.splice(0)) say(d.key, d.fill ? d.fill(data) : d.text, d.prio, { score: d.score, ...(d.ttlMs ? { ttlMs: d.ttlMs } : {}) });
     }
@@ -808,6 +817,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       ratioOffer.current = null;
       startTyres.current.reset();
       startTyreOffer.current = null;
+      planOffer.current = null;
       remarks.current.reset();
       trialSay.current.reset();
       engineer.resetSession();
@@ -2630,6 +2640,19 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           retryS: 15,
         });
       }
+      // ── Consigne « s'il pleut, pneus pluie » : reposée, écrite après le « oui » ──
+      const plan = engineer.plans.due(data, nowS, pilotOrdering() || player?.pit_state === 3 || notAtWheel(data));
+      if (plan) {
+        const st = useAppStore.getState();
+        const lap = player?.total_laps ?? 0;
+        trace("info", `consigne : condition « ${plan.cond} » arrivée`);
+        void preparePlanOffer(plan, data, t as unknown as TFunction, { gameWrites: st.gameWrites, reserveLaps: st.fuelReserveLaps }).then((offer) => {
+          // Le pilote vient de donner un ordre : la consigne attend son tour.
+          if (pilotOrdering()) return;
+          planOffer.current = { ...offer, lap };
+          lateSays.current.push({ key: offer.key, text: offer.text, prio: "normal", score: 85, ttlMs: 20000 });
+        });
+      }
     }
 
     // ── Surchauffe moteur — front montant ────────────────────────────────────
@@ -3119,7 +3142,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // ── Arbitrage + diffusion ────────────────────────────────────────────────
     arbiter.current.textRepeatLaps = !full && replay ? TEXT_REPEAT_LAPS : 0;
     // Un candidat retenu ne repasse pas par la politique : le plafond d'incident vaut aussi pour lui.
-    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || engineer.policy.silenced(c) || mutedPass([c], safetyOnly).length === 0 || ((c.key === "ratio:ask" || c.key === "tyres:startAsk") && pilotOrdering()));
+    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || engineer.policy.silenced(c) || mutedPass([c], safetyOnly).length === 0 || ((c.key === "ratio:ask" || c.key === "tyres:startAsk" || isPlanKey(c.key)) && pilotOrdering()));
     const { spoken, rejected } = arbiter.current.decide(allowed, nowS, lapNow, full);
     // Journal des rejets qui portent une annonce critique : « pourquoi ça n'a pas parlé »
     // était indiagnosticable (l'arbitre calculait la cause et personne ne la lisait).
@@ -3172,11 +3195,20 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         ? { replayPrefix: repeatPrefix, retryIfLost: c.prio === "critical" || classOf(c) === "decision" }
         : undefined;
       if (c.key === "prefs:ask") return { ...base, onHeard: () => engineer.markAsked(askKind) };
-      if (c.key === "ratio:ask" || c.key === "tyres:startAsk") {
-        const from = c.key === "ratio:ask" ? ratioOffer : startTyreOffer;
+      if (c.key === "ratio:ask" || c.key === "tyres:startAsk" || isPlanKey(c.key)) {
+        const from: { current: { changes: PitChange[]; lap: number; notes?: string; id?: number } | null } =
+          c.key === "ratio:ask" ? ratioOffer : c.key === "tyres:startAsk" ? startTyreOffer : planOffer;
         const offer = from.current;
         from.current = null;
-        return { ...base, onHeard: () => void (offer && !pilotOrdering() && openPitOrder(offer.changes, offer.lap)) };
+        return {
+          ...base,
+          onHeard: () => {
+            if (!offer || pilotOrdering()) return;
+            if (offer.changes.length) openPitOrder(offer.changes, offer.lap, offer.notes);
+            // Consigne « s'il pleut… » entendue : elle a servi.
+            if (offer.id != null) engineer.plans.done(offer.id);
+          },
+        };
       }
       // Accueil : recollé des morceaux préparés, pour partir sans attendre le réseau.
       return c.key === "recall:track"

@@ -388,6 +388,8 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vChequeredHome", vars: [] },
       { key: "vPostureAttack", vars: [] },
       { key: "vWatchFired", vars: ["what"], sample: { what: "il reste 10 minutes" } },
+      { key: "vPlanAsk", vars: ["now", "what"], sample: { now: "Il pleut", what: "pneus pluie" } },
+      { key: "vPlanRemind", vars: ["now", "what"], sample: { now: "Il pleut", what: "ce que tu m'as demandé" } },
       { key: "vPushAttack", vars: ["name", "gap", "d"], sample: { name: "Martin", gap: "1.8", d: "0.6" } },
       { key: "vPushDefend", vars: ["name", "d"], sample: { name: "Martin", d: "0.5" } },
       { key: "vAlarm", vars: ["label"], sample: { label: "14 h 30" } },

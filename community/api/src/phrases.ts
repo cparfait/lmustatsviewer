@@ -14,27 +14,30 @@ export const KEEP_DAYS = 365;
 
 const phrase = z
   .string()
-  .trim()
-  .min(3)
-  .max(140)
-  .transform((s) => s.replace(/\s+/g, " ").toLowerCase())
+  // « <unk> » d'une dictée : retiré, le reste de la phrase sert toujours.
+  .transform((s) => s.replace(/<\w+>|[<>]/g, " ").replace(/\s+/g, " ").trim().toLowerCase())
   // Caractères de contrôle : jamais dans une phrase dictée.
-  .refine((s) => !/[\u0000-\u001f\u007f<>@]|https?:|www\./.test(s) && (s.match(/\d/g) ?? []).length <= 6);
+  .refine((s) => s.length >= 3 && s.length <= 140 && !/[\u0000-\u001f\u007f@]|https?:|www\./.test(s) && (s.match(/\d/g) ?? []).length <= 6);
 
+const item = z.object({
+  text: phrase,
+  lang: z.string().regex(/^[a-z]{2}$/),
+  why: z.enum(["none", "wrong"]),
+  n: z.number().int().min(0).max(999),
+  topic: z.string().regex(/^[A-Za-z]{1,40}$/).optional(),
+});
+
+/**
+ * Chaque phrase est jugée seule et une phrase refusée est simplement écartée : avant, un seul « < »
+ * faisait refuser les 50 du lot, que l'app renvoyait ensuite en vain à chaque envoi (P-14).
+ */
 export const phrasesBatch = z.object({
   app_version: z.string().regex(/^[\w.+-]{1,40}$/),
   phrases: z
-    .array(
-      z.object({
-        text: phrase,
-        lang: z.string().regex(/^[a-z]{2}$/),
-        why: z.enum(["none", "wrong"]),
-        n: z.number().int().min(0).max(999),
-        topic: z.string().regex(/^[A-Za-z]{1,40}$/).optional(),
-      }),
-    )
+    .array(z.unknown())
     .min(1)
-    .max(50),
+    .max(50)
+    .transform((list) => list.map((p) => item.safeParse(p)).flatMap((r) => (r.success ? [r.data] : []))),
 });
 
 export async function savePhrases(db: Db, batch: z.infer<typeof phrasesBatch>): Promise<void> {

@@ -350,6 +350,21 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       create index missed_phrases_last_day on missed_phrases (last_day);
     `,
   },
+  {
+    id: 17,
+    name: "install_tokens",
+    sql: `
+      -- Accès des autres PC du même joueur. Avant, se connecter avec Steam sur un second PC
+      -- coupait le premier, qui annonçait ensuite un effacement jamais fait (P-1).
+      -- installs.token_hash reste l'accès du dernier PC connecté.
+      create table install_tokens (
+        token_hash text primary key,
+        install_id uuid not null references installs(id) on delete cascade,
+        last_seen_at timestamptz not null default now()
+      );
+      create index install_tokens_install on install_tokens (install_id);
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {

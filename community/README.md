@@ -264,8 +264,10 @@ docker compose exec api node dist/api/src/admin.js purge-demo --yes   # efface l
   (`received`). L'app ne marque « envoyé » et n'affiche la position qu'après cet accusé.
 - **Renvoi sans doublon** : une coupure après l'écriture mais avant l'accusé est sans
   conséquence ; le renvoi est reconnu (`session_key`) et simplement confirmé.
-- **Authentification** : jeton aléatoire de 256 bits par installation, dont seul le hash
-  SHA-256 est stocké.
+- **Authentification** : jeton aléatoire de 256 bits par PC, dont seul le hash SHA-256 est
+  stocké (`installs.token_hash` pour le dernier PC connecté, `install_tokens` pour les autres).
+  Un compte Steam garde cinq PC au plus : le moins récemment vu perd son accès. Effacer les
+  données depuis un PC retire l'accès de tous.
 - **Minimisation** : ni IP, ni jeton, ni nom de fichier en base ou dans les journaux ; seuls
   les tours du joueur sont acceptés (schéma strict, champ inconnu = rejet).
 - **Abus** : limites de débit par IP et par installation ; l'envoi des sessions a les siennes
@@ -286,7 +288,7 @@ docker compose exec api node dist/api/src/admin.js purge-demo --yes   # efface l
 | GET | `/api/v1/health` | santé |
 | POST | `/api/v1/register` | crée une installation → `install_id`, `token`, `tag` |
 | POST | `/api/v1/sessions` | lot de résumés (≤ 50), `Authorization: Bearer` + `Content-Digest` obligatoires → `received`, `accepted`, `duplicates`, `rejected` |
-| POST | `/api/v1/phrases` | questions non comprises par l'ingénieur (≤ 50), envoyées à la demande du pilote : **sans jeton**, `Content-Digest` obligatoire, 20 envois par heure et par IP → 204 (D-132) |
+| POST | `/api/v1/phrases` | questions non comprises par l'ingénieur (≤ 50), envoyées à la demande du pilote : **sans jeton**, `Content-Digest` obligatoire, 20 envois par heure et par IP → 204 (D-132) ; une phrase refusée est écartée, les autres sont gardées |
 | GET / PATCH / DELETE | `/api/v1/me` | export / anonymat (`{"anonymous": true}`, avec `"rotate_tag": true` pour changer aussi de repère : la réponse porte `tag`) / effacement |
 | GET | `/api/v1/stats` | chiffres globaux |
 | GET | `/api/v1/combos` | liste des combos (version la plus récente) |
@@ -297,7 +299,7 @@ docker compose exec api node dist/api/src/admin.js purge-demo --yes   # efface l
 | POST | `/api/v1/steam/start` | `{"mode":"link"}` (jeton requis) ou `{"mode":"recover"}` → `url` (page Steam), `poll_id` |
 | GET | `/api/v1/steam/return` | retour de Steam (navigateur) : assertion vérifiée auprès de Steam, page de résultat |
 | GET | `/api/v1/steam/confirm?key=` | bouton de la page « Est-ce bien vous ? », affichée quand le navigateur n'a pas la même connexion Internet que l'app (lien piégé) ; comparaison en mémoire seulement |
-| GET | `/api/v1/steam/poll?id=` | `pending` / `ok` (+ nouveau jeton si `recover`) / `not_found` / `taken` / `invalid` / `expired` |
+| GET | `/api/v1/steam/poll?id=` | `pending` / `ok` (+ jeton de ce PC si `recover`, les autres gardent le leur) / `not_found` / `taken` / `invalid` / `expired` |
 | DELETE | `/api/v1/steam/link` | délier Steam (jeton requis) |
 
 `class` est facultatif sur `detail`, `leaderboard` et `position` : absent (ou `all`) = classement du

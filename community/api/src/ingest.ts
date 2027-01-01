@@ -66,10 +66,39 @@ export function appVersionFromAgent(agent: string | undefined): string | null {
   return /^LMU-Stats-Viewer\/([0-9A-Za-z.+-]{1,32})$/.exec(agent ?? "")?.[1] ?? null;
 }
 
-/** Retrouve l'installation du jeton et note la visite, avec la version de l'app qui appelle. */
+/** Autres PC qui gardent leur accès quand un PC se connecte avec Steam (les plus récemment vus). */
+const MAX_OTHER_PCS = 4;
+
+/**
+ * Nouvel accès pour un PC du joueur ; rend son jeton. Celui du PC précédent reste valable
+ * (`keep`), sauf installation tout juste créée : son premier jeton n'a été remis à personne.
+ */
+export async function addPcToken(db: Db, installId: string, keep: boolean): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  await db.transaction(async (tx) => {
+    if (keep) {
+      await tx.query("insert into install_tokens (token_hash, install_id, last_seen_at) select token_hash, id, last_seen_at from installs where id = $1 on conflict do nothing", [installId]);
+      await tx.query(
+        `delete from install_tokens where install_id = $1 and token_hash not in
+           (select token_hash from install_tokens where install_id = $1 order by last_seen_at desc limit $2)`,
+        [installId, MAX_OTHER_PCS],
+      );
+    }
+    // Ce PC est vu à l'instant : sans cela, les accès remis à la suite auraient tous le même âge.
+    await tx.query("update installs set token_hash = $2, last_seen_at = now() where id = $1", [installId, hashToken(token)]);
+  });
+  return token;
+}
+
+/**
+ * Retrouve l'installation du jeton (dernier PC connecté, ou un autre PC du joueur) et note la
+ * visite, avec la version de l'app qui appelle.
+ */
 export async function findInstallByToken(db: Db, token: string, agent?: string): Promise<Install | null> {
   const rows = await db.query<Install>(
-    `update installs set last_seen_at = now(), app_version = coalesce($2, app_version) where token_hash = $1
+    `with pc as (update install_tokens set last_seen_at = now() where token_hash = $1 returning install_id)
+     update installs set last_seen_at = now(), app_version = coalesce($2, app_version)
+     where id = coalesce((select id from installs where token_hash = $1), (select install_id from pc))
      returning id, tag, anonymous, display_name, homonym, hidden, steam_hash is not null as steam_linked`,
     [hashToken(token), appVersionFromAgent(agent)],
   );

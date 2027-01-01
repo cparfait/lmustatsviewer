@@ -68,12 +68,12 @@ describe("Se connecter avec Steam", () => {
     assert.equal(p2.install_id, p1.install_id);
     assert.equal(p2.existing, true);
     const auth = (tok: unknown) => ({ headers: { authorization: `Bearer ${tok}` } });
-    assert.equal((await ctx.app.request("/api/v1/me", auth(p1.token))).status, 401, "ancien jeton révoqué");
+    assert.equal((await ctx.app.request("/api/v1/me", auth(p1.token))).status, 200, "le premier PC garde son accès");
     const me = (await (await ctx.app.request("/api/v1/me", auth(p2.token))).json()) as { sessions: unknown[] };
     assert.equal(me.sessions.length, 1);
   });
 
-  test("lier, puis retrouver l'installation sur un autre PC (nouveau jeton, l'ancien révoqué)", async () => {
+  test("lier, puis retrouver l'installation sur un autre PC (un accès par PC)", async () => {
     const a = await register(ctx.app);
 
     // Lier exige le jeton.
@@ -100,9 +100,35 @@ describe("Se connecter avec Steam", () => {
     assert.equal(got.tag, a.tag);
     const auth = (tok: unknown) => ({ headers: { authorization: `Bearer ${tok}` } });
     assert.equal((await ctx.app.request("/api/v1/me", auth(got.token))).status, 200);
-    assert.equal((await ctx.app.request("/api/v1/me", auth(a.token))).status, 401);
+    assert.notEqual(got.token, a.token);
+    assert.equal((await ctx.app.request("/api/v1/me", auth(a.token))).status, 200, "l'autre PC garde le sien");
     const me = (await (await ctx.app.request("/api/v1/me", auth(got.token))).json()) as { sessions: unknown[] };
     assert.equal(me.sessions.length, 1);
+  });
+
+  // Audit du 01/01, P-1 : le second PC coupait le premier, où « Supprimer » annonçait un succès.
+  test("deux PC, un compte Steam : chacun agit, effacer depuis l'un efface tout", async () => {
+    const pc = async () => {
+      const r = await start(ctx, "register");
+      await steamReturn(ctx, r.body.url, "76561198000000021");
+      return String((await poll(ctx, r.body.poll_id)).token);
+    };
+    const me = (token: string, method = "GET", body?: object) =>
+      ctx.app.request("/api/v1/me", { method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const [one, two] = [await pc(), await pc()];
+    for (const [token, time] of [[one, 85], [two, 84], [one, 83]] as const) assert.equal((await send(ctx.app, token, [session({}, { time })])).status, 200);
+    assert.equal((await me(one, "PATCH", { anonymous: true })).status, 200, "Désactiver, sur le premier PC");
+    assert.equal(((await (await me(two)).json()) as { anonymous: boolean }).anonymous, true);
+
+    // Cinq PC en tout : au sixième, le moins récemment vu perd son accès.
+    await ctx.db.query("update install_tokens set last_seen_at = now() - interval '1 day'");
+    const more = [await pc(), await pc(), await pc()];
+    assert.equal((await me(one)).status, 200);
+    more.push(await pc());
+    assert.deepEqual(await Promise.all([one, two, ...more].map(async (t) => (await me(t)).status)), [200, 401, 200, 200, 200, 200]);
+
+    assert.equal((await me(one, "DELETE")).status, 204);
+    assert.deepEqual(await Promise.all([one, ...more].map(async (t) => (await me(t)).status)), [401, 401, 401, 401, 401]);
   });
 
   test("compte Steam inconnu, déjà lié ailleurs, assertion refusée ou détournée", async () => {

@@ -21,7 +21,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { refreshAvatars, type AvatarFetcher } from "./avatar.js";
 import type { Db } from "./db.js";
-import { hashToken, registerInstall, restoreBan } from "./ingest.js";
+import { addPcToken, registerInstall, restoreBan } from "./ingest.js";
 
 export const STEAM_OPENID = "https://steamcommunity.com/openid/login";
 const OPENID_NS = "http://specs.openid.net/auth/2.0";
@@ -264,7 +264,7 @@ async function finishOutcome(
 
 /**
  * Interrogation par l'app. Une réponse finale n'est remise qu'UNE fois (la ligne est
- * effacée). Retrouver une installation : nouveau jeton, l'ancien ne vaut plus rien.
+ * effacée). Retrouver une installation : un jeton pour ce PC, les autres PC gardent le leur.
  */
 export async function pollSteam(db: Db, pollId: string) {
   const [row] = await db.query<{ poll_hash: string; mode: SteamMode; install_id: string | null; status: string; existing: boolean; age_ms: number }>(
@@ -278,14 +278,12 @@ export async function pollSteam(db: Db, pollId: string) {
   if (row.status === "pending") return { status: "expired" as const };
   if (row.status !== "ok" || !row.install_id) return { status: row.status as SteamOutcome };
   if (row.mode === "link" || row.mode === "avatar") return { status: "ok" as const, mode: row.mode };
-  // register / recover : l'app reçoit un jeton neuf (l'ancien, s'il existe, est révoqué).
-  const token = randomBytes(32).toString("base64url");
   const [inst] = await db.query<{ id: string; tag: string; anonymous: boolean; avatar: boolean; avatar_ready: boolean }>(
-    `update installs set token_hash = $2 where id = $1
-     returning id, tag, anonymous, not avatar_off as avatar, steam_id is not null as avatar_ready`,
-    [row.install_id, hashToken(token)],
+    "select id, tag, anonymous, not avatar_off as avatar, steam_id is not null as avatar_ready from installs where id = $1",
+    [row.install_id],
   );
   if (!inst) return { status: "not_found" as const };
+  const token = await addPcToken(db, inst.id, row.existing);
   return {
     status: "ok" as const,
     mode: row.mode,

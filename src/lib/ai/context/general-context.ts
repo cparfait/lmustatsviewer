@@ -679,7 +679,8 @@ function day(ts: number): string {
  * distinctif du nom, comparé sur ses 6 premières lettres (« Barcelone » ≈ « Barcelona »).
  */
 export function tracksInQuestion(question: string, tracks: string[]): string[] {
-  const q = ` ${norm(question).replace(/[^a-z0-9]+/g, " ")} `;
+  // « au Mans », « du Mans » : Le Mans.
+  const q = ` ${norm(question).replace(/[^a-z0-9]+/g, " ")} `.replace(/ (?:au|du) mans /g, " le mans ");
   const hit = (kw: string) => q.includes(` ${norm(kw)} `);
   const words = q.trim().split(" ");
   const out: string[] = [];

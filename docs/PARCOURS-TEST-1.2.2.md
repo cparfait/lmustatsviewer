@@ -38,7 +38,9 @@ Les phrases entre guillemets sont à dire au bouton de parole.
 **Questions**
 - [ ] « Combien d'essence ? » : la réponse compte l'énergie si elle finit avant l'essence.
 - [ ] « L'avant glisse » : une réponse appuyée sur une mesure.
-- [ ] Coach IA activé : « comment chauffer mes pneus ? », « c'est quoi un undercut ? » : une explication, sans chiffre inventé. « C'est quoi la limite de vitesse dans les stands ? » : la vraie.
+- [ ] Coach IA activé : « comment chauffer mes pneus ? », « c'est quoi l'énergie virtuelle ? » : une explication juste, sans chiffre inventé. « Comment marchent les pneus en F1 ? » : il ramène à LMU. « C'est quoi la limite de vitesse dans les stands ? » : la vraie.
+- [ ] « Je suis combien dans la communauté ? », « qui est premier de la communauté ici ? » : comparer avec la page Classements. « Je suis combien ? » donne toujours la place en course.
+- [ ] Avant de rouler, en version de dev : Configuration › Maintenance › Outils de développement › **Banc du Coach IA**, lancer les pièges avec ton modèle (8 questions, facturées sur ta clé).
 - [ ] Une phrase marmonnée exprès : s'il te fait répéter, il redit d'abord ce qu'il a entendu.
 - [ ] « Ne me parle plus des voitures arrêtées » : plus d'annonce, le reste continue. Puis « remets les voitures arrêtées ».
 - [ ] « Parle moins vite », puis « parle plus vite » : la voix change.
@@ -48,6 +50,7 @@ Les phrases entre guillemets sont à dire au bouton de parole.
 **Ordres au stand** (en piste, le menu des stands du jeu ouvert à côté ; finir chaque ligne par « oui »)
 - [ ] « Mets 30 litres », « oui, ok » : 30 au menu. Juste après « c'est noté » : « annule », « oui » : le menu revient comme avant.
 - [ ] « Mets 30 litres », « non, 35 », « oui » : 35.
+- [ ] « Mets 40 litres », « mets-en 30 », « oui » : 30. Puis « mets 40 litres », une phrase sans queue ni tête : il relit l'ordre de 40 litres.
 - [ ] « Mets 40 litres et change les pneus », « rajoute 10 litres », « oui » : 50 et les pneus.
 - [ ] « Mets 20 litres », « et change les pneus », « oui » : les deux.
 - [ ] « Mets 20 litres », « annule tout », « oui » : rien n'est écrit.

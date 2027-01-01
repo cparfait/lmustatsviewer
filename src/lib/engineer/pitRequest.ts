@@ -17,7 +17,7 @@
 
 import { HOURS, LAPS, QUANTITY } from "./enough";
 import { takesAway } from "./fuelLess";
-import { addsMore, amountFirst } from "./orderAmend";
+import { addsMore, amountFirst, carryUnit } from "./orderAmend";
 import { gallonsAsLitres, spokenLitres } from "./gallons";
 import { PIT_NL } from "./pitRequest.nl";
 import { PIT_PL } from "./pitRequest.pl";
@@ -34,7 +34,9 @@ export type FuelOrder =
   /** « Enlève 10 litres » : à retirer de ce qui est prévu (ordre en attente, sinon menu). */
   | { kind: "less"; value: number; unit: "l" | "pct" }
   /** « Rajoute 10 litres » : en plus de l'ordre qui attend (sans lui, la quantité seule). */
-  | { kind: "more"; value: number; unit: "l" | "pct" };
+  | { kind: "more"; value: number; unit: "l" | "pct" }
+  /** « La moitié suffit » : la moitié de l'ordre qui attend (jamais lu sans lui). */
+  | { kind: "half" };
 
 export type Compound = "soft" | "medium" | "hard" | "wet" | "dry";
 
@@ -172,7 +174,7 @@ const LEX: Record<string, Lex> = {
   fr: {
     notOrder:
       /(^| )(si|s il|s ils|quand|des que|lorsque|ca depend|est ce que|tu crois|tu penses|d apres toi|tu me conseilles|faudrait il|ou pas|ou non|il a|ils ont|elle a|le leader|mon equipier|au dernier arret|tout a l heure|comment|combien|pourquoi|quels?|quelles?|tiennent|tiendront|ca tient|ca passe|je bloque|ca bloque|je patine)( |$)|^\w+( \w+)? ou |(pluie|slicks?|secs|tendres|mediums?|durs|pneus|plein|essence) ou /,
-    correction: "non|pardon|euh|plutot|enfin|attends|en fait|disons",
+    correction: "non|pardon|euh|plutot|enfin|attends|en fait|disons|finalement",
     full: /(^| )(le plein|fais le plein|remplis( le reservoir)?|reservoir plein|plein d (essence|energie)|a ras bord)( |$)/,
     end: /(^| )(plein jusqu a la fin|de quoi (finir|aller au bout|terminer|tenir jusqu au bout)|ce qu il faut pour (finir|terminer)|jusqu a la fin|pour finir)( |$)/,
     none: /(^| )(pas d (essence|energie)|pas de (carburant|plein|ravitaillement|ravito)|sans (essence|carburant|energie)|0 (litre|litres|essence)|(on ne )?touche(s|z)? pas (a l essence|au carburant|a l energie|au plein)|pas la peine de (mettre|remettre|rajouter) (de l essence|du carburant))( |$)/,
@@ -221,7 +223,7 @@ const LEX: Record<string, Lex> = {
   en: {
     notOrder:
       /(^| )(if|when|whenever|depends|do you think|should i|would you|what if|or not|he has|she has|they have|the leader|my teammate|last stop)( |$)|^(how|what|why|will|do|does|are|is|can|could|which) |(wets?|slicks?|softs?|mediums?|hards?|tyres|tires|fuel) or /,
-    correction: "no|sorry|i mean|rather|actually|make it|wait",
+    correction: "no|sorry|i mean|rather|actually|make it|make that|wait",
     full: /(^| )(fill (it |her |the tank )?up|full tank|fill the tank|brim it|top it up)( |$)/,
     end: /(^| )((fuel|energy) (to|for) the (end|finish)|enough to finish|fuel to finish|to the end|to the finish)( |$)/,
     none: /(^| )(no (fuel|gas|energy|refuel(ling)?)|don t (add|put) (any )?(fuel|gas|energy)|zero fuel|skip (the )?fuel|don t touch the (fuel|gas|energy)|leave the fuel)( |$)/,
@@ -319,7 +321,7 @@ const LEX: Record<string, Lex> = {
   de: {
     notOrder:
       /(^| )(wenn|falls|kommt drauf an|meinst du|sollte ich|oder nicht|er hat|sie hat|der fuhrende|mein teamkollege|wie|was|warum|wieviel|wie viel|halten|reicht)( |$)| oder /,
-    correction: "nein|sorry|besser|ich meine|eher|warte",
+    correction: "nein|sorry|besser|ich meine|eher|warte|lieber|doch|eigentlich",
     full: /(^| )(volltanken|voll tanken|tank voll|voller tank|auffullen|mach voll)( |$)/,
     end: /(^| )((sprit|benzin|energie) bis (zum )?(ende|schluss)|bis ins ziel|bis zum ende)( |$)/,
     none: /(^| )(kein (sprit|benzin|kraftstoff)|keine energie|nicht tanken|ohne (sprit|benzin))( |$)/,
@@ -959,7 +961,7 @@ export function parsePitOrder(heard: string, lang: string): PitOrder | null {
   const rest = withoutLasting(heard, lang);
   if (rest != null) return parsePitOrder(rest, lang);
   const L = lexOf(lang);
-  const rawNorm = amountFirst(heard);
+  const rawNorm = carryUnit(amountFirst(heard), lang);
   // « 10 gallons » se lit comme « 10 litres », converti à la fin.
   const said = polite(gallonsAsLitres(rawNorm, lang));
   const normIn = slavicOf(lang)?.prep(said) ?? said;
@@ -1011,7 +1013,7 @@ export function parsePitOrder(heard: string, lang: string): PitOrder | null {
   if (laps && lapsV != null && lapsV > 0 && fuelWord) push(laps.index, { kind: "laps", value: lapsV });
   if (fuelHits.length) {
     // À position égale, le plus précis d'abord (« plein jusqu'à la fin » = fin).
-    const rank: Record<FuelOrder["kind"], number> = { end: 5, laps: 4, litres: 3, pct: 3, less: 3, more: 3, none: 2, full: 1 };
+    const rank: Record<FuelOrder["kind"], number> = { end: 5, laps: 4, litres: 3, pct: 3, less: 3, more: 3, half: 3, none: 2, full: 1 };
     fuelHits.sort((a, b) => a.at - b.at || rank[a.o.kind] - rank[b.o.kind]);
     order.fuel = fuelHits[fuelHits.length - 1].o;
   }

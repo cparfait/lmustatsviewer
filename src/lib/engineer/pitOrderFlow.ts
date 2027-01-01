@@ -78,8 +78,15 @@ export function openPitOrder(changes: PitChange[], lap: number, notes?: string):
   logOrder(`ordre relu, attend le oui (tour ${lap})`, changes);
   engineer.pitOrders.open({ changes, lap, at: orderClockS() });
   pending = changes;
+  pendingNotes = notes;
   publishPitOrder("pending", changes, "voice", notes);
   expectAnswer();
+}
+
+/** L'ordre relu qui attend encore son « oui » (délai non dépassé), ou `null`. */
+export function waitingPitOrder(): { changes: PitChange[]; notes?: string } | null {
+  const changes = engineer.pitOrders.peek(orderClockS());
+  return changes.length ? { changes, notes: pendingNotes } : null;
 }
 
 /** L'ordre en attente est abandonné sans réponse du pilote (un ordre plus récent le remplace). */
@@ -91,6 +98,8 @@ export function dropPitOrder(why: string): void {
 
 /** Réglages de l'ordre en attente (pour les publier s'il est refusé ou périmé). */
 let pending: PitChange[] = [];
+/** Remarques dites avec lui (autonomie, arrêt de plus), pour la tablette. */
+let pendingNotes: string | undefined;
 
 /** Fin du dernier ordre écrit dans le menu du jeu (s, `orderClockS`). */
 let writtenAt = -Infinity;

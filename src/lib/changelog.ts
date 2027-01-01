@@ -168,12 +168,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "“Two more laps and I box”, “the front slides”: understood. “How do I warm my tyres?”: the AI explains. Misheard, he repeats what he got. Missed questions: a list, sent only if you want.",
-              fr: "« Encore 2 tours et je box », « l'avant glisse » : compris. « Comment chauffer mes pneus ? » : l'IA explique. Mal entendu, il te le redit. Questions ratées : une liste, envoyée si tu veux.",
-              es: "«Dos vueltas más y entro», «desliza de delante»: entendido. «¿Cómo caliento los neumáticos?»: la IA explica. Si oye mal, repite lo que entendió. Preguntas falladas: una lista, la envías si quieres.",
-              de: "„Noch zwei Runden, dann Box“, „vorne rutscht es“: verstanden. „Wie wärme ich die Reifen auf?“: Die KI erklärt. Falsch gehört? Er sagt, was ankam. Verpasste Fragen: Liste, Senden freiwillig.",
-              it: "«Ancora due giri e rientro», «scivola davanti»: capito. «Come scaldo le gomme?»: l'IA spiega. Se sente male, ripete cosa ha capito. Domande mancate: una lista, da inviare se vuoi.",
-              pt: "“Mais duas voltas e eu paro”, “a frente escorrega”: entendido. “Como aqueço os pneus?”: a IA explica. Se ouviu mal, repete o que entendeu. Perguntas perdidas: uma lista, envie se quiser.",
+              en: "“Two more laps and I box”, “where am I in the community?”: understood. “How do I warm my tyres?”: the AI explains. Misheard, he repeats what he got. Missed questions: a list, sent if you want.",
+              fr: "« Encore 2 tours et je box », « je suis combien dans la communauté ? » : compris. « Comment chauffer mes pneus ? » : l'IA explique. Mal entendu, il te le redit. Questions ratées : envoyées si tu veux.",
+              es: "«Dos vueltas más y entro», «¿qué puesto tengo en la comunidad?»: entendido. «¿Cómo caliento los neumáticos?»: la IA explica. Si oye mal, repite lo que entendió. Preguntas falladas: las envías tú.",
+              de: "„Noch zwei Runden, dann Box“, „wo stehe ich in der Community?“: verstanden. „Wie wärme ich die Reifen auf?“: Die KI erklärt. Falsch gehört? Er sagt, was ankam. Verpasste Fragen: Liste.",
+              it: "«Ancora due giri e rientro», «che posizione ho nella community?»: capito. «Come scaldo le gomme?»: l'IA spiega. Se sente male, ripete cosa ha capito. Domande mancate: una lista, la invii tu.",
+              pt: "“Mais duas voltas e eu paro”, “qual minha posição na comunidade?”: entendido. “Como aqueço os pneus?”: a IA explica. Se ouviu mal, repete o que entendeu. Perguntas perdidas: uma lista.",
             },
           },
           {
@@ -261,12 +261,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "Pit orders: “yes, ok” confirms, “cancel” right after takes the order back, “no, 35” corrects the amount, “fix everything” is understood. “Will the rain last?” is a question, not an order.",
-              fr: "Ordres au stand : « oui, ok » valide, « annule » juste après reprend l'ordre, « non, 35 » corrige la quantité, « répare tout » est compris. « La pluie va durer ? » est une question, pas un ordre.",
-              es: "Órdenes en boxes: «sí, vale» confirma, «cancela» justo después retira la orden, «no, 35» corrige la cantidad, «repara todo» se entiende. «¿Va a durar la lluvia?» es una pregunta, no una orden.",
-              de: "Boxenbefehle: „ja, ok“ bestätigt, „abbrechen“ direkt danach nimmt den Befehl zurück, „nein, 35“ korrigiert die Menge, „alles reparieren“ wird verstanden. „Hält der Regen an?“ ist eine Frage.",
-              it: "Ordini ai box: «sì, ok» conferma, «annulla» subito dopo ritira l'ordine, «no, 35» corregge la quantità, «ripara tutto» è capito. «La pioggia dura?» è una domanda, non un ordine.",
-              pt: "Ordens no box: «sim, ok» confirma, «cancela» logo depois desfaz a ordem, «não, 35» corrige a quantidade, «conserta tudo» é entendido. «A chuva vai durar?» é uma pergunta, não uma ordem.",
+              en: "Pit orders: “yes, ok” confirms, “cancel” takes the order back, “no, 35” or “put 30” corrects it, “fix everything” is understood. Misheard: order read back first. “Will the rain last?” is a question.",
+              fr: "Ordres au stand : « oui, ok » valide, « annule » reprend l'ordre, « non, 35 » ou « mets-en 30 » le corrige, « répare tout » compris. Mal entendu : ordre relu. « La pluie va durer ? » est une question.",
+              es: "Órdenes en boxes: «sí, vale» confirma, «cancela» la retira, «no, 35» o «ponme 30» la corrige, «repara todo» se entiende. Si no te entiende, la relee. «¿Va a durar la lluvia?» es una pregunta.",
+              de: "Boxenbefehle: „ja, ok“ bestätigt, „abbrechen“ nimmt zurück, „nein, 35“ oder „mach 30“ korrigiert, „alles reparieren“ klappt. Unklar: Befehl nochmal gelesen. „Hält der Regen an?“ ist eine Frage.",
+              it: "Ordini ai box: «sì, ok» conferma, «annulla» ritira l'ordine, «no, 35» o «mettine 30» lo corregge, «ripara tutto» è capito. Se non capisce, lo rilegge. «La pioggia dura?» è una domanda.",
+              pt: "Ordens no box: «sim, ok» confirma, «cancela» desfaz a ordem, «não, 35» ou «coloca 30» corrige, «conserta tudo» é entendido. Se não entender, ele relê. «A chuva vai durar?» é uma pergunta.",
             },
           },
           {

@@ -265,6 +265,8 @@ utilisateurs voient la mise à jour au prochain lancement. Rien à héberger à 
     `braking-guide-data.ts` à l'aveugle) ;
   - **awesome-free-llm-apis** : fournisseurs retirés ou ajoutés, et modèles de repli de
     `providers/free.ts` encore au catalogue (`npm run ai:bench` ; OVHcloud et LLM7 ne sont plus proposés, D-126).
+- [ ] **Réponses de l'IA vocale** : si `src/lib/ai/` a changé, `npm run ai:bench -- ollama gemma4:e4b` (gratuit, Ollama sur le PC).
+  Il pose les questions de référence et les pièges (énergie virtuelle, ABS en LMP2, DRS, pneus intermédiaires, F1, MotoGP). Lire les réponses, pas seulement le total.
 - [ ] **IA payantes revues** (demande de Cris, 2026-12-30 : elles évoluent vite, à **chaque** mise à jour) :
   `npm run ai:bench -- paid` (sans clé, gratuit). Puis, avec les pages officielles des éditeurs :
   - **modèle retiré ou bientôt retiré** : le remplacer dans `fallbackModels` (`providers/`), et dans

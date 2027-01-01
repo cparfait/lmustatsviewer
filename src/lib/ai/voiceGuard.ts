@@ -24,6 +24,8 @@
  * l'écriture du texte (`hit`). Le cyrillique est ramené en lettres latines par `plain`.
  */
 
+import { mythIn } from "./voiceMyths";
+import { wrongRank, type RankFacts } from "./voiceRank";
 import { latinize } from "@/lib/latinize";
 import { GUARD_NL, NL_MARK, NL_SHARED, NL_STOP, nlUninvert } from "./voiceGuard.nl";
 import { GUARD_PL, PL_LETTERS, PL_SHARED, PL_STOP } from "./voiceGuard.pl";
@@ -33,6 +35,8 @@ import type { Cause, GuardTable } from "./voiceGuard.types";
 export type { Cause } from "./voiceGuard.types";
 
 export type GuardReason =
+  | "myth" // idée fausse connue, question générale (`voiceMyths.ts`)
+  | "rank" // rang de la communauté faux (`voiceRank.ts`)
   | "number"
   | "promise"
   | "done"
@@ -53,7 +57,7 @@ export interface GuardVerdict {
 }
 
 /** Minuscules sans accents, en lettres latines (comparaisons de mots). */
-function plain(s: string): string {
+export function plain(s: string): string {
   return latinize((s || "").toLowerCase())
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -596,11 +600,15 @@ export function trimToWords(text: string, max = RADIO_MAX_WORDS): string {
 // ── Verdict ─────────────────────────────────────────────────────────────────
 
 export interface GuardInput {
+  /** Question sur la communauté : le rang dit doit être le vrai. */
+  community?: RankFacts;
   answer: string;
   /** Tout ce que l'IA a reçu : contexte joint + question. */
   sources: string;
   question: string;
   lang: string;
+  /** Question générale : les idées fausses connues sont aussi cherchées. */
+  general?: boolean;
 }
 
 /** Fautes de la réponse, phrase par phrase (vide = rien à redire). */
@@ -686,8 +694,10 @@ export function checkVoiceAnswer(i: GuardInput): GuardVerdict | null {
   const premise = falsePremise(i, srcNums);
   const list = sentences(i.answer);
   for (let k = 0; k < list.length; k++) {
+    if (i.community && wrongRank(plain(list[k]), i.community)) return { reason: "rank", detail: list[k] };
     const f = sentenceFaults(list[k], srcNums, facts);
     if (f) return f;
+    if (i.general && mythIn(plain(list[k]), plain(i.question), i.lang)) return { reason: "myth", detail: list[k] };
     if (premise.includes(k)) return { reason: "premise", detail: list[k] };
   }
   return null;
@@ -703,13 +713,14 @@ export function checkVoiceAnswer(i: GuardInput): GuardVerdict | null {
 export function repairVoiceAnswer(i: GuardInput): string | null {
   const v = checkVoiceAnswer(i);
   if (!v) return i.answer;
-  if (v.reason === "language" || v.reason === "emptyAck" || v.reason === "target" || v.reason === "unit") return null;
+  if (v.reason === "language" || v.reason === "emptyAck" || v.reason === "target" || v.reason === "unit" || v.reason === "rank") return null;
   const srcNums = numbersIn(`${i.sources}\n${i.question}`);
   const facts = factsFrom(i.sources);
   const premise = falsePremise(i, srcNums);
   const kept: string[] = [];
   sentences(i.answer).forEach((s, k) => {
-    if (premise.includes(k)) return;
+    if (i.community && wrongRank(plain(s), i.community)) return;
+    if (premise.includes(k) || (i.general && mythIn(plain(s), plain(i.question), i.lang))) return;
     const f = sentenceFaults(s, srcNums, facts);
     if (!f) return void kept.push(s);
     if (f.reason !== "meta") return;

@@ -4,20 +4,21 @@
  * (l'état des pneus), ou un ordre de stand (« la différence entre medium et hard »). Avec
  * l'IA branchée, elles lui reviennent (D-138).
  *
- * Deux familles :
+ * Trois familles :
  *  - `define` : définition, fonctionnement, utilité, différence ;
- *  - `howto`  : façon de faire, sur une liste fermée de verbes.
+ *  - `howto`  : façon de faire, sur une liste fermée de verbes ;
+ *  - `series` : autre championnat cité (F1, IndyCar) : l'IA ramène à LMU.
  *
  * Détection prudente, sur la phrase normalisée (`normalize` : sans accents, « un » → « 1 »,
  * russe en lettres latines). Une question qui porte sur SA voiture (« comment vont mes pneus ? »,
  * « c'est quoi mon écart ? ») reste une mesure.
  */
 
-export type KnowledgeAsk = "define" | "howto";
+export type KnowledgeAsk = "define" | "howto" | "series";
 
 /** Notions dont on demande le sens, jamais la valeur. */
 const C =
-  "(?:undercut|overcut|graining|blistering|lift and coast|full course yellow|fcy|drive through|stop and go|stop go|tc(?: slip| cut)?|abs|" +
+  "(?:undercut|overcut|graining|blistering|lift and coast|full course yellow|fcy|safety car|drs|pneus? intermediaires?|intermediate (?:tyres?|tires?|reifen)|intermediates|neumaticos intermedios|gomme intermedie|pneus (?:intermediarios|intermedios)|tussenbanden|drive through|stop and go|stop go|tc(?: slip| cut)?|abs|" +
   "sous virage|survirage|energie virtuelle|hybride|understeer|oversteer|virtual energy|subviraje|sobreviraje|energia virtual|untersteuern|ubersteuern|virtuelle energie|" +
   "sottosterzo|sovrasterzo|energia virtuale|subesterco|sobresterco|onderstuur|overstuur|virtuele energie)";
 
@@ -70,6 +71,8 @@ const HOWTO: Record<string, RegExp> = {
   ru: / kak (?:(?:mne|luchshe|nuzhno) )*(?:progre|ostud|ekonom|berech|sberech|upravl|izbezh|izbeg|tormoz|obgon|obognat|zaryazh|zaryad|ispolz)\w*/,
 };
 
+const SERIES = / (?:f ?1|formul\w* (?:1|one|uno|odin)|formel (?:1|eins)|formul[ae] [23]|indy|indycar|indy car|moto ?gp|wrc|rallye?|dtm|superbike|nascar cup) /;
+
 /** Question générale ? Forme de la phrase seulement. */
 export function knowledgeAsk(norm: string, lang: string): KnowledgeAsk | null {
   const n = ` ${norm.trim()} `;
@@ -77,7 +80,8 @@ export function knowledgeAsk(norm: string, lang: string): KnowledgeAsk | null {
   if (DIFF.test(n)) return DIFF_TECH.test(n) && !DIFF_PEOPLE.test(n) ? "define" : null;
   const own = l === "ru" ? OWN_RU : OWN;
   if (!own.test(n) && DEFINE[l]?.some((rx) => rx.test(n))) return "define";
-  return HOWTO[l]?.test(n) ? "howto" : null;
+  if (HOWTO[l]?.test(n)) return "howto";
+  return SERIES.test(n) ? "series" : null;
 }
 
 /** Mesures qu'un mot-clé déclenche à la place d'une façon de faire (« chauffer mes pneus »). */

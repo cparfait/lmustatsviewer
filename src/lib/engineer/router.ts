@@ -1338,6 +1338,9 @@ function unlessNegated(cmd: PitCmd, re: RegExp, norm: string, lang: string): Pit
   return /^pit(Tyres|Wet|Dry)/.test(cmd) ? "pitTyresNone" : null;
 }
 
+/** « 40 литров, (нет) лучше 50 » : « лучше » reprend une quantité, il ne demande pas un conseil (D-140). */
+const RATHER_RU = / luchshe (?=\d)/;
+
 /** Commande du menu des stands dite à la voix, ou null. */
 export function parsePitCommand(said: string, lang: string): PitCmd | null {
   // Gallons lus comme des litres ; la quantité est convertie à l'exécution, sur la phrase dite.
@@ -1346,7 +1349,7 @@ export function parsePitCommand(said: string, lang: string): PitCmd | null {
   const slavic = OWN[lng(lang)];
   // « Ik kom over 3 ronden binnen » : la mention du tour passait pour un constat.
   const judged = announcesLaterStop(norm, lang) ? withoutLapMention(norm) : norm;
-  if (rx.asking.test(` ${judged} `)) {
+  if (rx.asking.test(` ${/\d.* luchshe \d/.test(judged) ? judged.replace(RATHER_RU, " ") : judged} `)) {
     // « Какой план на пит-стоп ? » : relire le plan reste permis, jamais le changer.
     return slavic?.pit.some(([cmd, re]) => cmd === "pitPlan" && re.test(norm)) ? "pitPlan" : null;
   }

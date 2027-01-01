@@ -1,6 +1,6 @@
 // Questions de référence du coach vocal, posées à un vrai modèle (audit 2026-12-22, A-11).
 // À lancer avant chaque version sur les principaux modèles. Appels facturés par le fournisseur
-// (21 questions courtes, 7 par langue).
+// (51 questions courtes, 17 par langue).
 // Usage : AI_BENCH_KEY=… npm run ai:bench -- <fournisseur> <modèle> [fr|en|es]
 //         npm run ai:bench -- free [google groq…]   (offres gratuites, clés demandées en saisie masquée)
 //         npm run ai:bench -- limits [groq cohere…]   (quotas gratuits et tokens par demande)

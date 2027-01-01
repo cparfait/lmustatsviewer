@@ -18,7 +18,7 @@ import { AiAnswer } from "@/components/AiAnswer";
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { ninaSpeaks, setVoicePersona, useVoicePersona } from "@/lib/voicePersona";
 import { Segmented } from "@/components/ui/segmented";
-import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, Fragment } from "react";
+import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, Fragment, lazy, Suspense } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { LanguageSelect } from "@/components/LanguageSelect";
@@ -180,6 +180,9 @@ import {
 import { VoiceCoachConfig } from "@/components/VoiceCoachConfig";
 import { CommunitySettings } from "@/components/CommunitySettings";
 import { TITLE_PANEL } from "@/lib/titles";
+
+/** Banc du Coach IA : version de dev seulement, absent du paquet publié. */
+const AiCoachBench = import.meta.env.DEV ? lazy(() => import("@/components/AiCoachBench").then((m) => ({ default: m.AiCoachBench }))) : null;
 
 /** Clé effective d'un fournisseur : propre au custom, sinon créneau global. */
 function aiEffectiveKey(id: string): string {
@@ -2896,6 +2899,11 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                 {/* Outils réservés au développement (banc de rejeu de l'ingénieur) : version de dev seulement. */}
                 {import.meta.env.DEV && (
                   <CollapsibleSection id="devTools" title={t("config.devTools")} desc={t("config.devToolsDesc")}>
+                    {AiCoachBench && (
+                      <Suspense fallback={null}>
+                        <AiCoachBench />
+                      </Suspense>
+                    )}
                     <ReplayBenchPanel />
                     <VoiceUpdateSim />
                   </CollapsibleSection>

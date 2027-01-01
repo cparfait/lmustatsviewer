@@ -123,7 +123,9 @@ const BASE_CARDS: EngineeringCard[] = [
   {
     id: "cold_tyres_outlap",
     confidence: "high",
-    keywords: ["pneus froids", "tour de sortie", "out lap", "cold tyres", "cold tires", "neumaticos frios", "vuelta de salida", "kalte reifen", "outlap", "gomme fredde", "giro di uscita", "pneus frios", "pneu frio", "volta de saida"],
+    keywords: ["pneus froids", "tour de sortie", "out lap", "cold tyres", "cold tires", "neumaticos frios", "vuelta de salida", "kalte reifen", "outlap", "gomme fredde", "giro di uscita", "pneus frios", "pneu frio", "volta de saida",
+      "chauffer mes pneus", "chauffer les pneus", "chauffer les gommes", "warm up my tyres", "warm up the tyres", "warm my tyres", "warm the tyres", "warm up my tires", "warm my tires", "heat my tyres", "heat the tyres",
+      "caliento los neumaticos", "calentar los neumaticos", "calentar las gomas", "warme ich die reifen", "reifen aufwarmen", "reifen warm", "scaldo le gomme", "scaldare le gomme", "aqueco os pneus", "aquecer os pneus", "aquecer pneus"],
     radio: {
       fr: "Pneus froids : sois doux les deux premiers tours, évite les vibreurs et les gros coups de gaz, et freine un peu plus tôt, les freins sont froids aussi.",
       en: "Cold tyres: be gentle for the first two laps, avoid kerbs and big throttle stabs, and brake a bit earlier, the brakes are cold too.",

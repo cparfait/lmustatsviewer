@@ -1163,7 +1163,29 @@ function planMore(order: Extract<NonNullable<PitOrder["fuel"]>, { kind: "more" }
   planFuel({ kind: "litres", value: added + more }, menu, ctx, out);
 }
 
+/**
+ * « La moitié suffit » : la moitié de ce que règle l'ordre en attente (D-140). Énergie : la
+ * moitié du niveau visé. Essence : la moitié des litres à mettre, pas de ce qui reste à bord.
+ */
+function planHalf(menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan): void {
+  const ve = energyItem(menu);
+  const item = ve ?? items(menu, /^fuel:?$/i)[0];
+  const index = ctx.pending?.find((c) => c.name === item?.name)?.index;
+  if (!item || index == null) {
+    out.notes.push({ key: "live.pitCmdNoData" });
+    return;
+  }
+  if (ve) {
+    const level = energyOptions(ve).find((o) => o.index === index)?.frac ?? 0;
+    return planFuel({ kind: "pct", value: Math.round(level * 50) }, menu, ctx, out);
+  }
+  const v = numericOptions(item).find((o) => o.index === index)?.v ?? 0;
+  const added = item.options.some((o) => /^\s*\+/.test(o)) ? v : Math.max(0, v - (ctx.fuelAtBox ?? ctx.fuelNow ?? 0));
+  planFuel({ kind: "litres", value: Math.round(added / 2) }, menu, ctx, out);
+}
+
 function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan): void {
+  if (order.kind === "half") return planHalf(menu, ctx, out);
   if (order.kind === "less") return planLess(order, menu, ctx, out);
   if (order.kind === "more") return planMore(order, menu, ctx, out);
   const ve = energyItem(menu);

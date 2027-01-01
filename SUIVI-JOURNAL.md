@@ -3,6 +3,61 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (ordre d'essence corrigé) — « Mets-en 30 » compris, l'ordre relu avant le « oui » (D-140)
+
+- 📋 Cris : « Corrige l'essence ».
+- ✅ **Le « oui » n'écrit plus l'ancienne quantité** : phrase pas comprise pendant qu'un ordre attend, l'ingénieur relit l'ordre avec sa réponse. Avec ou sans IA, IA en panne comprise. Dix textes de langue, trois variantes.
+- ✅ **Compris, neuf langues** : « mets-en 30 », « finalement 30 », « la moitié suffit », « 40 Liter, nein lieber 50 », « enlève 10 litres et mets 25 à la place ». Les pneus de l'ordre sont gardés.
+- ✅ **Plus de « tu veux dire : météo ? »** pendant qu'un ordre attend : le « oui » validait l'essence.
+- ✅ **Tests** : `npm test` 43 768 réussis, 0 échec (nouvelle suite `orderFix.suite.ts`) ; typage et règles de code sans erreur. `test:regressions` : 91 290 questions, aucune réponse changée ; les quatre écarts listés sont ceux de D-139.
+- ⚠️ **Reste** : « mets 40 litres et donne-moi l'écart devant » oublie encore l'écart sans le dire.
+- ⏳ Rien essayé en jeu ni au micro : une ligne ajoutée au parcours, séance 1.
+
+**Prochaine étape** : Cris roule avec le parcours (`docs/PARCOURS-TEST-1.2.2.md`).
+
+### 2027-01-01 (communauté à la radio) — « Je suis combien dans la communauté ? » répond enfin (D-139)
+
+- 📋 Cris : « on doit pouvoir poser des questions sur la communauté ».
+- ℹ️ **Cause** : le Coach écrit avait le classement, la radio non. La question donnait la place en course.
+- ✅ **Réponses exactes de l'app**, avec ou sans IA, neuf langues : rang, meilleur temps, premier, voiture la plus rapide, nombre de pilotes, secteur perdu. Autre circuit ou autre classe : il suffit de les citer.
+- ✅ **Questions ouvertes** à l'IA, avec le classement seul. Un rang faux ou écrit en lettres est remplacé par le vrai (`voiceRank.ts`).
+- ✅ **Essayé sur le vrai classement** (Monza GT3, 181 pilotes) avec `gemma4:e4b`. Au premier essai il annonçait 1:38.9 au lieu de 1:47.8, et un pilote à la place d'une voiture : d'où les réponses de l'app.
+- ✅ « au Mans », « du Mans » reconnus comme Le Mans, pour le Coach écrit aussi.
+- ⚠️ **Secteur aberrant dans la base** : Monza GT3, S1 de 27,055 s (les autres font 35 s). Le Coach écrit en tire un « tour idéal » de 1:38.9. Pas corrigé.
+- ✅ **Tests** : `npm test` 43 649 réussis, 0 échec ; typage et règles de code sans erreur. `test:regressions` : 91 290 questions, aucune réponse changée. Banc `gemma4:e4b` : 47 sur 51, dont 5 sur 6 pour la communauté (un écart inventé en anglais, retiré par le contrôle).
+- ℹ️ **Ancien test modifié** : `radio.suite`, plafonds de la voix préparée (1 330 morceaux, 29 650 caractères, +5 et +300). `test:regressions` liste ces quatre écarts, voulus.
+- ⏳ Rien essayé en jeu ni au micro : une ligne ajoutée au parcours, séance 1.
+
+**Prochaine étape** : Cris roule avec le parcours (`docs/PARCOURS-TEST-1.2.2.md`).
+
+### 2027-01-01 (ingénieur, phrases d'essai) — Corrections d'ordre au stand à revoir, rien de modifié
+
+- 📋 Cris : une étude de fonctionnement, bilan gardé hors du dépôt. Aucun code touché.
+- ✅ **Une quarantaine d'échanges rejoués** (fr, en, de) dans le faux jeu des tests, IA coupée. « Non plutôt 50 », « plutôt 30 », une question avant le « oui » : bons.
+- ⚠️ **Ordre corrigé mais pas compris** : « mets 40 litres », puis « mets-en 30 » ou « la moitié suffit » : « pas compris », et le « oui » suivant écrit 40.
+- ⚠️ **Question perdue** : « mets 40 litres et donne-moi l'écart devant » ne répond pas à l'écart et ne le dit pas.
+- ⚠️ **Pas compris sans IA** : « pourquoi je suis parti en tête-à-queue », « surtout ne change rien aux pneus » (donne l'usure), « mes secteurs à chaque tour ».
+- ℹ️ Numéro de course lu après « # » dans le nom de la voiture (`engineer/text.ts`) : absent si le nom n'en a pas. Le classement du jeu a un champ `carNumber`, à essayer en secours.
+- ⏳ `npm test` pas lancé (aucun code changé). Rien essayé en jeu.
+
+**Prochaine étape** : corriger l'ordre mal compris si Cris est d'accord ; sinon le parcours (`docs/PARCOURS-TEST-1.2.2.md`).
+
+### 2027-01-01 (IA cadrée sur LMU) — Fiches vérifiées, idées fausses retirées, questions pièges (D-138)
+
+- 📋 Cris : cadrer les questions générales sur LMU, éviter le mauvais conseil sur la pression, « cadrer les biais et hallucinations ». Questions de base libres, le reste selon les règles des catégories (« hypercar, lmp2, 3, nascar et lmgt3 »), rien sur la F1 ou l'IndyCar, « mais il y a sûrement autre chose ».
+- ℹ️ **Cause** : la fiche de réglage interdisait déjà de dire que la pression chauffe le pneu, mais elle ne servait qu'à l'analyse des réglages. Sans fiche, le modèle comble le trou.
+- ✅ **Fiches jointes** aux questions générales : lexique LMU, effet des réglages, catégories (GTE et Camaro « NASCAR » comprises), classe conduite. La fiche « pneus froids » répond à « comment chauffer mes pneus ? ».
+- ✅ **LMU et l'endurance, rien d'autre** : la consigne dit ce qui est permis (WEC, ELMS, IMSA), pas une liste d'interdits.
+- ✅ **Filet dans le code** (`voiceMyths.ts`) : pression pour chauffer, DRS, pneus intermédiaires, autre championnat. La phrase part, la fiche de l'app la remplace s'il ne reste rien.
+- ✅ **Huit questions pièges** au banc des IA, et une étape dans `RELEASE.md` §A.6.
+- ✅ **Banc du Coach IA** (Cris : « un module de test du coach ia uniquement dispo en dev ») : Configuration › Maintenance › Outils de développement. Question libre dans la vraie chaîne de la voix, en silence (qui répond, réponse brute, contrôle, données envoyées), et les 15 questions de référence, avec le modèle réglé ou un modèle Ollama. Modèle payant : confirmation avant de lancer. Chargé en dev seulement, absent du paquet publié (vérifié).
+- ✅ **Essayé sur `gemma4:e4b`** : 15 questions par langue : français 15, anglais 13, espagnol 13. Ratées : « pas de pluie dans les données », l'ABS absent de la LMP2 pas dit (anglais), « vamos a slicks » sur le mouillé, et une bonne réponse sur les pneus intermédiaires comptée fausse (corrigé au banc).
+- ⚠️ Vu en espagnol, sans y toucher, hors questions générales : « ¿Cuánta pastilla de freno queda? » répond 90 %, sans doute la gomme d'un pneu. Le contrôle ne le voit pas, le chiffre existe ailleurs.
+- ✅ **Tests** : `npm test` 43 469 réussis, 0 échec ; typage et règles de code sans erreur ; `test:regressions` : 91 290 questions, aucune réponse changée.
+- ⏳ Pas essayé avec Claude Haiku, celui de Cris (facturé sur sa clé), ni en jeu.
+
+**Prochaine étape** : Cris roule avec le parcours (`docs/PARCOURS-TEST-1.2.2.md`).
+
 ### 2027-01-01 (IA à la radio) — Questions générales, limite des stands, dictée redite (D-138)
 
 - 📋 Cris : « j'ai posé une question quand j'avais l'IA et elle ne comprend pas », « j'ai l'impression que l'IA ne répond qu'à des choses bien définies », puis « Fais les trois ».

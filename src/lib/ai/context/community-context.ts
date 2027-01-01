@@ -229,6 +229,9 @@ export interface CommunityRefData {
   text: string;
   pos: CommunityPosition;
   step: NextStep | null;
+  /** Lignes reçues du classement, et repère du pilote (sa ligne). */
+  rows: Row[];
+  ownTag: string | null;
 }
 
 /** Comme `communityReferenceFor`, avec les chiffres ; null si indisponible. */
@@ -271,5 +274,5 @@ export async function communityReferenceData(args: CommunityRefArgs): Promise<Co
     wet: args.wet,
   });
   const own = rows.filter((r) => !ownTag || r.driver.tag !== ownTag);
-  return { text, pos, step: nextStepOf(best, sectors, own) };
+  return { text, pos, step: nextStepOf(best, sectors, own), rows, ownTag };
 }

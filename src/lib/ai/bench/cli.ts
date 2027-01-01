@@ -12,7 +12,7 @@ import type { AIProvider } from "../types";
 import { benchFree } from "./free";
 import { benchLimits, benchLong } from "./limits";
 import { benchPaid } from "./paid";
-import { BENCH_CASES, BENCH_LANGS, benchContext, judge, type BenchCase, type BenchLang } from "./reference";
+import { BENCH_CASES, BENCH_LANGS, benchBrief, benchContext, judge, type BenchCase, type BenchLang } from "./reference";
 
 const PARALLEL = 3;
 const TIMEOUT_MS = 60_000;
@@ -21,7 +21,7 @@ async function ask(provider: AIProvider, model: string, key: string, c: BenchCas
   let body: unknown = provider.buildBody(
     [
       { role: "system", content: radioSystemPrompt(lang) },
-      { role: "user", content: voiceUserMessage({ question: c.ask[lang], contextText: context, lang, radio: true }) },
+      { role: "user", content: voiceUserMessage({ question: c.ask[lang], contextText: context, lang, radio: true, brief: benchBrief(c) }) },
     ],
     model,
     160,
@@ -61,7 +61,7 @@ async function main(): Promise<number> {
     return 2;
   }
   const langs = BENCH_LANGS.filter((l) => !only || l === only);
-  const jobs = BENCH_CASES.flatMap((c) => langs.map((lang) => ({ c, lang, context: benchContext(c) })));
+  const jobs = BENCH_CASES.flatMap((c) => langs.map((lang) => ({ c, lang, context: benchContext(c, lang) })));
   let bad = 0;
   let failed = 0;
   const worker = async () => {

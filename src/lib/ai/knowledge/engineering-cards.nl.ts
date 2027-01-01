@@ -35,7 +35,7 @@ export const NL_CARDS: Record<string, NlCard> = {
     radio: "Om te sparen: ga aan het eind van lange rechte stukken iets voor je rempunt van het gas en schakel eerder op. Houd je snelheid in de bochten vast.",
   },
   cold_tyres_outlap: {
-    keywords: ["koude banden", "banden koud", "banden zijn koud", "banden zijn nog koud", "banden nog koud", "banden zijn te koud", "banden te koud", "banden opwarmen", "uitrijronde", "opwarmronde"],
+    keywords: ["koude banden", "banden koud", "banden zijn koud", "banden zijn nog koud", "banden nog koud", "banden zijn te koud", "banden te koud", "banden opwarmen", "warm ik mijn banden", "warm ik de banden", "uitrijronde", "opwarmronde"],
     radio: "Koude banden: rijd de eerste twee ronden rustig, mijd kerbs en grote stoten gas, en rem iets eerder, want je remmen zijn ook koud.",
   },
   traffic_multiclass: {

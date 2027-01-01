@@ -111,11 +111,26 @@ export function questionBrief(kind: QuestionKind): string {
   return BRIEF[kind];
 }
 
-/** Question générale (`knowledgeAsk.ts`) : les connaissances du modèle, sans chiffre (D-138). */
+/**
+ * Question générale (`knowledgeAsk.ts`) : les connaissances du modèle, sans chiffre, et pour
+ * LMU seulement : ni Formule 1, ni autre jeu (D-138).
+ */
 export const KNOWLEDGE_BRIEF =
-  "Topic: general question. Answer it from your racing knowledge, in plain spoken words: what it is, or how it is done. Never open with yes or no. " +
+  "Topic: general question, about Le Mans Ultimate (LMU) only: its endurance cars, tyres, race rules, pit stops, garage and steering wheel settings. " +
+  "In plain spoken words: what it is, or how it is done. Never open with yes or no. " +
+  "A basic racing question (what understeer is, how to brake, what a stint is): answer it directly from common racing knowledge. " +
+  "Anything more specific (rules, what a category has or not, settings): rely on the attached notes, which are checked: glossary, categories (Hypercar, LMP2, LMP3, LMGT3, GTE, the NASCAR Camaro), setting effects, engineering notes. Never contradict them. " +
+  "Not in the notes and not certain: say in a few words that you are not sure for LMU, never guess. " +
+  "Scope: LMU and the endurance racing it simulates (WEC, ELMS, IMSA, the 24 Hours of Le Mans), nothing else. Any other championship (Formula 1, IndyCar, MotoGP, rally, NASCAR Cup or any other), sport or game is out, even as a comparison: if the question is about one, say in one sentence that you only deal with LMU. " +
+  "Equipment or rules known only from elsewhere (DRS, push-to-pass, intermediate tyres) do not exist here. " +
   "State it as general advice, never as something you measured or saw on this car. Do not say you lack the data. " +
-  "No figure at all unless it is in the attached data. If you are not sure how LMU handles it, say so.";
+  "No figure at all unless it is in the attached data.";
+
+/** Question sur la communauté (`community-voice.ts`) : classement public, jamais la place en course. */
+export const COMMUNITY_BRIEF =
+  "Topic: the LMU Stats Viewer community leaderboard. Use only the \"Community\" section: rank, drivers, best laps, sectors, cars. " +
+  "The rank there compares best laps of all drivers; the position in the race is another thing: never give one for the other. " +
+  "Answer exactly what is asked: a car when a car is asked, a driver when a driver is asked. Then at most one useful gap. Write ranks and numbers in digits, never in words. A driver listed as anonymous: say the name is not shared. Not in that section: say you don't have it.";
 
 /** Le pilote demande une réponse détaillée (« explique », « en détail », « pourquoi »). */
 export function asksDetail(norm: string): boolean {

@@ -3,6 +3,20 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (site) — Zones de freinage : choix de la classe dans la case
+
+- 📋 Cris, sur la page d'un circuit : « la zone de freinage n'affiche rien alors que l'on a bcp de monde », puis « il faut un choix dans cette case pour la classe ».
+- ✅ **Cause** : sans classe choisie dans les filtres, la case affichait seulement « Choisissez une classe ». Les données existaient : 21 couples circuit × classe ont déjà leur carte (Monza LMGT3 : 19 pilotes).
+- ✅ **Corrigé** (`combo.js`) : menu « Classe » dans la case, avec le nombre de pilotes de chaque classe. Au départ, la classe de la page, sinon celle qui a le plus de pilotes. Le reste de la page ne bouge pas. Le filtre voiture reste appliqué à la classe de la page.
+- ✅ Texte « Choisissez une classe » retiré (9 langues). `combo.js?v=91`, `site.css?v=105`.
+- ✅ Vu au navigateur avec les données en ligne : Monza et Spa, toutes classes, classe choisie, voiture choisie, mobile.
+- ℹ️ 74 couples sur 235 ont au moins un pilote, 21 atteignent les 3 demandés : seules les versions 1.2.1 et suivantes envoient les freinages.
+- ✅ Contrôles : serveur 133 tests, 0 échec (après `SITE_CSS_VERSION` 105 dans `steam.ts`), typage correct.
+- ❌ App : 42 580 tests, 5 échecs, et `test:regressions` s'arrête dessus. Ils viennent des fichiers de l'ingénieur en cours, pas du site : inventaire des annonces chiffrées (fr, en, es), préparation en français, place dans la classe au tour de formation.
+- ✅ Commité (`e09d505`) et déployé à la demande de Cris : `2027-01-01_1235 e09d505`, API « healthy ». Part aussi la limite de comptage des questions répétées (`da2403c`), sans migration. Pas poussé sur GitHub.
+
+**Prochaine étape** : aucune pour le site. Pour l'app, suivre l'entrée « audit complet » du même jour.
+
 ### 2027-01-01 (audit complet) — 185 points, 15 graves, aucun code modifié
 
 - 📋 Cris : « Fais un audit complet de l'application. vérifie tout. API, calculs, ingénieur, menu, graphiques, ux/ui, design, logique fonctionnelle et propose des choses ». Rapport : `docs/audits/AUDIT-2027-01-01.md`.

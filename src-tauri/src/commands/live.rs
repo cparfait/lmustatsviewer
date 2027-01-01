@@ -2070,12 +2070,14 @@ struct PollState {
     // ── Détection pause/gel (hystérésis anti-clignotement) ──
     /// Dernière valeur de mCurrentET observée.
     last_et: f64,
-    /// Frames consécutives sans évolution de mCurrentET.
+    /// Lectures consécutives sans rien qui bouge (horloge ni voiture du joueur).
     frozen_frames: u32,
-    /// Registre à décalage des 32 dernières frames (bit = mCurrentET a bougé).
+    /// Registre à décalage des 32 dernières frames (bit = quelque chose a bougé).
     move_history: u32,
     /// État pause « collant » (sticky) pour éviter les oscillations.
     paused: bool,
+    /// Dernière position connue de la voiture du joueur (elle bouge = le jeu tourne).
+    pause_pos: Option<[f64; 3]>,
     // ── Dead-reckoning de lap_dist ────────────────────────────────────────
     // mLapDist vient du bloc scoring, rafraîchi par rafales (~5 Hz) : à
     // 300 km/h il peut rester figé ~17 m. On extrapole entre deux updates
@@ -2127,6 +2129,47 @@ struct PollState {
 }
 
 impl PollState {
+    /// Pause / gel du jeu, avec hystérésis anti-clignotement.
+    ///
+    /// `mInRealtime` ne bascule pas à 0 lors de la pause LMU (Échap) : inutilisable. On suit
+    /// donc l'horloge de séance (mCurrentET), que le jeu rafraîchit par rafales et qui peut
+    /// « tiquer » isolément même en pause :
+    ///   - ENTRÉE : 2 s (40 lectures) sans que rien ne bouge ;
+    ///   - SORTIE : activité soutenue (≥ 3 mouvements sur les 16 dernières lectures).
+    ///
+    /// L'horloge seule ne suffit pas : PC saturé, le jeu l'a laissée figée plus de 2 s en pleine
+    /// course, 13 fois en 7 minutes (séance du 2026-12-31), et la page passait en pause. La
+    /// voiture du joueur, elle, avançait à chaque lecture : tant qu'elle bouge, le jeu tourne.
+    fn update_pause(&mut self, current_et: f64, player_pos: Option<[f64; 3]>) -> bool {
+        const ENTER_STALE: u32 = 40; // 40 × 50 ms = 2 s
+        const MIN_MOVE_M: f64 = 0.01;
+        let ticked = (current_et - self.last_et).abs() > 1e-6;
+        if ticked {
+            self.last_et = current_et;
+        }
+        let moved = match (player_pos, self.pause_pos) {
+            (Some(p), Some(q)) => {
+                p.iter().zip(&q).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt() >= MIN_MOVE_M
+            }
+            _ => false,
+        };
+        if moved || self.pause_pos.is_none() {
+            self.pause_pos = player_pos;
+        }
+        let alive = ticked || moved;
+        self.frozen_frames = if alive { 0 } else { self.frozen_frames.saturating_add(1) };
+        self.move_history = (self.move_history << 1) | (alive as u32);
+        let recent_moves = (self.move_history & 0xFFFF).count_ones();
+        if self.paused {
+            if recent_moves >= 3 {
+                self.paused = false;
+            }
+        } else if self.frozen_frames >= ENTER_STALE {
+            self.paused = true;
+        }
+        self.paused
+    }
+
     fn new() -> Self {
         PollState {
             last_lap_num: 0,
@@ -2152,6 +2195,7 @@ impl PollState {
             frozen_frames: 0,
             move_history: 0,
             paused: false,
+            pause_pos: None,
             dr_anchor_dist: 0.0,
             dr_anchor_et: 0.0,
             dr_anchor_speed: 0.0,
@@ -2657,42 +2701,9 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         state.frozen_frames = 0;
         state.move_history = 0;
         state.paused = false;
+        state.pause_pos = None;
         return LiveData {
             connected: true,
-            ..Default::default()
-        };
-    }
-
-    // ── Pause / gel (mCurrentET figé) avec hystérésis anti-clignotement ───────
-    // `mInRealtime` ne bascule pas à 0 lors de la pause LMU (Échap) → inutilisable.
-    // On détecte donc le gel de l'horloge de session (mCurrentET). MAIS le scoring
-    // est rafraîchi par rafales et peut « tiquer » isolément même en pause, ce qui
-    // faisait clignoter l'écran. D'où l'hystérésis :
-    //   - ENTRÉE en pause : 2 s (40 frames) sans évolution de mCurrentET.
-    //   - SORTIE de pause : activité SOUTENUE (≥ 3 mouvements sur les 16 dernières
-    //     frames) → une vraie reprise, pas un tic isolé.
-    const ENTER_STALE: u32 = 40; // 40 × 50 ms = 2 s
-    let changed = (current_et - state.last_et).abs() > 1e-6;
-    if changed {
-        state.last_et = current_et;
-        state.frozen_frames = 0;
-    } else {
-        state.frozen_frames = state.frozen_frames.saturating_add(1);
-    }
-    state.move_history = (state.move_history << 1) | (changed as u32);
-    let recent_moves = (state.move_history & 0xFFFF).count_ones();
-
-    if state.paused {
-        if recent_moves >= 3 {
-            state.paused = false;
-        }
-    } else if state.frozen_frames >= ENTER_STALE {
-        state.paused = true;
-    }
-    if state.paused {
-        return LiveData {
-            connected: true,
-            paused: true,
             ..Default::default()
         };
     }
@@ -2731,6 +2742,15 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 None => break,
             }
         }
+    }
+
+    let player_pos = player_tele.map(|t| [t.m_pos.x, t.m_pos.y, t.m_pos.z]);
+    if state.update_pause(current_et, player_pos) {
+        return LiveData {
+            connected: true,
+            paused: true,
+            ..Default::default()
+        };
     }
 
     let track_temp = scor_info.m_track_temp;
@@ -4342,6 +4362,43 @@ mod shm_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// PC saturé : horloge de séance figée plus de 2 s, voiture en mouvement → pas de pause.
+    #[test]
+    fn a_moving_car_is_never_paused() {
+        let mut st = PollState::new();
+        for i in 0..400u32 {
+            let et = 100.0 + f64::from(i / 80) * 4.0; // horloge rafraîchie toutes les 4 s
+            let x = f64::from(i) * 2.0; // 144 km/h
+            assert!(!st.update_pause(et, Some([x, 0.0, 0.0])), "lecture {i}");
+        }
+    }
+
+    /// Vraie pause (Échap) : tout est figé, malgré des tics isolés de l'horloge.
+    #[test]
+    fn a_frozen_game_is_paused_until_it_really_resumes() {
+        let mut st = PollState::new();
+        let pos = Some([10.0, 0.0, 5.0]);
+        for i in 0..10 {
+            assert!(!st.update_pause(100.0 + f64::from(i) * 0.05, Some([f64::from(i), 0.0, 5.0])));
+        }
+        let after = (0..60).position(|_| st.update_pause(100.45, pos)).expect("pause vue");
+        assert!((39..=41).contains(&after), "pause après 2 s, pas {after}");
+        assert!(st.update_pause(100.5, pos), "un tic isolé ne sort pas de la pause");
+        for _ in 0..20 {
+            assert!(st.update_pause(100.5, pos));
+        }
+        let back = (0..10).position(|i| !st.update_pause(100.5, Some([11.0 + f64::from(i), 0.0, 5.0])));
+        assert!(back.is_some_and(|n| n <= 3), "reprise vue aussitôt : {back:?}");
+    }
+
+    /// Sans télémétrie du joueur (spectateur), l'horloge seule décide, comme avant.
+    #[test]
+    fn without_player_data_the_clock_decides() {
+        let mut st = PollState::new();
+        assert!(!st.update_pause(50.0, None));
+        assert!((0..45).any(|_| st.update_pause(50.0, None)));
+    }
 
     #[test]
     fn native_offsets_line_up() {

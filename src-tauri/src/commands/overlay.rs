@@ -1,8 +1,9 @@
 //! Overlays in-game — fenêtre transparente unique, always-on-top, click-through.
 //!
-//! Une seule fenêtre (`label = "overlay"`) couvre **tous les écrans** (le bureau
-//! virtuel, cf. `virtual_desktop_bounds`) et non le seul moniteur principal : un
-//! widget peut ainsi être glissé sur n'importe quel écran. Elle est
+//! Une seule fenêtre (`label = "overlay"`) peut couvrir **tous les écrans** (le bureau
+//! virtuel) et non le seul moniteur principal : un widget peut ainsi être glissé sur
+//! n'importe quel écran. Hors du mode Édition, elle se limite aux écrans où un widget est
+//! posé (`set_overlay_cover`, D-134) : sa surface est de la mémoire vidéo. Elle est
 //! transparente, sans bordure et ignore les événements souris (click-through) en
 //! mode normal → les clics passent au jeu. Le **mode Édition** réactive la souris
 //! pour permettre de déplacer les widgets, et émet `overlay-edit-mode` vers le front.
@@ -20,6 +21,7 @@
 //! normalement.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
@@ -72,7 +74,61 @@ fn raise_topmost(win: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 fn raise_topmost(_win: &tauri::WebviewWindow) {}
 
-/// Rectangle englobant **tous** les moniteurs (bureau virtuel), en pixels physiques.
+/// Emplacement d'un widget activé, en pixels CSS **relatifs à l'écran principal** (repère
+/// des positions enregistrées).
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+pub struct WidgetRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// Emplacements des widgets, donnés par la fenêtre overlay. `None` : pas encore connus, la
+/// fenêtre couvre tous les écrans.
+static COVER: Mutex<Option<Vec<WidgetRect>>> = Mutex::new(None);
+
+fn set_cover(rects: Option<Vec<WidgetRect>>) {
+    *COVER.lock().unwrap_or_else(|e| e.into_inner()) = rects;
+}
+
+/// Un écran : position et taille physiques, échelle Windows.
+#[derive(Debug, Clone, Copy)]
+struct Screen {
+    pos: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    scale: f64,
+}
+
+/// Écrans à couvrir pour ces widgets. Tous les écrans quand le doute est permis : widgets
+/// inconnus, aucun sur un écran connu, ou échelles Windows différentes (la fenêtre prend
+/// l'échelle de l'écran où elle se trouve : la déplacer changerait la taille des widgets).
+/// Sans widget, l'écran principal suffit.
+fn screens_to_cover(all: &[Screen], widgets: Option<&[WidgetRect]>) -> Vec<Screen> {
+    let everything = || all.to_vec();
+    let Some(widgets) = widgets else { return everything() };
+    let Some(scale) = all.first().map(|s| s.scale.max(0.1)) else { return everything() };
+    if all.iter().any(|s| (s.scale - scale).abs() > 0.001) {
+        return everything();
+    }
+    let kept: Vec<Screen> = if widgets.is_empty() {
+        // Sous Windows, l'écran principal est celui qui commence en (0, 0).
+        all.iter().filter(|s| s.pos.x == 0 && s.pos.y == 0).copied().collect()
+    } else {
+        all.iter()
+            .filter(|s| {
+                let (left, top) = (s.pos.x as f64 / scale, s.pos.y as f64 / scale);
+                let (right, bottom) = (left + s.size.width as f64 / scale, top + s.size.height as f64 / scale);
+                widgets.iter().any(|w| w.x < right && w.x + w.w > left && w.y < bottom && w.y + w.h > top)
+            })
+            .copied()
+            .collect()
+    };
+    if kept.is_empty() { everything() } else { kept }
+}
+
+/// Rectangle que la fenêtre overlay doit occuper maintenant, en pixels physiques : tous les
+/// moniteurs en mode Édition, sinon ceux qui portent un widget.
 ///
 /// Sous Windows, le moniteur principal est toujours à `(0,0)` : un écran placé à sa
 /// gauche ou au-dessus a donc des coordonnées **négatives**, et l'origine renvoyée
@@ -82,10 +138,34 @@ fn raise_topmost(_win: &tauri::WebviewWindow) {}
 ///
 /// `None` si aucun moniteur n'est énumérable → l'appelant laisse alors la fenêtre
 /// où le système l'a mise plutôt que de la placer n'importe où.
-fn virtual_desktop_bounds(
+fn window_bounds(
     win: &tauri::WebviewWindow,
 ) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> {
-    bounds_of(win.available_monitors().ok()?.iter().map(|m| (*m.position(), *m.size())))
+    let all: Vec<Screen> = win
+        .available_monitors()
+        .ok()?
+        .iter()
+        .map(|m| Screen { pos: *m.position(), size: *m.size(), scale: m.scale_factor() })
+        .collect();
+    let widgets = if EDIT_MODE.load(Ordering::SeqCst) {
+        None
+    } else {
+        COVER.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    };
+    bounds_of(screens_to_cover(&all, widgets.as_deref()).iter().map(|s| (s.pos, s.size)))
+}
+
+/// Place la fenêtre sur `window_bounds`. Vrai si elle a bougé ou changé de taille.
+fn apply_bounds(win: &tauri::WebviewWindow) -> bool {
+    let Some((pos, size)) = window_bounds(win) else { return false };
+    if win.outer_position().is_ok_and(|p| p == pos) && win.outer_size().is_ok_and(|s| s == size) {
+        return false;
+    }
+    let _ = win.set_position(pos);
+    let _ = win.set_size(size);
+    // Redimensionner réarme la capture souris côté Windows : click-through en dernier.
+    let _ = win.set_ignore_cursor_events(!EDIT_MODE.load(Ordering::SeqCst));
+    true
 }
 
 /// Rectangle englobant des écrans (position, taille) ; `None` sans écran.
@@ -150,10 +230,11 @@ pub async fn open_overlay_window(app: AppHandle) -> Result<(), AppError> {
     .map_err(|e| AppError::Internal(format!("création fenêtre overlay : {e}")))?;
     crate::mic_permission::allow_app_microphone(&win);
 
-    // Couvre TOUS les écrans (taille + position physiques). Se limiter au moniteur
-    // principal enfermait les widgets dessus : on ne pouvait pas en déposer un sur
-    // un second écran, cas courant en simracing.
-    if let Some((pos, size)) = virtual_desktop_bounds(&win) {
+    // Couvre TOUS les écrans (taille + position physiques) tant que la page n'a pas dit où
+    // sont ses widgets. Se limiter au moniteur principal enfermait les widgets dessus : on
+    // ne pouvait pas en déposer un sur un second écran, cas courant en simracing.
+    set_cover(None);
+    if let Some((pos, size)) = window_bounds(&win) {
         let _ = win.set_position(pos);
         let _ = win.set_size(size);
     }
@@ -185,7 +266,14 @@ pub async fn close_overlay_window(app: AppHandle) -> Result<(), AppError> {
 #[tauri::command]
 pub async fn set_overlay_edit_mode(app: AppHandle, editing: bool) -> Result<(), AppError> {
     EDIT_MODE.store(editing, Ordering::SeqCst);
+    if !editing {
+        // Widgets peut-être déplacés : la page redonne leurs emplacements (`set_overlay_cover`).
+        set_cover(None);
+    }
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
+        // Édition : tous les écrans, pour y déposer un widget. La page relit l'origine en
+        // recevant l'événement ci-dessous.
+        apply_bounds(&win);
         // editing → la fenêtre capte la souris ; sinon → click-through.
         let _ = win.set_ignore_cursor_events(!editing);
         let _ = win.set_always_on_top(true);
@@ -268,8 +356,8 @@ fn display_number(name: Option<String>) -> Option<u32> {
 
 /// Décalage à appliquer aux positions enregistrées des widgets.
 ///
-/// Depuis que la fenêtre couvre tout le bureau virtuel, son coin haut-gauche n'est
-/// plus celui de l'écran principal : un écran à gauche du principal décale l'origine
+/// La fenêtre peut couvrir d'autres écrans que le principal : son coin haut-gauche n'est
+/// alors plus le sien : un écran à gauche du principal décale l'origine
 /// vers les x négatifs. Les positions des widgets restant enregistrées **relatives à
 /// l'écran principal** (aucune migration de config, les dispositions existantes ne
 /// bougent pas), le front décale simplement tout le calque de widgets de cette
@@ -284,7 +372,7 @@ pub async fn get_overlay_origin(app: AppHandle) -> Result<OverlayOrigin, AppErro
     let Some(win) = app.get_webview_window(OVERLAY_LABEL) else {
         return Ok(zero);
     };
-    let Some((pos, _)) = virtual_desktop_bounds(&win) else {
+    let Some((pos, _)) = window_bounds(&win) else {
         return Ok(zero);
     };
     // Les moniteurs sont en pixels physiques, le front raisonne en pixels CSS.
@@ -331,10 +419,7 @@ pub async fn get_overlay_origin(app: AppHandle) -> Result<OverlayOrigin, AppErro
 #[tauri::command]
 pub async fn refresh_overlay_bounds(app: AppHandle) -> Result<(), AppError> {
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        if let Some((pos, size)) = virtual_desktop_bounds(&win) {
-            let _ = win.set_position(pos);
-            let _ = win.set_size(size);
-        }
+        apply_bounds(&win);
         // Redimensionner réarme la capture souris côté Windows (même raison que
         // le click-through appliqué en dernier à l'ouverture). Sans ce rappel,
         // un recalage en plein mode Édition rendait la fenêtre click-through :
@@ -344,6 +429,15 @@ pub async fn refresh_overlay_bounds(app: AppHandle) -> Result<(), AppError> {
         let _ = win.set_always_on_top(true);
     }
     Ok(())
+}
+
+/// Emplacements de tous les widgets activés, masqués compris : hors du mode Édition, la
+/// fenêtre se limite aux écrans concernés. Renvoie `true` si elle a bougé (la page relit
+/// alors son origine).
+#[tauri::command]
+pub async fn set_overlay_cover(app: AppHandle, widgets: Vec<WidgetRect>) -> Result<bool, AppError> {
+    set_cover(Some(widgets));
+    Ok(app.get_webview_window(OVERLAY_LABEL).is_some_and(|win| apply_bounds(&win)))
 }
 
 /// Écrans actifs en pixels CSS, **relatifs à l'écran principal** — donc dans le
@@ -399,6 +493,38 @@ mod tests {
         assert_eq!(screens(&[(0, 0, 2560, 1440), (-1920, -200, 1920, 1080)]), Some((-1920, -200, 4480, 1640)));
         assert_eq!(screens(&[(0, 0, 1920, 1080), (1920, 0, 1920, 1080), (3840, 0, 1920, 1080)]), Some((0, 0, 5760, 1080)));
         assert_eq!(screens(&[]), None, "aucun écran listé : la fenêtre reste où elle est");
+    }
+
+    /// Écrans gardés pour ces widgets (x, y, w, h), par leur coin haut-gauche.
+    fn covered(all: &[(i32, i32, u32, u32, f64)], widgets: Option<&[(f64, f64, f64, f64)]>) -> Vec<(i32, i32)> {
+        let all: Vec<Screen> = all
+            .iter()
+            .map(|&(x, y, w, h, scale)| Screen { pos: PhysicalPosition::new(x, y), size: PhysicalSize::new(w, h), scale })
+            .collect();
+        let widgets: Option<Vec<WidgetRect>> =
+            widgets.map(|l| l.iter().map(|&(x, y, w, h)| WidgetRect { x, y, w, h }).collect());
+        screens_to_cover(&all, widgets.as_deref()).iter().map(|s| (s.pos.x, s.pos.y)).collect()
+    }
+
+    #[test]
+    fn window_keeps_only_the_screens_with_widgets() {
+        // Trois écrans côte à côte et un quatrième au-dessus.
+        let four = [(0, 0, 2560, 1440, 1.0), (2560, 0, 2560, 1440, 1.0), (-2560, 0, 2560, 1440, 1.0), (318, -1080, 1920, 1080, 1.0)];
+        let all = vec![(0, 0), (2560, 0), (-2560, 0), (318, -1080)];
+        assert_eq!(covered(&four, None), all, "widgets pas encore connus : tout");
+        assert_eq!(covered(&four, Some(&[(-398.0, 811.0, 380.0, 200.0)])), vec![(-2560, 0)]);
+        assert_eq!(covered(&four, Some(&[(-100.0, 0.0, 300.0, 100.0)])), vec![(0, 0), (-2560, 0)], "à cheval : les deux");
+        assert_eq!(covered(&four, Some(&[(400.0, -900.0, 200.0, 100.0), (3000.0, 50.0, 10.0, 10.0)])), vec![(2560, 0), (318, -1080)]);
+        assert_eq!(covered(&four, Some(&[(-380.0, 0.0, 380.0, 100.0)])), vec![(-2560, 0)], "collé au bord : pas l'écran voisin");
+        assert_eq!(covered(&four, Some(&[])), vec![(0, 0)], "aucun widget : l'écran principal");
+        assert_eq!(covered(&four, Some(&[(9000.0, 0.0, 100.0, 100.0)])), all, "hors de tout écran : tout");
+        assert_eq!(covered(&[], Some(&[])), vec![]);
+        // Échelle de 150 % partout : positions en px CSS.
+        let scaled = [(0, 0, 2560, 1440, 1.5), (2560, 0, 2560, 1440, 1.5)];
+        assert_eq!(covered(&scaled, Some(&[(1720.0, 0.0, 100.0, 100.0)])), vec![(2560, 0)]);
+        // Échelles différentes : la fenêtre ne bouge pas.
+        let mixed = [(0, 0, 2560, 1440, 1.5), (2560, 0, 1920, 1080, 1.0)];
+        assert_eq!(covered(&mixed, Some(&[(10.0, 10.0, 100.0, 100.0)])).len(), 2);
     }
 
     #[test]

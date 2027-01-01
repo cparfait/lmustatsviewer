@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { section, ok, eq, approx } from "../assert";
 import { sampleLiveData } from "@/components/overlay/sampleData";
 import { veRate } from "@/lib/overlayEnergy";
-import type { LapRow, LiveData, PitMenuItem, ResultRow } from "@/lib/api";
+import { live, type LapRow, type LiveData, type PitMenuItem, type ResultRow } from "@/lib/api";
 import { askEngineer } from "@/lib/engineer/ask";
 import { cancelHeldAnswer } from "@/lib/engineer/answerHold";
 import { asksBoxOrStay } from "@/lib/engineer/boxOrStay";
@@ -15,7 +15,13 @@ import { amendedAmount } from "@/lib/engineer/orderAmend";
 import { parsePitOrder } from "@/lib/engineer/pitRequest";
 import { normalize, quietTopics, route } from "@/lib/engineer/router";
 import { engineer } from "@/lib/engineer/state";
-import { benchT } from "@/lib/replay/askBench";
+import { benchT, replaySession } from "@/lib/replay/askBench";
+import { commandFromPhrases, repairFromList } from "@/lib/engineer/commandPick";
+import { RejoinWatch } from "@/lib/engineer/rejoin";
+import { startPlace, StartTyreWatch, wetsFitted } from "@/lib/engineer/startTyres";
+import { ArrivalPrep } from "@/lib/engineer/trackRecall";
+import { WetnessTrend } from "@/lib/engineer/tyres";
+import { buildGrammar, matchIntent, REPAIR_PHRASES, type RepairIntent } from "@/lib/spotterCommands";
 import { isJunkTranscript } from "@/lib/voicePolicy";
 import { spokenNumbers } from "@/lib/cloudVoiceSegments";
 import { splitRadio } from "@/lib/engineer/radioSplit";
@@ -357,6 +363,167 @@ function voices(): void {
   ] as const) eq(agreeCounts(from, lang), to, `${lang} « ${from} » accordé`);
 }
 
+// ── Séance de Cris du 31/12 ───────────────────────────────────────────────
+
+/** « Répare tout » (entendu « elle est partout ») et menu sans réparation possible. */
+async function repairs(): Promise<void> {
+  section("séance 31/12 — « répare tout » compris, et rien à réparer");
+  for (const [lang, table] of Object.entries(REPAIR_PHRASES)) {
+    const list = buildGrammar(lang);
+    for (const [intent, phrases] of Object.entries(table) as [RepairIntent, string[]][]) {
+      for (const p of phrases) {
+        ok(list.includes(p), `${lang} « ${p} » : dans la liste de la reconnaissance`);
+        eq(repairFromList("xx", p, lang, true), intent, `${lang} « ${p} » lu par la liste seule`);
+        const want = intent === "pitRepairAll" ? "all" : intent === "pitRepairBody" ? "body" : "none";
+        eq(parsePitOrder(normalize(p, lang), lang)?.repair, want, `${lang} « ${p} » en dictée libre : même ordre`);
+      }
+    }
+  }
+  eq(repairFromList("", "répartition", "fr", false), null, "« répartition » : pas une réparation");
+  eq(commandFromPhrases("", "répartition", "fr", false), matchIntent("répartition", "fr"), "… mais toujours la répartition de freinage");
+  eq(repairFromList("", "tout", "fr", false), null, "un mot de la phrase seul : pas un ordre");
+  eq(repairFromList("tu penses quoi de la voiture devant moi", "répare tout", "fr", true), null, "longue question pour l'IA : pas un ordre");
+  eq(repairFromList("carburant", "répare tout", "fr", false), null, "la dictée libre a compris une commande : elle passe d'abord");
+
+  const f = structuredClone(sampleLiveData(0)) as LiveData;
+  f.player!.pit_state = 0;
+  for (const s of f.standings) if (s.is_player) s.control = 0;
+  const menu = [{ name: "DAMAGE:", current: 0, options: ["Do Not Repair", "Repair All"] }] as unknown as PitMenuItem[];
+  if (!i18next.isInitialized) await i18next.init({ lng: "fr", resources: {} });
+  const app = fakeApp(menu, f);
+  const st = useAppStore.getState();
+  const before = { aiCoachEnabled: st.aiCoachEnabled, localAnswers: st.localAnswers, gameWrites: st.gameWrites, voiceAnnouncements: st.voiceAnnouncements };
+  useAppStore.setState({ aiCoachEnabled: false, localAnswers: true, gameWrites: true, voiceAnnouncements: true });
+  try {
+    const t = await benchT("fr");
+    cancelHeldAnswer();
+    engineer.pitOrders.reset();
+    await askEngineer("elle est partout", { lang: "fr", t, strict: "répare tout" });
+    ok(engineer.pitOrders.waiting, "« elle est partout » + liste « répare tout » : ordre relu");
+    eq(app.writes, [], "… rien d'écrit avant le oui");
+    await askEngineer("oui", { lang: "fr", t });
+    eq(app.writes, ["DAMAGE:1"], "« oui » : réparation complète au menu");
+    engineer.pitOrders.reset();
+    menu[0].options = ["N/A"];
+    menu[0].current = 0;
+    for (const q of ["il faut tout réparer", "répare tout et mets 10 litres"]) {
+      const r = await askEngineer(q, { lang: "fr", t });
+      ok(/rien à réparer|aucun dégât/i.test(r.text), `« ${q} », menu « N/A » : dit pourquoi (${r.text})`);
+      ok(!/Aucune option/i.test(r.text), "… et plus « aucune option du menu »");
+      engineer.pitOrders.reset();
+    }
+  } finally {
+    useAppStore.setState(before);
+    app.restore();
+  }
+}
+
+/** Accueil : combo changé à la trame où l'épreuve recommence, une seule préparation parle. */
+function arrival(): void {
+  section("séance 31/12 — accueil au circuit dit une seule fois");
+  const p = new ArrivalPrep();
+  const a = p.start("Algarve|GT3|fr");
+  ok(a != null && p.start("Algarve|GT3|fr") === null, "déjà en préparation : pas relancée");
+  p.rearm();
+  const b = p.start("Algarve|GT3|fr");
+  ok(b != null && !p.isLast(a!) && p.isLast(b!), "nouvelle épreuve : seule la dernière préparation parle");
+  const c = p.start("Sebring|GT3|fr");
+  ok(!p.isLast(b!) && p.isLast(c!), "autre circuit : l'ancien accueil est abandonné");
+  p.rearm();
+  ok(!p.isLast(c!), "réarmé : l'accueil en cours de préparation ne parle plus");
+}
+
+/** Voiture qui arrive : sa vitesse, à 20 trames par seconde. */
+function rejoinSpeed(): void {
+  section("séance 31/12 — plus de voiture à 399 km/h au retour en piste");
+  const L = 4600;
+  const run = (posAt: (t: number) => number, dtS = 0.05) => {
+    const w = new RejoinWatch();
+    let top = 0;
+    let warned = false;
+    for (let s = 0; s <= 6; s += dtS) {
+      const other = posAt(s);
+      if (w.update(s, [
+        { id: 1, driver: "Moi", is_player: true, in_pits: false, finish_status: 0, lap_dist: 700 },
+        { id: 2, driver: "Lui", is_player: false, in_pits: false, finish_status: 0, lap_dist: other },
+      ], 0, L)) warned = true;
+      top = Math.max(top, w.last?.closingMs ?? 0);
+    }
+    return { warned, top };
+  };
+  eq(run((s) => 600 + (s > 3 ? 5.5 : 0)), { warned: false, top: 0 }, "voiture arrêtée, position recalée de 5,5 m : rien");
+  eq(run((s) => 600 + 5.5 * Math.floor(s)), { warned: false, top: 0 }, "recalée chaque seconde : rien");
+  const fast = run((s) => 350 + 60 * s);
+  ok(fast.warned, "voiture lancée à 216 km/h : annoncée");
+  approx(fast.top, 60, 1, "… à sa vraie vitesse");
+  // Classement rafraîchi cinq fois par seconde, trames vingt fois par seconde.
+  const steps = run((s) => 350 + 60 * (Math.floor(s * 5 + 1e-6) / 5));
+  ok(steps.warned, "positions par paliers : annoncée aussi");
+  approx(steps.top, 60, 3, "… sans être faussée par les paliers");
+}
+
+/** Pluie ou slicks avant le départ : règles, puis la vraie boucle de l'ingénieur. */
+async function startTyres(): Promise<void> {
+  section("pneus au départ — pluie ou slicks proposés avant le vert");
+  eq([wetsFitted(null), wetsFitted({ front_compound: "", rear_compound: "" })], [null, null], "gomme pas encore nommée par le jeu : rien");
+  eq([wetsFitted({ front_compound: "Wet", rear_compound: "Wet" }), wetsFitted({ front_compound: "Medium", rear_compound: "Medium" })], [true, false], "pluie, slicks");
+  eq([startPlace(true, 0, 0, true), startPlace(true, 2, 0, false), startPlace(true, 3, 0, false)], ["garage", "grid", "grid"], "garage, grille, formation");
+  eq([startPlace(true, 5, 0, false), startPlace(true, 3, 1, false), startPlace(false, 0, 0, true)], [null, null, null], "course lancée ou essais : non");
+  const w = new StartTyreWatch();
+  const at = (s: number, o: Partial<Parameters<StartTyreWatch["update"]>[1]> = {}) => w.update(s, { place: "garage", call: "toWets", rainInS: null, busy: false, ...o });
+  eq([at(0), at(3)], [null, null], "écart pas encore tenu");
+  eq(at(5), { call: "toWets", place: "garage" }, "tenu cinq secondes : dit au garage");
+  eq(at(30), null, "une seule fois au garage");
+  eq([at(40, { place: "grid", busy: true }), at(50, { place: "grid", busy: true })], [null, null], "un ordre du pilote attend son oui : après");
+  eq(at(51, { place: "grid" }), { call: "toWets", place: "grid" }, "pas suivi : proposé sur la grille");
+  w.reset();
+  eq([at(60, { call: "toSlicks", rainInS: 300 }), at(70, { call: "toSlicks", rainInS: 300 })], [null, null], "piste sèche mais pluie dans cinq minutes : garde les pneus pluie");
+  eq([at(80, { call: "toSlicks", rainInS: 1800 }), at(86, { call: "toSlicks", rainInS: 1800 })?.call], [null, "toSlicks"], "pluie lointaine : slicks");
+  const rainy = new WetnessTrend();
+  rainy.push(0, 0.02);
+  eq([rainy.call(true, 0.4), rainy.call(true, 0)], [null, "toSlicks"], "il pleut sur une piste encore sèche : pas « repasse en slicks »");
+
+  const grid = async (o: { wet: number; tyre: string; garage?: boolean; session?: number; menu?: string[] | null; phase?: (s: number) => number }) => {
+    const frames = Array.from({ length: 141 }, (_, i) => {
+      const s = i / 2;
+      const d = structuredClone(sampleLiveData(0)) as LiveData;
+      Object.assign(d, { connected: true, paused: false, player_in_garage_stall: !!o.garage });
+      Object.assign(d.session!, { session: o.session ?? 10, game_phase: o.phase ? o.phase(s) : 3, session_time: 1 + s });
+      if (d.flags) d.flags.game_phase = d.session!.game_phase;
+      Object.assign(d.weather!, { rain: o.wet > 0.2 ? 0.4 : 0, path_wetness_avg: o.wet, path_wetness_max: o.wet });
+      Object.assign(d.telemetry!, { front_compound: o.tyre, rear_compound: o.tyre, speed_kmh: 0 });
+      d.player!.total_laps = 0;
+      for (const c of d.standings) if (c.is_player) Object.assign(c, { total_laps: 0, in_pits: !!o.garage, control: 0 });
+      return { t: s * 1000, d };
+    });
+    const real = live.pitMenu;
+    const saved = useAppStore.getState().gameWrites;
+    useAppStore.setState({ gameWrites: o.menu !== undefined });
+    if (o.menu) live.pitMenu = async () => [{ name: "TIRES:", current: 0, options: o.menu }] as unknown as PitMenuItem[];
+    engineer.pitOrders.reset();
+    try {
+      const r = await replaySession(frames, [], "fr");
+      return { said: r.announcements.filter((a) => /^tyres:(start|crossover)/.test(a.key)).map((a) => `${a.key} ${a.text}`), waiting: engineer.pitOrders.waiting };
+    } finally {
+      live.pitMenu = real;
+      useAppStore.setState({ gameWrites: saved });
+      engineer.pitOrders.reset();
+    }
+  };
+  const TYRES = ["No Change", "New Medium", "New Wet"];
+  const one = (r: { said: string[] }, re: RegExp, what: string) => ok(r.said.length === 1 && re.test(r.said[0]), `${what} (${r.said.join(" / ") || "rien"})`);
+  const asked = await grid({ wet: 0.6, tyre: "Medium", menu: TYRES });
+  one(asked, /^tyres:startAsk .*pluie.*Dis oui/, "formation, piste mouillée en slicks : pneus pluie proposés, une fois");
+  ok(asked.waiting, "… et l'ordre attend le « oui »");
+  const dry = await grid({ wet: 0, tyre: "Wet", menu: TYRES });
+  one(dry, /^tyres:startAsk .*slicks au menu.*Dis oui/, "formation, piste sèche en pneus pluie : slicks proposés, une fois");
+  one(await grid({ wet: 0.6, tyre: "Medium" }), /^tyres:start .*(rentre tôt|prévois vite)/, "écritures dans le jeu interdites : simple conseil");
+  one(await grid({ wet: 0.6, tyre: "Medium", menu: null }), /^tyres:start .*(rentre tôt|prévois vite)/, "menu illisible : simple conseil");
+  one(await grid({ wet: 0.6, tyre: "Medium", garage: true, phase: () => 0 }), /^tyres:start .*garage/, "au garage : à changer avant de sortir");
+  eq((await grid({ wet: 0.6, tyre: "Medium", menu: ["No Change", "New Medium", "N/A"] })).said, [], "pas de pneus pluie au menu : rien");
+  eq((await grid({ wet: 0, tyre: "Medium", menu: TYRES })).said, [], "bonne gomme : rien");
+}
+
 // ── Affichage et textes ───────────────────────────────────────────────────
 
 /** Vrais pluriels : deux pilotes, ou tous ceux qui aident. Et la page Classements, verrouillée. */
@@ -389,6 +556,10 @@ function display(): void {
 
 export async function run(): Promise<void> {
   display();
+  arrival();
+  rejoinSpeed();
+  await repairs();
+  await startTyres();
   voices();
   await writtenChecks();
   await providers();

@@ -3,6 +3,104 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (audit complet) — 185 points, 15 graves, aucun code modifié
+
+- 📋 Cris : « Fais un audit complet de l'application. vérifie tout. API, calculs, ingénieur, menu, graphiques, ux/ui, design, logique fonctionnelle et propose des choses ». Rapport : `docs/audits/AUDIT-2027-01-01.md`.
+- ✅ **Audité** : commit `69bc888` et les 53 fichiers non commités. Neuf relectures séparées, puis seconde vérification de tous les 🔴 et de presque tous les autres (14 n'ont eu qu'une lecture). 15 🔴, 95 🟠, 75 🟡, 32 propositions.
+- ✅ **Santé** : typage 0 erreur, 95 suites de l'app, 546 tests Rust, 133 tests du serveur, compilation correcte. Les 167 fichiers de résultats sont identiques à la base.
+- ❌ **Graves, presque tous déjà dans la 1.2.1** : faux « Box, box ! » dans le dernier tour (C-1), rivaux oubliés en multi-classes (C-2), « Reçu » sans rien écrire (Q-1), « Annule » sans effet (Q-2), autonomie qui oublie l'énergie (Q-3), « freine 150 mètres plus tard » à tort (K-1).
+- ❌ **Nouveau, trouvé sur l'enregistrement du 31/12** : le jeu donne un écart négatif pour la voiture de devant, le coach lit « piste libre » (K-2). Il parle donc en plein trafic. Correction d'une ligne.
+- ℹ️ **Coach sans référence** : la base de Cris n'en contient aucune. Une fausse pause de 2 s par tour suffit, prouvé en rejouant Sebring. La correction des fausses pauses du 31/12 devrait donc aussi régler ça.
+- ℹ️ **Leçon** : le même calcul existe à plusieurs endroits et n'est corrigé qu'à un seul. C'est la cause de 12 points (propositions I-1 et I-2).
+- ⏳ Rien essayé en jeu. La liste à confirmer est au §12 du rapport.
+- ⏳ Décisions de Cris : six questions au §14 (détection fine des virages, aides à la conduite au classement, phrases de vie privée, rappel du drive-through, deux pages verrouillées 🔒).
+
+**Prochaine étape** : corriger la liste « À corriger avant la sortie » du §1, en commençant par les corrections courtes (C-1, V-1, K-2, K-8, Q-12, T-3, T-14, T-15, U-1, S-1).
+
+### 2027-01-01 (plantage du 31 décembre) — Cause pas trouvée, le prochain laissera une trace
+
+- 📋 Cris, sur ce qui se passait dans l'app à 19 h 21 : « Rien de spécial ». Arrêt daté à 19 h 21 min 23 s par les fichiers de WebView2.
+- ❌ **Pas reproduit** : même programme que celui qui a planté, jeu fermé, réglages de Cris, overlays ouverts, sous les contrôles du tas de Windows. 4 min en contrôle normal, puis 3 min 20 s en contrôle strict sur 2 cœurs : aucune écriture fautive. Un défaut rare peut passer à côté.
+- ✅ **Sans faute sous contrôle** : Vosk avec une liste de commandes (44 reconnaissances, contrôle normal) : il lit trop loin, il n'écrit pas ; les 545 tests Rust (contrôle strict) ; DuckDB sur cinq copies de télémétries du Mans et de Spa ; lecture du volant.
+- ❌ Fausse piste : TreeSize est mort du même code le 26/12, mais d'un défaut à lui (même bloc rendu deux fois, même pile). Aucune erreur matérielle dans le journal de Windows.
+- ⏳ **Pas écartés** : tout ce qui demande le jeu en marche ou un PC saturé, WebView2, l'antivirus, et la faute de `wry` 0.55.1 à la destruction d'une fenêtre (corrigée en 0.56.1). Ouvrir et fermer la fenêtre des overlays en boucle n'a pas pu être essayé. Barrettes mémoire pas testées.
+- ℹ️ La « pause du système » de 7 s notée avant l'arrêt peut aussi être un fil principal bloqué : la sonde interroge la fenêtre.
+- ✅ **Plantage sans trace, cause et correction** (`watchdog.rs`) : lancée par Node (`npm run tauri dev`), l'app héritait d'un réglage qui cache ses plantages à Windows. Prouvé avec un programme témoin : rien avec ce réglage, une image mémoire et un événement sans lui. L'app le retire à son démarrage.
+- ✅ **`scripts/heap-watch.py`** : lance l'app de dev sous surveillance, sans administrateur, commandes vocales comprises, et note la ligne de code fautive. Essayé sur des fautes volontaires (toutes vues, aucune fausse alerte), puis 80 s sur l'app à jour : aucune faute.
+- ✅ Contrôles : 546 tests Rust, 0 échec. Les deux avertissements du compilateur sont anciens. Aucun code TypeScript modifié.
+
+**Prochaine étape** : Cris roule avec `python scripts/heap-watch.py` à la place de `npm run tauri dev`. En cas de faute, lire le rapport dans `src-tauri/target/heap-watch/`.
+
+### 2026-12-31 (audit mémoire) — Mémoire rendue quand elle ne sert pas (D-134)
+
+- 📋 Cris : « un audit pour optimiser la mémoire qu'utilise l'app et la réduire sans perdre de fonctionnalité ». Relevés et détail : `docs/audits/AUDIT-2026-12-31-MEMOIRE.md`.
+- ✅ **Overlays** : la fenêtre transparente couvrait tout le bureau (4 écrans chez Cris). Elle ne couvre plus que les écrans où un widget est posé, et tout le bureau en mode Édition. Mesuré hors de l'app : 366 Mo de mémoire vidéo, 91 Mo sur un seul écran.
+- ✅ **Voix** (`voice_idle.rs`) : jeu fermé, Piper (environ 100 Mo) et la dictée Parakeet (environ 700 Mo, si installée) s'arrêtent après 10 min sans servir. Ils repartent avec le jeu.
+- ✅ **Phrases prêtes** (`phraseCache.ts`) : fichiers audio gardés, 12 sons décodés au plus. Gain estimé, quelques dizaines de Mo.
+- ✅ **Télémétrie** : canaux lus un par un. Pointe 103 → 73 Mo et 96 → 69 Mo sur deux vrais fichiers, résultat identique.
+- ❌ Essayé puis retiré : une page séparée par fenêtre, 2 Mo de gain seulement.
+- ℹ️ Vosk, DuckDB et le mode économe de WebView2 laissés tels quels, raisons dans l'audit.
+- ✅ Contrôles, avec les corrections de l'entrée du dessous : app 42 364 tests, 0 échec ; Rust 545 essais, 0 échec, 13 ignorés ; typage 0 erreur ; lint 24 avertissements, comme avant.
+- ⏳ Rien essayé dans la vraie app ni en jeu. `test:regressions` pas relancé.
+- ⚠️ Le plantage `0xc0000374` de l'entrée du dessous date d'avant ces changements. Ils ne le corrigent pas.
+
+**Prochaine étape** : essais « mémoire (D-134) » de `VALIDATION-EN-JEU.md`, surtout la place des widgets en entrant et en sortant du mode Édition. La recherche du plantage (entrée du dessous) reste à faire avant la 1.2.2.
+
+### 2026-12-31 (course de Cris à Spa) — Ingénieur muet et fausses pauses, PC saturé
+
+- 📋 Cris : « la page live s'est mise furtivement en pause en pleine course », puis « je n'ai pas eu de coach / ingénieur durant toute ma course sauf au début ou en cas de crash ». Enregistrement de 20 min, journal de l'app, journal du jeu et résultat relus ensemble.
+- ✅ **Ingénieur muet, cause** : processeur à 100 % (des Chrome sans fenêtre d'un autre projet). Piper tournait en priorité basse. Journal de l'app : 9 phrases « non dites », dont 6 en course, et parmi elles le drive-through, jamais purgé, d'où la disqualification au résultat. Mesuré PC saturé, chargement et première phrase : 13 à 26 s en priorité basse, 2,6 à 5,3 s en normale, 1,3 s au-dessus de la normale. L'app abandonne après 8 s.
+- ✅ **Corrigé** (`tts.rs`, `voice.ts`) : une phrase à dire passe Piper au-dessus de la normale, sur 2 cœurs, le temps de la synthèse. Une phrase préparée d'avance reste en priorité basse, sauf si une phrase à dire attend ou si elle dure plus de 2 s. Le lancement de secours est lui aussi limité à 2 cœurs. Une alerte de l'instant (« voiture à gauche ») prête trop tard n'est plus dite.
+- ✅ **Fausses pauses, cause** : la pause se lisait sur la seule horloge de séance du jeu. PC saturé, le jeu l'a laissée figée plus de 2 s, 13 fois entre la formation et le 3e tour, alors que la voiture avançait à chaque lecture.
+- ✅ **Corrigé** (`live.rs`, `update_pause`) : tant que la voiture du joueur bouge, le jeu n'est pas en pause. À l'arrêt, la règle d'avant s'applique.
+- ✅ **Seul de sa classe** (18 Hypercars, une GT3) : « position » répondait « En tête en GT3 » au 19e rang, et aucune place gagnée ou perdue n'était annoncée. La place au général est maintenant utilisée (`livePosition.ts`).
+- ℹ️ Plantage du jeu au lancement, plus tôt dans la soirée : port 6398 réservé par Windows, pas la mémoire. Réparé sur le PC de Cris.
+- ℹ️ Pas une panne : pluie nulle toute la séance, donc pneus au départ pas essayés. Le coach par virage n'a pas pu être jugé, sa voix passait par la même file bloquée.
+- ⏳ À décider : rappeler à chaque tour un drive-through ou un stop-and-go pas encore purgé. Aujourd'hui il est dit une fois (D-49), puis selon les messages du jeu.
+- ✅ Contrôles : app 42 352 tests, 0 échec (6 échecs d'abord, sur le texte des nouveautés, corrigés puis relancés seuls) ; Rust 39 essais des modules touchés, 0 échec ; typage 0 erreur ; lint 24 avertissements, comme avant. La course enregistrée est rejouée : les places perdues ou gagnées sont maintenant annoncées. App de dev relancée avec ce code : voix chargée du premier coup, contre deux délais dépassés à 18 h 59 avec l'ancien.
+- ✅ Comparaison avec `69bc888` (`test:regressions`, en entier) : 88 398 questions, 0 réponse changée ; 42 157 anciens tests sur le nouveau code, 0 échec.
+- ❌ **Plantage de l'app de dev, pas expliqué** : relancée à 19 h 19 min 51 s avec ce code, arrêtée vers 19 h 21 (`0xc0000374`, mémoire abîmée), jeu fermé, sans question à la voix dans le journal. Même code que le 27/12 avec la 1.2.1 installée, donc sans doute le même défaut, pas prouvé. Pas une fermeture normale : `session.running` est resté. La vérification mémoire de Windows est coupée. Dernière ligne du journal : une pause du système de 7 s. Lancée par `npm run tauri dev`, l'app n'a laissé ni image mémoire ni événement Windows.
+
+**Prochaine étape** : chercher ce plantage avant la 1.2.2. Lancer l'app de dev sans passer par `npm run tauri dev` (`npm run dev` d'un côté, `src-tauri/target/debug/lmustatsviewer.exe` de l'autre) pour obtenir une image mémoire. Ensuite, une course courte : aucune ligne « non dite » dans `app.log`, puis `VALIDATION-EN-JEU.md` (31 décembre).
+
+### 2026-12-31 (séance de Cris) — « Répare tout », accueil en double, vitesse impossible, pneus au départ
+
+- 📋 Cris : « Oui, corrige-les » (les cinq points ci-dessous), « la demande répare tout ne fonctionne pas », puis « au départ l'ingénieur doit proposer des pneus pluie si c'est nécessaire et inversement ».
+- ✅ **« Répare tout »** : la dictée libre entendait « elle est partout » et la liste fermée, sans aucun ordre de réparation, donnait « répartition ». Défaut reproduit avec Vosk et les voix Derek et Nina. Ordres de réparation ajoutés à la liste dans toutes les langues de l'app (`REPAIR_PHRASES`, `repairFromList`), relus et confirmés comme les autres.
+- ✅ **Menu sans réparation (« N/A »)** : l'ingénieur dit qu'il n'y a rien à réparer, au lieu de « aucune option du menu ne correspond ». Une réparation sans option note la ligne du menu dans `app.log`. Que le menu était à « N/A » pendant la séance est probable, pas prouvé.
+- ✅ **Accueil dit deux fois** : deux préparations partaient quand la séance recommençait au changement de circuit. Seule la dernière parle (`ArrivalPrep`).
+- ✅ **+399 km/h** : la vitesse des autres venait de deux trames ; un recalage de 5,5 m suffisait. Mesure sur 0,25 s au moins, confirmée deux fois, plafonnée à 360 km/h (`rejoin.ts`).
+- ℹ️ **Météo en °F** : pas un défaut, le jeu est réglé en impérial et l'app le suit.
+- ✅ **Pneus au départ** (`startTyres.ts`) : avant le vert d'une course, piste mouillée en slicks ou piste sèche en pneus pluie. Au garage, il dit de changer avant de sortir. Sur la grille ou en formation, il propose le menu des stands (« dis oui ») ; simple conseil si les écritures dans le jeu sont coupées. Rien si la gomme manque au menu, ni slicks si la pluie est annoncée dans les dix minutes. 10 langues.
+- ✅ Il ne dit plus « repasse en slicks » quand il pleut sur une piste encore sèche (`WetnessTrend.call`).
+- ✅ Contrôles : app 42 346 tests, 0 échec (23 049 relancés après les derniers textes) ; typage 0 erreur ; lint 24 avertissements, comme avant. 88 398 questions comparées à `69bc888` : aucune réponse changée. Le départ est rejoué dans la vraie boucle de l'ingénieur (`replaySession`).
+- ✅ Anciens tests sur le nouveau code (`test:regressions`, deuxième partie) : relancés dans la soirée, 0 échec (voir l'entrée du dessus).
+- ⏳ Rien essayé en jeu. Le jeu nomme-t-il la gomme montée au garage, avant le départ ? Sans nom, l'ingénieur se tait.
+
+**Prochaine étape** : relancer l'app de dev, essais de `VALIDATION-EN-JEU.md` (31 décembre), avec une qualif et une course enregistrées au banc de rejeu.
+
+### 2026-12-31 (mémoire saturée) — En dev, React gardait toutes ses mesures
+
+- 📋 Cris : « j'ai eu une saturation mémoire sur mon pc ». PC redémarré par le menu Démarrer à 17 h 35, après 31 min d'app de dev.
+- ✅ **Cause** : React en version de dev écrit une mesure (`performance.measure`) par composant rendu, propriétés comprises, sans jamais les effacer. Journal de l'app à 17 h 33 min 35 s, fenêtre des overlays : « Data cannot be cloned, out of memory » dans `logComponentRender`. Mesuré avec 8 overlays à 20 trames/s : 1 360 mesures par seconde, environ 190 Mo par minute.
+- ✅ **Corrigé** : `startMeasureCleanup` (`frontGuard.ts`, appelé par `main.tsx`) efface ces mesures toutes les 2 s, en dev seulement. Même essai de 20 s : 2 706 mesures au plus, au lieu de 27 193. Types, eslint et `vite build` passent.
+- ℹ️ Version publiée pas touchée : React publié n'a pas ces mesures, et le nettoyage n'y est pas embarqué.
+- ⏳ Pas vérifié en jeu : la mémoire de l'app de dev pendant une longue séance.
+- ⚠️ Vu dans le journal de la séance (essais à Sebring et au Mans), à regarder : « elle est partout » pris deux fois pour la répartition de freinage ; accueil joué deux fois à 17 h 08 ; voiture annoncée à +399 km/h au retour en piste ; « il faut tout réparer » → « aucune option du menu ne correspond » ; météo dite en °F (réglage choisi ou défaut ?).
+- ℹ️ Aucun fichier du banc de rejeu trouvé. Huit télémétries du jeu sont là.
+
+**Prochaine étape** : regarder ces cinq points, puis nouvelle séance avec qualif et course.
+
+### 2026-12-31 (plantage de l'app de dev) — La vérification mémoire de Windows arrête Vosk
+
+- 📋 Cris : « l'app a planté ». Deux arrêts `0xc0000005` de l'app de dev : vers 16 h 45, puis vers 16 h 55 juste après une commande vocale. Aucun code modifié.
+- ✅ **Cause du second** : `memcheck-on.ps1` (28/12) est encore actif. `libvosk.dll` touche une adresse interdite quand il analyse la voix avec une liste de commandes ; Windows arrête alors l'app. Reproduit hors de l'app, avec la DLL et le modèle français : 197 fautes en 197 reconnaissances, une seule à la fois. Sans la vérification : plus de 300 tours sans faute, une ou deux reconnaissances à la fois. La dictée libre seule ne plante pas.
+- ⏳ **Premier arrêt pas expliqué** : Vosk n'était pas encore chargé ; micro perdu puis rouvert 25 s plus tôt. Les deux fins anormales du 30/12 au soir ont pu avoir la même cause que le second, pas prouvé.
+- ⚠️ Avec cette vérification, ne pas se servir de la commande vocale : elle ne peut plus servir à chercher le plantage du 27/12 tant que Vosk est utilisé.
+- ⚠️ Lancée par `npm run tauri dev`, l'app ne laisse ni image mémoire ni événement Windows (sans doute le mode d'erreur hérité de Node).
+
+**Prochaine étape** : Cris coupe la vérification (`memcheck-off.ps1`), relance l'app et fait ses essais en piste.
+
 ### 2026-12-31 (utilisation de l'IA) — « Tout remettre à zéro » toujours visible (D-132)
 
 - 📋 Cris : « on doit pouvoir remettre tout à zéro ».

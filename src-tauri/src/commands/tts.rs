@@ -34,8 +34,8 @@ const PIPER_EXE: &str = "piper";
 /// `CREATE_NO_WINDOW` : Piper est une application **console**. Sans ce drapeau,
 /// Windows ouvre une fenêtre noire à chaque synthèse — invisible sur le bureau,
 /// mais désastreuse en jeu : elle prend le focus et fait saccader LMU en plein
-/// écran. `BELOW_NORMAL_PRIORITY_CLASS` garde en plus le CPU pour le simulateur
-/// (la synthèse prend ~200 ms, quelques ms de retard n'ont aucune importance).
+/// écran. `BELOW_NORMAL_PRIORITY_CLASS` : priorité de départ, celle des phrases préparées
+/// d'avance ; une phrase à dire passe devant (cf. `proc_ctl::raise`).
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(target_os = "windows")]
@@ -74,17 +74,19 @@ mod proc_ctl {
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::Threading::{
         GetCurrentProcess, GetProcessAffinityMask, SetPriorityClass, SetProcessAffinityMask,
-        BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+        ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS,
     };
 
     fn handle(child: &std::process::Child) -> HANDLE {
         HANDLE(child.as_raw_handle())
     }
 
-    /// Phrase urgente (sécurité, spotter) : priorité normale le temps de la
-    /// synthèse — en priorité basse, sous forte charge, une phrase prenait 1 à 5 s.
-    pub fn set_urgent(child: &std::process::Child, urgent: bool) {
-        let class = if urgent { NORMAL_PRIORITY_CLASS } else { BELOW_NORMAL_PRIORITY_CLASS };
+    /// Phrase à dire maintenant : au-dessus des programmes ordinaires, le temps de la
+    /// synthèse. PC à 100 %, la même phrase prenait 13 à 26 s en priorité basse (donc jamais
+    /// dite : toute une course muette, séance du 2026-12-31), 3 à 5 s en normale et 1,3 s ici,
+    /// chargement du modèle compris ; puis 0,1 à 0,2 s par phrase, sur `PIPER_CORES` cœurs.
+    pub fn raise(child: &std::process::Child, on: bool) {
+        let class = if on { ABOVE_NORMAL_PRIORITY_CLASS } else { BELOW_NORMAL_PRIORITY_CLASS };
         unsafe {
             let _ = SetPriorityClass(handle(child), class);
         }
@@ -105,8 +107,35 @@ mod proc_ctl {
 
 #[cfg(not(target_os = "windows"))]
 mod proc_ctl {
-    pub fn set_urgent(_child: &std::process::Child, _urgent: bool) {}
+    pub fn raise(_child: &std::process::Child, _on: bool) {}
     pub fn cap_cores(_child: &std::process::Child, _n: u32) {}
+}
+
+/// Phrases à dire qui attendent Piper : une phrase préparée d'avance, en cours en priorité
+/// basse, est alors accélérée pour leur laisser la place.
+static TO_SAY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Compte une phrase à dire tant qu'il existe.
+struct ToSay;
+impl ToSay {
+    fn new() -> Self {
+        TO_SAY.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        ToSay
+    }
+}
+impl Drop for ToSay {
+    fn drop(&mut self) {
+        TO_SAY.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Au-delà, une phrase préparée d'avance quitte la priorité basse : PC saturé, elle n'aurait
+/// jamais fini dans le délai, et son échec tuait le processus chargé.
+const PREP_PATIENCE: Duration = Duration::from_secs(2);
+
+/// Faut-il accélérer une phrase préparée d'avance qui tourne depuis `running` ?
+fn hurry_prep(running: Duration, to_say: u32) -> bool {
+    to_say > 0 || running >= PREP_PATIENCE
 }
 
 /// Voix Piper installée (exposée au frontend pour le sélecteur).
@@ -341,7 +370,7 @@ fn piper_command(p: &SynthParams) -> Command {
 /// fois). Repli quand le worker persistant échoue. Le son est lu sur la sortie standard
 /// (`--output_file -`, un WAV) et non dans un fichier : un antivirus qui empêche Piper
 /// d'écrire hors de son dossier (vu sur le PC de dev le 2026-12-11) ne le coupe donc plus.
-fn synthesize_one_shot(p: &SynthParams, text: &str) -> AppResult<Vec<u8>> {
+fn synthesize_one_shot(p: &SynthParams, text: &str, prep: bool) -> AppResult<Vec<u8>> {
     let mut cmd = piper_command(p);
     // L'ancien piper.exe (2023) abîme un WAV sur la sortie standard (mode texte de
     // Windows) : il garde `--output_raw`, que le moteur piper1-gpl n'a plus.
@@ -360,6 +389,10 @@ fn synthesize_one_shot(p: &SynthParams, text: &str) -> AppResult<Vec<u8>> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
+    proc_ctl::cap_cores(&child, PIPER_CORES);
+    if !prep {
+        proc_ctl::raise(&child, true);
+    }
 
     let (ok, audio) = output_within(child, text.as_bytes().to_vec(), request_timeout(text) + ONE_SHOT_LOAD)?;
     if !ok || audio.is_empty() {
@@ -533,6 +566,8 @@ struct PiperWorker {
     lines: Receiver<String>,
     /// `--output_dir` du worker (`<app_cache_dir>/tts_worker`).
     out_dir: PathBuf,
+    /// Dernière phrase demandée (`release_idle_worker`).
+    last_used: Instant,
 }
 
 impl PiperWorker {
@@ -571,6 +606,18 @@ pub(crate) fn release_worker(voice_id: &str) {
     if slot.as_ref().is_some_and(|w| stem(&w.model) == voice_id) {
         *slot = None; // drop → kill
     }
+}
+
+/// Arrête le worker sans phrase depuis `idle` (D-134) ; la phrase suivante le relance. Vrai
+/// s'il a été arrêté. Une synthèse en cours garde le verrou : on n'attend pas.
+pub(crate) fn release_idle_worker(idle: Duration) -> bool {
+    let Ok(mut slot) = worker_slot().try_lock() else { return false };
+    let rest = slot.as_ref().map(|w| w.last_used.elapsed());
+    if !super::voice_idle::idle_enough(rest, idle) {
+        return false;
+    }
+    *slot = None; // drop → kill
+    true
 }
 
 /// Démarre un worker Piper pour `p` (chargement du modèle en arrière-plan côté Piper).
@@ -636,6 +683,7 @@ fn spawn_worker(p: &SynthParams) -> std::io::Result<PiperWorker> {
         stdin,
         lines: rx,
         out_dir,
+        last_used: Instant::now(),
     })
 }
 
@@ -698,7 +746,7 @@ fn read_and_remove_wav(path: &Path) -> Option<Vec<u8>> {
 }
 
 /// Envoie une requête au worker et attend le WAV. `Err` = worker à jeter.
-fn worker_request(w: &mut PiperWorker, text: &str, speaker: Option<u32>) -> Result<Vec<u8>, String> {
+fn worker_request(w: &mut PiperWorker, text: &str, speaker: Option<u32>, prep: bool) -> Result<Vec<u8>, String> {
     // Une requête = une ligne : les sauts de ligne deviennent des espaces.
     let one_line: String = text
         .chars()
@@ -715,10 +763,19 @@ fn worker_request(w: &mut PiperWorker, text: &str, speaker: Option<u32>) -> Resu
         .and_then(|_| w.stdin.flush())
         .map_err(|e| format!("écriture stdin : {e}"))?;
 
-    let deadline = Instant::now() + request_timeout(text);
+    let asked = Instant::now();
+    let deadline = asked + request_timeout(text);
+    let mut waiting_low = prep;
     loop {
+        if waiting_low && hurry_prep(asked.elapsed(), TO_SAY.load(std::sync::atomic::Ordering::SeqCst)) {
+            proc_ctl::raise(&w.child, true);
+            waiting_low = false;
+        }
         let left = deadline.saturating_duration_since(Instant::now());
-        match w.lines.recv_timeout(left) {
+        // En priorité basse, on revient voir souvent si une phrase à dire attend.
+        let step = if waiting_low { left.min(Duration::from_millis(50)) } else { left };
+        match w.lines.recv_timeout(step) {
+            Err(RecvTimeoutError::Timeout) if step < left => continue,
             Ok(l) => {
                 // Toute ligne qui n'est pas un chemin de WAV existant est ignorée.
                 if let Some(path) = resolve_output(&l, &w.out_dir) {
@@ -748,7 +805,7 @@ fn worker_request(w: &mut PiperWorker, text: &str, speaker: Option<u32>) -> Resu
 
 /// Synthèse via le worker persistant (démarré/remplacé si besoin). `None` = échec :
 /// le worker a été tué et l'appelant doit repasser par `synthesize_one_shot`.
-fn synthesize_with_worker(p: &SynthParams, text: &str, urgent: bool) -> Option<Vec<u8>> {
+fn synthesize_with_worker(p: &SynthParams, text: &str, prep: bool) -> Option<Vec<u8>> {
     if worker_out() == OUT_NONE {
         return None;
     }
@@ -776,13 +833,12 @@ fn synthesize_with_worker(p: &SynthParams, text: &str, urgent: bool) -> Option<V
         }
     }
     let w = slot.as_mut()?;
-    if urgent {
-        proc_ctl::set_urgent(&w.child, true);
+    if !prep {
+        proc_ctl::raise(&w.child, true);
     }
-    let res = worker_request(w, text, p.speaker);
-    if urgent {
-        proc_ctl::set_urgent(&w.child, false);
-    }
+    let res = worker_request(w, text, p.speaker, prep);
+    w.last_used = Instant::now();
+    proc_ctl::raise(&w.child, false);
     match res {
         Ok(bytes) => Some(bytes),
         Err(e) => {
@@ -792,7 +848,7 @@ fn synthesize_with_worker(p: &SynthParams, text: &str, urgent: bool) -> Option<V
                 WORKER_OUT.store(OUT_EXE_DIR, std::sync::atomic::Ordering::Relaxed);
                 crate::app_warn!("Piper : {e} — le processus écrit désormais dans son propre dossier pour la séance");
                 drop(slot);
-                return synthesize_with_worker(p, text, urgent); // une seule reprise : palier suivant
+                return synthesize_with_worker(p, text, prep); // une seule reprise : palier suivant
             }
             if e == NOT_WRITTEN {
                 WORKER_OUT.store(OUT_NONE, std::sync::atomic::Ordering::Relaxed);
@@ -903,7 +959,7 @@ pub fn tts_synthesize(
     voice_id: Option<String>,
     rate: Option<f32>,
     speaker_id: Option<u32>,
-    urgent: Option<bool>,
+    prep: Option<bool>,
     cache_key: Option<String>,
 ) -> AppResult<String> {
     let p = prepare(&app, &lang, voice_id.as_deref(), rate, speaker_id)?;
@@ -926,13 +982,16 @@ pub fn tts_synthesize(
             return Ok(base64_encode(&bytes));
         }
     }
+    // Phrase préparée d'avance : priorité basse, le jeu d'abord. Sinon elle est à dire.
+    let prep = prep.unwrap_or(false);
+    let _to_say = (!prep).then(ToSay::new);
     // Texte vide : comportement historique (pas de requête JSON vide au worker).
     let bytes = if text.trim().is_empty() {
-        synthesize_one_shot(&p, &text)?
+        synthesize_one_shot(&p, &text, prep)?
     } else {
-        match synthesize_with_worker(&p, &text, urgent.unwrap_or(false)) {
+        match synthesize_with_worker(&p, &text, prep) {
             Some(b) => b,
-            None => synthesize_one_shot(&p, &text).inspect_err(|e| crate::app_warn!("Piper (repli sans processus) : {e}"))?,
+            None => synthesize_one_shot(&p, &text, prep).inspect_err(|e| crate::app_warn!("Piper (repli sans processus) : {e}"))?,
         }
     };
     if let Some(path) = &cached {
@@ -956,7 +1015,7 @@ pub fn tts_warmup(
     if worker_out() == OUT_NONE {
         return Ok(()); // rien à préchauffer : chaque phrase lance son Piper
     }
-    synthesize_with_worker(&p, "ok", false)
+    synthesize_with_worker(&p, "ok", true)
         .map(|_| ())
         .ok_or_else(|| AppError::Internal("démarrage du worker Piper impossible".into()))
 }
@@ -989,6 +1048,18 @@ pub(crate) fn base64_encode(data: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Une préparation reste discrète, sauf si une phrase attend ou si elle n'avance pas.
+    #[test]
+    fn a_prepared_phrase_gives_way() {
+        assert!(!hurry_prep(Duration::from_millis(200), 0));
+        assert!(hurry_prep(Duration::from_millis(200), 1));
+        assert!(hurry_prep(PREP_PATIENCE, 0));
+        assert!(PREP_PATIENCE * 2 < request_timeout("ok"), "il reste le temps de finir");
+        let before = TO_SAY.load(std::sync::atomic::Ordering::SeqCst);
+        drop(ToSay::new());
+        assert_eq!(TO_SAY.load(std::sync::atomic::Ordering::SeqCst), before);
+    }
 
     #[test]
     #[cfg(windows)]

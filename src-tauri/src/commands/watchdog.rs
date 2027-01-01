@@ -54,6 +54,32 @@ const RELOAD_GAP: Duration = Duration::from_secs(120);
 /// Un tour de boucle de 1 s qui en dure plus que ça → veille ou système bloqué.
 const SUSPEND_GAP: Duration = Duration::from_secs(5);
 
+// ── Plantages natifs ─────────────────────────────────────────────────────────
+
+/// Laisse Windows consigner un plantage natif (événement, image mémoire). Lancée par
+/// Node (`npm run tauri dev`), l'app hérite d'un mode d'erreur qui les masque : elle
+/// disparaissait alors sans aucune trace. À appeler avant tout le reste.
+#[cfg(windows)]
+pub fn let_windows_report_crashes() {
+    unsafe {
+        SetErrorMode(GetErrorMode() & !SEM_NOGPFAULTERRORBOX);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn let_windows_report_crashes() {}
+
+/// Drapeau qui retire à Windows le signalement des plantages du processus.
+#[cfg(windows)]
+const SEM_NOGPFAULTERRORBOX: u32 = 0x0002;
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetErrorMode() -> u32;
+    fn SetErrorMode(mode: u32) -> u32;
+}
+
 // ── Témoin de séance ─────────────────────────────────────────────────────────
 
 /// Contenu du témoin (`clé=valeur`, une par ligne ; dates locales RFC 3339).
@@ -559,6 +585,16 @@ mod tests {
         write_marker(&path, &Marker::default()).unwrap();
         assert!(matches!(begin_at(&path, "3.1.0"), PreviousEnd::Abnormal(_)));
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn windows_reports_crashes_even_when_the_parent_hid_them() {
+        const SEM_FAILCRITICALERRORS: u32 = 0x0001;
+        let before = unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX) };
+        let_windows_report_crashes();
+        let after = unsafe { SetErrorMode(before) };
+        assert_eq!(after, SEM_FAILCRITICALERRORS, "seul le masquage des plantages est retiré");
     }
 
     #[test]

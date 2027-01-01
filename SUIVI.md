@@ -183,6 +183,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-131 | Modèles payants à jour, un modèle conseillé posé d'office et non le plus récent (2026-12-30) | [D-131-modeles-payants-conseilles.md](docs/decisions/D-131-modeles-payants-conseilles.md) |
 | D-132 | Utilisation de l'IA suivie sur le PC ; questions non comprises gardées, envoyées si le pilote le veut (2026-12-30) | [D-132-utilisation-ia-et-questions-non-comprises.md](docs/decisions/D-132-utilisation-ia-et-questions-non-comprises.md) |
 | D-133 | Derek et Nina : l'ingénieur s'accorde avec sa voix (2026-12-30) | [D-133-derek-et-nina.md](docs/decisions/D-133-derek-et-nina.md) |
+| D-134 | Mémoire rendue quand elle ne sert pas : overlays, voix, télémétrie (2026-12-31) | [D-134-memoire-rendue.md](docs/decisions/D-134-memoire-rendue.md) |
 
 ---
 
@@ -373,7 +374,7 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 
 - `vite.config.ts` fixe `strictPort: true` : si 5173 est occupé, Vite **échoue** au lieu de glisser sur 5174, et Tauri signale `beforeDevCommand` en erreur. Un `tauri dev` resté vivant garde le port : `netstat -ano | findstr :5173`, puis `taskkill /PID <pid> /T /F`. Tuer le seul `node vite.js` ne suffit pas — le CLI Tauri le relance ; il faut couper l'arbre depuis `npm run tauri dev`.
 - **`npm run dev:reset` / `npm run dev:clean`** (`scripts/dev-reset.ps1`) règlent les deux blocages de dev d'un coup : arrêt de l'app `target\debug\lmustatsviewer.exe` restée vive, arrêt des CLI `node`/`tauri` du dépôt, vérification du **verrou Windows** sur l'exécutable (une app en cours d'exécution ne peut pas être réécrite : cargo échoue alors en `os error 5` et `tauri dev` sort sans fenêtre), puis libération du port 5173. `dev:reset` enchaîne sur le lancement, `dev:clean` s'arrête après le nettoyage ; `-Force` n'est là que pour un port tenu par un processus étranger au dépôt (jamais tué par défaut). L'app installée n'est jamais touchée.
-- **Plantage « mémoire abîmée » (`0xc0000374`)** : `scripts/memcheck-on.ps1` active la vérification mémoire de Windows pour `lmustatsviewer.exe` (installée et dev), `scripts/memcheck-off.ps1` la coupe. Administrateur, à lancer par Cris. L'image mémoire complète va dans `%LOCALAPPDATA%\CrashDumps` : elle peut contenir des clés d'accès, jamais dans le dépôt.
+- **Plantage « mémoire abîmée » (`0xc0000374`)** : en dev, lancer l'app par `python scripts/heap-watch.py` (sans administrateur, commandes vocales comprises ; rapport dans `src-tauri/target/heap-watch/`). Pour l'app installée, `scripts/memcheck-on.ps1` active la vérification mémoire de Windows pour `lmustatsviewer.exe` (installée et dev), `scripts/memcheck-off.ps1` la coupe. Administrateur, à lancer par Cris, et sans commande vocale : Vosk l'arrête. L'image mémoire complète va dans `%LOCALAPPDATA%\CrashDumps` : elle peut contenir des clés d'accès, jamais dans le dépôt.
 - Specs (`COACH-LIVE-SPEC.md`, `COMMUNITY-SPEC.md`, `PLAN-VOIX-PREPAREE.md`) : citées par le code Rust/TS, **ne pas les déplacer**.
 - Autre session ouverte sur le dépôt ? `SUIVI-JOURNAL.md` est le seul endroit où l'on ajoute — en tête, jamais à la fin.
 
@@ -417,6 +418,7 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 27. Mémoire du coach par circuit : faite (D-90), à essayer en jeu
 28. Audit du 2026-12-28 : [rapport](docs/audits/AUDIT-2026-12-28.md), 8 points graves et ordres au stand corrigés, le reste à faire
 29. Audit du 2026-12-31, avant la 1.2.2 : [rapport](docs/audits/AUDIT-2026-12-31.md), corrigé le jour même (§10) ; restent la publication (§8) et les essais en jeu
+30. Audit du 2027-01-01 : [rapport](docs/audits/AUDIT-2027-01-01.md), 15 points graves à corriger, le reste à trier, six décisions de Cris (§14)
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

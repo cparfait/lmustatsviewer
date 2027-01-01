@@ -29,6 +29,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { normalizeGainFor } from "@/lib/loudness";
 import { ambienceFits } from "@/lib/pitAmbience";
+import { PhraseCache } from "@/lib/phraseCache";
 import i18n from "i18next";
 import { dictLang } from "@/i18n/dicts";
 import { appLog, isTauri } from "@/lib/api";
@@ -393,6 +394,8 @@ const TTL: Record<VoicePriority, number> = {
  * une réponse au pilote, même commencée.
  */
 const SHORT_TTL_MS = 4000;
+/** Retard toléré à la synthèse d'une alerte de l'instant (« voiture à gauche ») avant de la taire. */
+const LATE_GRACE_MS = 1500;
 /** Réponse coupée par une alerte à vie courte : reprise au plus tôt après ce délai (ms). */
 const ANSWER_RESUME_MS = 4000;
 /** Reprises d'une même réponse coupée, au plus. */
@@ -848,9 +851,24 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
 // ── Pré-synthèse (callouts prédictifs coach, COACH-LIVE-SPEC.md §8, P3.3) ──────
 // Piper est asynchrone (~100-300 ms) : synthétiser au moment du déclenchement
 // prédictif raterait la fenêtre « ≥ 2 s avant le freinage ». On pré-synthétise les
-// textes fixes au chargement du combo et on rejoue l'`AudioBuffer` décodé (un
-// `AudioBuffer` est réutilisable via plusieurs `BufferSource`).
-const synthCache = new Map<string, AudioBuffer>();
+// textes fixes au chargement du combo ; le fichier audio reste en mémoire, décodé au
+// moment de parler (`phraseCache.ts`).
+const synthCache = new PhraseCache<AudioBuffer>();
+
+/** Fichier audio d'où vient un son décodé, pour le garder prêt (`rememberPhrase`). */
+const sourceBytes = new WeakMap<AudioBuffer, ArrayBuffer>();
+
+/** Décode un fichier audio en gardant sa source ; `null` s'il est illisible. */
+async function decodeAudio(ctx: AudioContext, bytes: ArrayBuffer): Promise<AudioBuffer | null> {
+  try {
+    const source = bytes.slice(0); // `decodeAudioData` vide le tampon qu'on lui donne
+    const buffer = await ctx.decodeAudioData(bytes);
+    sourceBytes.set(buffer, source);
+    return buffer;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Propriétaire du préchauffage : l'ingénieur et le coach ne vident que le leur.
@@ -1007,8 +1025,14 @@ async function synthBuffer(
   ctx: AudioContext,
   code: string,
   text: string,
-  urgent = false,
+  prep = false,
 ): Promise<AudioBuffer | null> {
+  const bytes = await synthBytes(code, text, prep);
+  return bytes && decodeAudio(ctx, bytes);
+}
+
+/** Synthétise un texte via Piper, sans le décoder ; `null` si Piper échoue. */
+async function synthBytes(code: string, text: string, prep = false): Promise<ArrayBuffer | null> {
   let b64: string;
   const spoken = localPronunciation(localGender(text, code), code);
   try {
@@ -1018,8 +1042,8 @@ async function synthBuffer(
       voiceId: piperVoice(code),
       rate: speechRate,
       speakerId: undefined,
-      // Sécurité / spotter : Piper passe en priorité normale le temps de la phrase.
-      urgent: urgent || undefined,
+      // Préparée d'avance : Piper reste en priorité basse. À dire : il passe devant.
+      prep: prep || undefined,
       // Phrase fixe : relue sur disque si elle y est, sans attendre Piper.
       cacheKey: isFixedPhrase(text) ? await piperCacheKey(code, spoken) : undefined,
     });
@@ -1029,7 +1053,7 @@ async function synthBuffer(
   }
   if (!b64) return null;
   try {
-    return await ctx.decodeAudioData(base64ToArrayBuffer(b64));
+    return base64ToArrayBuffer(b64);
   } catch {
     return null;
   }
@@ -1067,9 +1091,9 @@ export async function prewarmSpeech(
     const text = normalizeForTts(raw, lang);
     const key = synthKey(code, text);
     if (synthCache.has(key)) continue;
-    const buffer = await synthBuffer(ctx, code, text);
-    if (buffer) {
-      synthCache.set(key, buffer);
+    const bytes = await synthBytes(code, text, true);
+    if (bytes) {
+      synthCache.set(key, bytes);
       mine.add(key);
     } else if (piperDown(code)) break; // Piper indisponible → inutile d'insister
   }
@@ -1088,9 +1112,9 @@ export async function prewarmSpeech(
       continue;
     }
     if (gen !== prewarmGen[owner] || inflight) return;
-    const buffer = await cloudCachedBuffer(ctx, code, text);
-    if (buffer) {
-      synthCache.set(cloudKey, buffer);
+    const bytes = await cloudCachedAudio(text, code, speechRate, { count: true });
+    if (bytes) {
+      synthCache.set(cloudKey, bytes);
       mine.add(cloudKey);
     }
     // Accueil sans chiffre : il nomme le circuit, donc lui aussi se recolle.
@@ -1119,15 +1143,15 @@ export function clearSpeechCache(owner?: SpeechCacheOwner) {
 }
 
 // Phrases fixes (drapeaux, box, spotter…) : sans chiffre et courtes, elles
-// reviennent mot pour mot. On garde leur tampon nu (l'habillage radio est
-// appliqué à chaque lecture) pour les rejouer sans repasser par Piper. Plafond
-// bas : un tampon de 2-3 s pèse quelques centaines de Ko.
+// reviennent mot pour mot. On garde leur fichier audio nu (l'habillage radio est
+// appliqué à la lecture) pour les rejouer sans repasser par Piper.
 const FIXED_MAX = 60;
 const fixedKeys: string[] = [];
 
 function rememberPhrase(key: string, buffer: AudioBuffer) {
-  if (synthCache.has(key)) return;
-  synthCache.set(key, buffer);
+  const bytes = sourceBytes.get(buffer);
+  if (!bytes || synthCache.has(key)) return;
+  synthCache.set(key, bytes);
   fixedKeys.push(key);
   if (fixedKeys.length > FIXED_MAX) synthCache.delete(fixedKeys.shift()!);
 }
@@ -1279,23 +1303,13 @@ function renderTag(code: string): string {
 /** Synthèse en ligne → `AudioBuffer` décodé, ou `null` (Piper prend le relais). */
 async function cloudBuffer(ctx: AudioContext, code: string, text: string, patient = false): Promise<AudioBuffer | null> {
   const bytes = await cloudSynth(text, code, speechRate, { cacheable: isFixedPhrase(text), patient });
-  if (!bytes) return null;
-  try {
-    return await ctx.decodeAudioData(bytes);
-  } catch {
-    return null;
-  }
+  return bytes && decodeAudio(ctx, bytes);
 }
 
 /** Phrase préparée (cache disque) → `AudioBuffer`, sans requête ; `null` sinon. */
 async function cloudCachedBuffer(ctx: AudioContext, code: string, text: string, count = true): Promise<AudioBuffer | null> {
   const bytes = await cloudCachedAudio(text, code, speechRate, { count });
-  if (!bytes) return null;
-  try {
-    return await ctx.decodeAudioData(bytes);
-  } catch {
-    return null;
-  }
+  return bytes && decodeAudio(ctx, bytes);
 }
 
 // ── Banc d'écoute (Config → Voix IA en ligne) : jamais de requête au fournisseur ──
@@ -1389,7 +1403,7 @@ async function cloudAudio(
     if (assembled || stale()) return assembled;
   }
   if (mode === "live" && cloudVoiceReady()) {
-    const cached = synthCache.get(cloudKey);
+    const cached = await synthCache.get(ctx, cloudKey);
     if (cached) return cached;
     // Annonce reprise après être passée derrière une plus urgente : même requête.
     const pending = item.cloudPending ?? cloudBuffer(ctx, code, item.text, item.opts?.patient === true);
@@ -1403,7 +1417,7 @@ async function cloudAudio(
   }
   if (mode === "cached" && cloudVoiceOn()) {
     // Phrase urgente : mémoire (pré-chargée) puis cache disque, jamais le réseau.
-    const cached = synthCache.get(cloudKey);
+    const cached = await synthCache.get(ctx, cloudKey);
     if (cached) return cached;
     if (isFixedPhrase(item.text)) {
       const raw = await cloudCachedBuffer(ctx, code, item.text);
@@ -1425,9 +1439,10 @@ async function cloudAudio(
  * Synthèse (voix en ligne ou Piper) + lecture de l'annonce `job`. Renvoie false
  * si Piper est indisponible (repli voix système). Si `job` n'est plus la
  * synthèse en cours à l'arrivée de l'audio (annulée ou devancée), rien ne joue —
- * pas même en repli ; l'audio est gardé pour la reprise.
+ * pas même en repli ; l'audio est gardé pour la reprise. « late » : alerte de l'instant
+ * (`SHORT_TTL_MS`) prête bien après son échéance, elle serait fausse : pas dite.
  */
-async function trySynthAndPlay(job: InFlight): Promise<boolean> {
+async function trySynthAndPlay(job: InFlight): Promise<boolean | "late"> {
   const item = job.item;
   if (!item.opts?.recordedAudio && (!isTauri())) return false;
   const code = norm(item.lang);
@@ -1446,9 +1461,9 @@ async function trySynthAndPlay(job: InFlight): Promise<boolean> {
   // Callout pré-synthétisé (P3.3) ou phrase fixe déjà dite → lecture immédiate,
   // sans appel Piper.
   const key = synthKey(code, item.text);
-  if (!raw) raw = synthCache.get(key) ?? null;
+  if (!raw) raw = await synthCache.get(ctx, key);
   if (!raw) {
-    raw = await synthBuffer(ctx, code, item.text, PRIORITY_RANK[item.priority] >= PRIORITY_RANK.critical);
+    raw = await synthBuffer(ctx, code, item.text);
     if (raw && isFixedPhrase(item.text)) rememberPhrase(key, raw);
   }
   if (stale()) {
@@ -1462,6 +1477,7 @@ async function trySynthAndPlay(job: InFlight): Promise<boolean> {
     item.audio = raw;
     return true;
   }
+  if (isAlert(item) && item.ttl <= SHORT_TTL_MS && Date.now() > item.expiry + LATE_GRACE_MS) return "late";
   playBuffer(ctx, buffer, item);
   return true;
 }
@@ -1508,7 +1524,7 @@ async function pump() {
   const item = queue.splice(idx, 1)[0];
   const job: InFlight = { item, rank: PRIORITY_RANK[item.priority] };
   inflight = job;
-  let played = false;
+  let played: boolean | "late" = false;
   try {
     played = await trySynthAndPlay(job);
   } catch {
@@ -1517,6 +1533,12 @@ async function pump() {
   // Annulée ou devancée pendant la synthèse : la file a déjà repris sans elle.
   if (inflight !== job) return;
   inflight = null;
+  if (played === "late") {
+    void appLog.write("info", "radio", `non dite (prête trop tard) : ${item.raw.slice(0, 80)}`).catch(() => {});
+    item.onEnd?.();
+    void pump();
+    return;
+  }
   if (!played) {
     // Plus de voix Windows dans l'app (D-81) : Derek manquant ou en panne, la phrase n'est
     // pas dite (tracée). La voix du navigateur ne sert plus qu'en développement hors Tauri.

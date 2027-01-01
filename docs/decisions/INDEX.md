@@ -131,3 +131,4 @@
 | D-131 | Modèles payants à jour, un modèle conseillé posé d'office et non le plus récent (2026-12-30) | [D-131-modeles-payants-conseilles.md](D-131-modeles-payants-conseilles.md) |
 | D-132 | Utilisation de l'IA suivie sur le PC ; questions non comprises gardées, envoyées si le pilote le veut (2026-12-30) | [D-132-utilisation-ia-et-questions-non-comprises.md](D-132-utilisation-ia-et-questions-non-comprises.md) |
 | D-133 | Derek et Nina : l'ingénieur s'accorde avec sa voix (2026-12-30) | [D-133-derek-et-nina.md](D-133-derek-et-nina.md) |
+| D-134 | Mémoire rendue quand elle ne sert pas : overlays, voix, télémétrie (2026-12-31) | [D-134-memoire-rendue.md](D-134-memoire-rendue.md) |

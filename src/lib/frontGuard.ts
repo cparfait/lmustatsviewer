@@ -15,6 +15,9 @@ import { createErrorThrottle } from "@/lib/errorThrottle";
 /** Période du battement (Rust juge la page figée après 10 s de silence). */
 const HEARTBEAT_MS = 2500;
 
+/** Période du nettoyage des mesures de React (version de dev). */
+const MEASURE_CLEANUP_MS = 2000;
+
 let installed = false;
 
 function describe(reason: unknown): { message: string; stack?: string } {
@@ -53,6 +56,16 @@ export function installGlobalErrorLogging(source: string): void {
     const { message, stack } = describe(ev.reason);
     write(throttle.take(`promesse rejetée non gérée : ${message}`, stack));
   });
+}
+
+/**
+ * Version de dev seulement : React y écrit une mesure (`performance.measure`) par
+ * composant rendu, propriétés comprises, et ne les efface jamais. Avec les overlays
+ * à 20 trames/s, la page prenait près de 200 Mo par minute, jusqu'à saturer le PC.
+ * Les outils de développement reçoivent les mesures à leur création : rien n'y manque.
+ */
+export function startMeasureCleanup(): void {
+  window.setInterval(() => performance.clearMeasures(), MEASURE_CLEANUP_MS);
 }
 
 /** Battement de la page principale (à appeler dans la fenêtre `main` seulement). */

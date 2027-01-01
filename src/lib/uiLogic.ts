@@ -24,6 +24,23 @@ export function wrapNav(target: number, count: number): number {
 /** Bout de widget (px) qui doit rester à l'écran pour qu'on puisse encore l'attraper. */
 export const GRAB_PX = 24;
 
+/** Hauteur supposée (px, à l'échelle 1) d'un widget jamais affiché : large, pour ne rien couper. */
+const UNSEEN_HEIGHT = 700;
+
+/**
+ * Place à garder à un widget, dans le repère de ses réglages : la plus grande taille vue
+ * (`seen`), sinon sa largeur de référence et une hauteur large. Arrondie au pixel.
+ */
+export function widgetArea(
+  pos: { x: number; y: number; scale: number },
+  refWidth: number,
+  seen: { w: number; h: number } | undefined,
+): Rect {
+  const w = seen?.w || refWidth * pos.scale;
+  const h = seen?.h || UNSEEN_HEIGHT * pos.scale;
+  return { x: Math.floor(pos.x), y: Math.floor(pos.y), w: Math.ceil(w), h: Math.ceil(h) };
+}
+
 /** Le widget dépasse-t-il assez d'un écran pour être vu et attrapé à la souris ? */
 export function isOnScreen(r: Rect, screens: readonly Rect[]): boolean {
   const needW = Math.min(GRAB_PX, r.w);

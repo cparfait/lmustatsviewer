@@ -2399,6 +2399,12 @@ export const overlay = {
   getScreens: () => invoke<OverlayScreen[]>("get_overlay_screens"),
   /** Recale la fenêtre overlay sur le bureau virtuel courant (écrans déplacés). */
   refreshBounds: () => invoke<void>("refresh_overlay_bounds"),
+  /**
+   * Emplacements des widgets activés (px CSS, relatifs à l'écran principal) : hors du mode
+   * Édition, la fenêtre se limite à leurs écrans (D-134). `true` : elle a bougé, relire `getOrigin`.
+   */
+  setCover: (widgets: { x: number; y: number; w: number; h: number }[]) =>
+    invoke<boolean>("set_overlay_cover", { widgets }),
 };
 
 // ─── Modèles vocaux téléchargeables (`assets`) ──────────────────────────────

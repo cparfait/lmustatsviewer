@@ -4,6 +4,11 @@
 > se font dans `SUIVI.md` §7 ; ce fichier garde le détail et l'historique de chaque point.
 > Marqueurs : ⏳ ouvert · ✅ fait · 🔴 risque/danger · ℹ️ information · 🔒 verrouillé.
 
+- ⏳ **Audit du 2027-01-01** — [rapport](../audits/AUDIT-2027-01-01.md), 185 points dont 15 graves, rien de corrigé. À faire :
+  1. ⏳ Avant la 1.2.2 : la liste du §1 (corrections courtes, ordres au stand, coach, multi-classes, J-3, P-1).
+  2. ⏳ Six décisions de Cris, §14.
+  3. ⏳ À confirmer en jeu, §12 : arrêt au stand du joueur (C-7), neutralisation complète (V-18), setup « vide » (T-20), amortisseurs (T-23), tour de référence du coach (K-3).
+  4. ⏳ 32 propositions, §13, à commencer par une seule fonction par règle (I-1) et le banc de prédiction (I-2).
 - ✅ **Audit du 2026-12-31, avant la 1.2.2** — [rapport](../audits/AUDIT-2026-12-31.md) corrigé le jour même (§10). Reste :
   1. ⏳ Publication : date et `dev` du changelog, `version.json`, serveur à déployer avant l'app.
   2. ⏳ Essais en jeu : `VALIDATION-EN-JEU.md`, section du 31 décembre.
@@ -141,8 +146,11 @@
   saturés, 1 à 5 s par phrase (medium) en priorité basse, car `piper.exe` ne borne pas ses
   threads onnxruntime. **Atténué le 2026-10-18** (`tts.rs`) : worker limité à 2 cœurs
   (affinité, les plus hauts) et passé en priorité normale le temps d'une phrase urgente
-  (sécurité, spotter) ; nouvelles alertes urgentes pré-synthétisées. Reste à **mesurer en
-  jeu** (avec OBS en encodage CPU) ; piste suivante si insuffisant : `ort` avec 2 threads.
+  (sécurité, spotter) ; nouvelles alertes urgentes pré-synthétisées. **Insuffisant en course
+  le 2026-12-31** (PC à 100 %) : 13 à 26 s en priorité basse pour charger et dire la première
+  phrase, 6 phrases de la course jamais dites. Toute phrase à dire passe maintenant au-dessus
+  de la normale (1,3 s, puis 0,1 à 0,2 s), toujours sur 2 cœurs ; seules les phrases préparées
+  d'avance restent en priorité basse. Reste à **vérifier en jeu** ; piste suivante : `ort`.
 - ✅ **Voix locale haut de gamme pour grosses configs** (2026-12-06 ; sans objet depuis D-55, constaté le 2026-12-14 : l'app n'installe plus de serveur de voix, le joueur peut seulement ajouter le sien) :
   fournisseur « Local (ce PC) » livré (serveur compatible OpenAI). Chatterbox Multilingual
   mesuré : trop lent pour le direct (4-8 s par phrase sur RTX 4090, 3,7 Go de VRAM), seul

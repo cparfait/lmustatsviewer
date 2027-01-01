@@ -149,8 +149,8 @@ export function qualiFlyingLap(i: {
   return true;
 }
 
-/** Messages tolérés dans la voie des stands (`recall:` : l'accueil au circuit se dit au garage). */
-const PIT_LANE_OK = ["pit:", "vigie:", "watch:", "recall:", "pen:", "driverSwap", "msg:", "sc:", "tyres:stock"];
+/** Messages tolérés dans la voie des stands (`recall:` : l'accueil au circuit et `tyres:start` : les pneus du départ se disent au garage). */
+const PIT_LANE_OK = ["pit:", "vigie:", "watch:", "recall:", "pen:", "driverSwap", "msg:", "sc:", "tyres:stock", "tyres:start"];
 
 const starts = (key: string, list: string[]) => list.some((p) => key.startsWith(p));
 

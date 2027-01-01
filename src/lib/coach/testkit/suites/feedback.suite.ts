@@ -61,6 +61,12 @@ export function run(): void {
     // Monoclasse : identique au général même avec le réglage.
     const mono = multi.filter((s) => s.vehicle_class === "LMP3").map((s, i) => ({ ...s, position: i + 1 }));
     eq(scopedPosition(mono, true)!.cls, null, "monoclasse : pas de suffixe de classe");
+    // Seul de sa classe (18 Hypercars et une GT3) : la place au général, pas « en tête ».
+    const solo = multi.map((s) => (s.is_player ? { ...s, vehicle_class: "GT3 seule", class_position: 1 } : s));
+    const only = scopedPosition(solo, true)!;
+    eq(only.pos, 3, "seul de sa classe : place au général");
+    eq(only.cls, null, "seul de sa classe : pas de suffixe de classe");
+    ok(only.ahead?.position === 2 && only.behind?.position === 4, "seul de sa classe : voisins au général");
   }
 
   section("spotter.predictPitExit (classe)");

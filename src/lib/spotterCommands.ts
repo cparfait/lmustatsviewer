@@ -603,6 +603,36 @@ export function isCommandOverridden(lang: string, intent: Intent): boolean {
   return !!ov && ov.length > 0;
 }
 
+// ── Réparations au stand ──────────────────────────────────────────────────────
+
+export type RepairIntent = "pitRepairAll" | "pitRepairBody" | "pitRepairNone";
+
+/**
+ * Ordres de réparation ajoutés à la liste fermée. Sans eux, « répare tout », mal entendu
+ * par la dictée libre (« elle est partout »), était lu « répartition » par la liste et
+ * recevait la répartition de freinage (séance de Cris du 2026-12-31). Pas modifiables :
+ * l'ordre est toujours relu, rien n'est écrit sans un « oui ».
+ */
+export const REPAIR_PHRASES: Record<string, Record<RepairIntent, string[]>> = {
+  fr: { pitRepairAll: ["répare tout", "tout réparer", "répare la voiture"], pitRepairBody: ["répare la carrosserie"], pitRepairNone: ["ne répare rien", "ne répare pas"] },
+  en: { pitRepairAll: ["repair everything", "fix everything", "repair the car"], pitRepairBody: ["repair the bodywork"], pitRepairNone: ["no repairs", "don't repair"] },
+  es: { pitRepairAll: ["repara todo", "repara el coche"], pitRepairBody: ["repara la carrocería"], pitRepairNone: ["no reparar nada", "sin reparaciones"] },
+  de: { pitRepairAll: ["alles reparieren", "repariere alles", "repariere das auto"], pitRepairBody: ["karosserie reparieren"], pitRepairNone: ["nichts reparieren", "nicht reparieren"] },
+  it: { pitRepairAll: ["ripara tutto", "ripara la macchina"], pitRepairBody: ["ripara la carrozzeria"], pitRepairNone: ["non riparare niente", "non riparare"] },
+  pt: { pitRepairAll: ["repara tudo", "conserta tudo", "repara o carro"], pitRepairBody: ["repara a carroceria"], pitRepairNone: ["não repara nada", "sem reparos"] },
+  nl: { pitRepairAll: ["repareer alles", "repareer de auto"], pitRepairBody: ["repareer de carrosserie"], pitRepairNone: ["niets repareren", "geen reparaties"] },
+  pl: { pitRepairAll: ["napraw wszystko", "napraw auto"], pitRepairBody: ["napraw karoserię"], pitRepairNone: ["nic nie naprawiaj", "bez naprawy"] },
+  ru: { pitRepairAll: ["почини всё", "почини машину"], pitRepairBody: ["почини кузов"], pitRepairNone: ["ничего не чини", "без ремонта"] },
+};
+
+/** Lecture de la liste fermée → ordre de réparation (phrase entière seulement). */
+export function repairIntent(text: string, lang: string): RepairIntent | null {
+  const hay = text.trim().toLowerCase();
+  const table = REPAIR_PHRASES[norm(lang)];
+  if (!hay || !table) return null;
+  return (Object.keys(table) as RepairIntent[]).find((k) => table[k].includes(hay)) ?? null;
+}
+
 // ── Grammaire + matching (utilisent les phrases courantes) ────────────────────
 
 /** Liste plate de toutes les phrases d'une langue (grammaire passée à Vosk). */
@@ -611,6 +641,7 @@ export function buildGrammar(lang: string): string[] {
   for (const intent of INTENTS) {
     for (const p of getPhrases(lang, intent)) set.add(p.toLowerCase());
   }
+  for (const list of Object.values(REPAIR_PHRASES[norm(lang)] ?? {})) for (const p of list) set.add(p);
   return [...set];
 }
 

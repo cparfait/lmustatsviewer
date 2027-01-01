@@ -7,7 +7,7 @@ import { OverlayApp } from "./components/overlay/OverlayApp";
 import { WidgetIndex, WidgetPage } from "./components/overlay/WidgetPage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { isTauri } from "./lib/api";
-import { installGlobalErrorLogging, startHeartbeat } from "./lib/frontGuard";
+import { installGlobalErrorLogging, startHeartbeat, startMeasureCleanup } from "./lib/frontGuard";
 import { i18nReady } from "./i18n";
 import { startDisplayScale } from "./lib/displayScale";
 import { mountWindowControls } from "./components/layout/WindowControls";
@@ -28,6 +28,8 @@ function currentWindowLabel(): string {
 // Erreurs JS non capturées → `app.log`, dans toutes les fenêtres de l'app, dès le
 // chargement du module (avant même la fin de l'init i18n).
 if (isTauri()) installGlobalErrorLogging(currentWindowLabel());
+// Absent de la version publiée : seul React en version de dev remplit la mémoire.
+if (import.meta.env.DEV) startMeasureCleanup();
 
 // With i18next v26, init() is always async even with inline resources.
 // We wait for the promise before the first render so t() always returns

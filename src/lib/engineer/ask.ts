@@ -74,7 +74,7 @@ import { answerIntent, citedCornerAnswer, lossesAt, currentPitWindow, findCited,
 import { FOLLOW_UP_S, followUp, hasPronoun, splitQuestions, type LastAsk } from "@/lib/engineer/dialogue";
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { coachRecentDiagnostics } from "@/lib/coach";
-import { commandFromPhrases, isAction, noOrWrong } from "@/lib/engineer/commandPick";
+import { commandFromPhrases, isAction, noOrWrong, repairFromList } from "@/lib/engineer/commandPick";
 import { pitOrderAnswer, refusesOrder } from "@/lib/engineer/answerPick";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { KIND_FACTS, MAX_FACTS, factsBlock } from "@/lib/ai/facts";
@@ -913,6 +913,14 @@ What the driver said: "${free}"`,
     }
   }
 
+  // « Répare tout » que la dictée libre a mal entendu (« elle est partout ») : lu par la liste.
+  // Jamais à la place d'une réponse à l'ordre qui attend.
+  const listRepair =
+    !r.intent && !r.ambiguous && mode !== "ai" && !firstRunTest && !(engineer.pitOrders.waiting && pitOrderAnswer(norm))
+      ? repairFromList(free, strict, lang, mode !== "local" && st0.aiCoachEnabled)
+      : null;
+  if (listRepair) r = { ...r, intent: listRepair, candidates: [listRepair], guess: listRepair };
+
   // Actions asynchrones : menu des stands (écritures dans le jeu), réveil, note vocale.
   if (r.intent && (PIT_CMDS.has(r.intent) || r.intent === "alarm" || r.intent === "voiceNote" || r.intent === "cornerMute" || r.intent === "cornerUnmute")) {
     if (o.dryRun) return say(t("config.engineerTestCommand", { name: commandLabel(t, r.intent) }), "command");
@@ -946,7 +954,7 @@ What the driver said: "${free}"`,
     }
     // Ordre relu, toujours : rien n'est écrit avant le « oui » du pilote.
     if (r.intent !== "pitPlan") {
-      const prep = await preparePitCommand(r.intent as PitCmd, data, norm, t, pitO);
+      const prep = await preparePitCommand(r.intent as PitCmd, data, listRepair ? normalize(strict, lang) : norm, t, pitO);
       if (!prep.changes) return say(prep.text, "command");
       return sayOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
     }

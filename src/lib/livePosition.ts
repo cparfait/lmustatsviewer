@@ -64,7 +64,9 @@ export function gapBetween(ahead: LiveStanding, behind: LiveStanding): number | 
  * vocal (annonces, statut, réponses parlées). En multiclasse avec
  * `classScope`, tout est ramené à la classe du joueur : place dans la classe,
  * voiture de la classe devant/derrière, écarts entre elles. Sinon (monoclasse,
- * ou réglage désactivé) : classement général, comme historiquement.
+ * ou réglage désactivé) : classement général, comme historiquement. Seul de sa
+ * classe : général aussi, « en tête en GT3 » ne voulait rien dire au 19e rang et
+ * aucune place gagnée ou perdue n'était annoncée.
  */
 export interface ScopedPosition {
   /** Place annoncée (classe ou générale). */
@@ -85,7 +87,8 @@ export function scopedPosition(standings: LiveStanding[], classScope: boolean): 
   if (!me || me.position <= 0) return null;
   const pos0 = (x: number | undefined | null) => (x != null && x > 0 ? x : null);
 
-  if (classScope && isMulticlass(standings) && me.class_position > 0) {
+  const alone = !standings.some((s) => !s.is_player && s.vehicle_class === me.vehicle_class);
+  if (classScope && !alone && isMulticlass(standings) && me.class_position > 0) {
     const pos = me.class_position;
     const mate = (p: number) =>
       standings.find((s) => s.vehicle_class === me.vehicle_class && s.class_position === p) ?? null;

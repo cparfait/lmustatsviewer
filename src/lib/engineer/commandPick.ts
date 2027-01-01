@@ -4,7 +4,7 @@
  * par `ask.ts`.
  */
 
-import { matchIntent } from "@/lib/spotterCommands";
+import { matchIntent, repairIntent, type RepairIntent } from "@/lib/spotterCommands";
 import { RADIO_COMMANDS, type AnswerIntent } from "@/lib/engineer/router";
 import { PIT_CMDS } from "@/lib/engineer/pitVoice";
 
@@ -55,6 +55,18 @@ export function commandFromPhrases(free: string, strict: string, lang: string, a
     if (m && !(listed && (m === "yes" || m === "no" || !covers(strict, free)))) return m as AnswerIntent;
   }
   return null;
+}
+
+/**
+ * « Répare tout » entendu « elle est partout » par la dictée libre : la liste, elle, l'a
+ * bien lu. Mêmes règles que ci-dessus (prise de parole courte ou pas d'IA, dictée libre
+ * d'abord). À part, car un ordre du stand se relit avant d'être écrit.
+ */
+export function repairFromList(free: string, strict: string, lang: string, aiReady: boolean): RepairIntent | null {
+  const words = free.trim().split(/\s+/).filter(Boolean).length;
+  if (aiReady && words > 4) return null;
+  if (free.trim() && matchIntent(free, lang)) return null;
+  return repairIntent(strict, lang);
 }
 
 /**

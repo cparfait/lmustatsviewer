@@ -325,7 +325,8 @@ export class WetnessTrend {
     const slope = this.slopePerMin();
     if (!onWets && tr === "falling" && rain < 0.05 && slope != null && slope < 0 && (w - WET_ON) / -slope <= DRYING_SOON_MIN) return null;
     if (!onWets && (w >= WET_ON || (w >= WET_OFF && tr === "rising" && rain > 0.1))) return "toWets";
-    if (onWets && (w <= WET_OFF / 2 || (w <= WET_OFF && tr === "falling" && rain < 0.05))) return "toSlicks";
+    // Il pleut vraiment : la piste ne va pas rester sèche, on garde les pneus pluie.
+    if (onWets && rain <= 0.1 && (w <= WET_OFF / 2 || (w <= WET_OFF && tr === "falling" && rain < 0.05))) return "toSlicks";
     return null;
   }
 }

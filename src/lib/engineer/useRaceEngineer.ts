@@ -96,13 +96,14 @@ import { RivalTyreWatch, TyreStockWatch } from "./rivalTyres";
 import { SectorDuelCaller } from "./sectorDuel";
 import { gridBrief, gridSlot } from "./gridBrief";
 import { GarageExitWatch, garageFuelShort } from "./garageFuel";
+import { startPlace, StartTyreWatch, wetsFitted } from "./startTyres";
 import { sideClockS, sideReader } from "./sideCheck";
 import { StopLog } from "./stopReason";
 import { HARD_CONTACT, RIVAL_HIT_CONTACT, concerns, parseGameEvents, penaltyCause, penaltyType } from "./gameEvents";
 import { FuelRatioCaller, findRatioLine, fmtRatio, lapsShort, loadRatio, pickRatioOption, saveRatio } from "./fuelRatio";
 import { fmtLimitPoints, limitsOnPace } from "./penalties";
 import { driverRadio } from "./driverRadio";
-import { clearDeferredMenu, hasDeferredMenu, resetPitUndo, restoreDeferredMenu, servePenaltyInMenu, type PitChange } from "./pitVoice";
+import { clearDeferredMenu, hasDeferredMenu, planPitCommand, resetPitUndo, restoreDeferredMenu, servePenaltyInMenu, type PitChange } from "./pitVoice";
 import {
   answerIntent,
   energyPerLap,
@@ -121,7 +122,7 @@ import { EndgameWatcher } from "./endgame";
 import { CallCheck, callLine } from "./callCheck";
 import { PaceOutlook } from "./paceOutlook";
 import { chequeredPhrase, clockJumped, dnfStillDriving, RaceSeen, SAVE_RETRY_MS, saveVerdict } from "./debriefRadio";
-import { arrivalPhrase, arrivalRearms, arrivalWindow, loadTrackArrival, within } from "./trackRecall";
+import { arrivalPhrase, ArrivalPrep, arrivalRearms, arrivalWindow, loadTrackArrival, within } from "./trackRecall";
 import { TyreEventWatcher } from "./tyreEvents";
 import { StopBriefGate, stopBriefing, stopWorkText } from "./stopBriefing";
 import { formatPressure } from "./pressures";
@@ -337,6 +338,9 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const lateSays = useRef<{ key: string; text: string; prio: VoicePriority; score: number; ttlMs?: number; fill?: (d: LiveData) => string }[]>([]);
   /** Correction du ratio proposée : l'ordre s'ouvre quand la question est entendue. */
   const ratioOffer = useRef<{ changes: PitChange[]; lap: number } | null>(null);
+  /** Pneus du départ (pluie ou slicks) : conseil, puis menu proposé comme pour le ratio. */
+  const startTyres = useRef(new StartTyreWatch());
+  const startTyreOffer = useRef<{ changes: PitChange[]; lap: number } | null>(null);
   /** Un ordre du pilote attend son « oui » (ou sa relecture attend la fin du freinage). */
   const pilotOrdering = () => engineer.pitOrders.waiting || heldOrder() != null;
   /** Remarques spontanées du coach IA (réglage, coupé par défaut). */
@@ -442,7 +446,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   /** Dernier tour où la tendance de rythme a été évaluée. */
   const paceLap = useRef(-1);
   /** Tracé + classe déjà rappelés (une réplique par combo et par lancement). */
-  const recallKey = useRef("");
+  const recallPrep = useRef(new ArrivalPrep());
   /** Dernière séance vue, pour réarmer l'accueil à une nouvelle épreuve (`arrivalRearms`). */
   const recallSession = useRef<number | null>(null);
   /** Moment où l'accueil a été prêt (ms) : le journal mesure ce qu'il attend ensuite. */
@@ -475,6 +479,12 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     );
     void prewarmSpeech([...keys.flatMap((k) => splitVariants(t(k))), ...wheels], lang);
   }, [enabled, proximity, lang, t]);
+
+  // Jeu relié : Piper redémarré d'avance s'il avait rendu sa mémoire au repos (D-134).
+  const gameOn = !!data?.connected;
+  useEffect(() => {
+    if (enabled && gameOn) warmupVoice(lang);
+  }, [enabled, gameOn, lang]);
 
   // Coûts de chauffe et préférences radio mémorisés : chargés une fois ; les
   // préférences changées à la voix sont réécrites aussitôt.
@@ -626,8 +636,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       const myClass = mine?.vehicle_class ?? "";
       const myCar = mine?.vehicle_name ?? "";
       const key = `${track}|${radioClass(myClass)}|${myCar}`;
-      if (myClass && recallKey.current !== key) {
-        recallKey.current = key;
+      const ticket = myClass ? recallPrep.current.start(key) : null;
+      if (ticket != null) {
         recallText.current = null;
         recallNotes.current = null;
         // Course comprise : une course seule (sans essais avant) n'avait jamais d'accueil.
@@ -636,7 +646,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         const startedAt = performance.now();
         void loadTrackArrival(track, myClass, myCar, speak)
           .then(async (a) => {
-            if (!speak || recallKey.current !== key) return;
+            if (!speak || !recallPrep.current.isLast(ticket)) return;
             const text = arrivalPhrase(a, t, (s) => fmtLapVoice(s, t), (k, x) => variants.current.pick(k, x));
             const dataAt = performance.now();
             // Voix en ligne ou paquet : seuls ses morceaux sont chargés (disque), pas de Piper.
@@ -644,7 +654,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
               const warm = prewarmSpeech([text], lang, "arrival", { piperOnlyIfSpoken: true });
               await within(warm.catch(() => {}), ARRIVAL_PREWARM_MAX_MS, undefined);
             }
-            if (recallKey.current !== key) return;
+            if (!recallPrep.current.isLast(ticket)) return;
             recallText.current = text;
             const kept = coachNotes.here(track, myClass);
             recallNotes.current = kept.length ? variants.current.pick("live.spNotesHere", t("live.spNotesHere", { notes: spokenNotes(kept) })) : null;
@@ -702,6 +712,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     if (ratioOffer.current && pilotOrdering()) {
       ratioOffer.current = null;
       lateSays.current = lateSays.current.filter((d) => d.key !== "ratio:ask");
+    }
+    if (startTyreOffer.current && pilotOrdering()) {
+      startTyreOffer.current = null;
+      lateSays.current = lateSays.current.filter((d) => d.key !== "tyres:startAsk");
     }
     if (lateSays.current.length) {
       for (const d of lateSays.current.splice(0)) say(d.key, d.fill ? d.fill(data) : d.text, d.prio, { score: d.score, ...(d.ttlMs ? { ttlMs: d.ttlMs } : {}) });
@@ -792,6 +806,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       limitsPaceSaid.current = false;
       lateSays.current = [];
       ratioOffer.current = null;
+      startTyres.current.reset();
+      startTyreOffer.current = null;
       remarks.current.reset();
       trialSay.current.reset();
       engineer.resetSession();
@@ -1400,6 +1416,46 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         say(`tyres:crossover:${call}`, t(call === "toWets" ? "live.vTyresToWets" : "live.vTyresToSlicks"), "normal", { score: 60, retryS: 30 });
       }
       if (!call) crossoverSaid.current = null;
+      // Avant le vert d'une course : pluie ou slicks tant que le pilote peut encore agir, au
+      // garage (il change lui-même) ou sur la grille (menu des stands proposé, « dis oui »).
+      const wetsOn = wetsFitted(tel);
+      const start =
+        warmedUp && clockRunning.current && data.weather && wetsOn != null
+          ? startTyres.current.update(nowS, {
+              place: startPlace(isRace, sc.game_phase, player.total_laps, data.player_in_garage_stall ?? false),
+              call: engineer.wetness.call(wetsOn, data.weather.rain),
+              rainInS: currentForecast(data)?.rain?.inS ?? null,
+              busy: pilotOrdering(),
+            })
+          : null;
+      if (start) {
+        const wets = start.call === "toWets";
+        trace("info", `pneus du départ (${start.place}) : ${tel?.front_compound} montés, piste ${Math.round((data.weather?.path_wetness_avg ?? 0) * 100)} %, pluie ${Math.round((data.weather?.rain ?? 0) * 100)} %`);
+        if (start.place === "garage") say("tyres:start", t(wets ? "live.vStartGarageWets" : "live.vStartGarageSlicks"), "normal", { score: 80, retryS: 30 });
+        else {
+          // Dit ici : le conseil en roulant ne le répète pas trente secondes plus tard.
+          crossoverSaid.current = start.call;
+          const plain = () =>
+            lateSays.current.push({ key: "tyres:start", text: t(wets ? "live.vStartGridWets" : "live.vStartGridSlicks"), prio: "normal", score: 80, ttlMs: 20000 });
+          if (!app.gameWrites) plain();
+          else {
+            const lap = player.total_laps;
+            const compound = tel?.front_compound;
+            void liveApi
+              .pitMenu()
+              .then((menu) => {
+                const plan = planPitCommand(wets ? "pitWet" : "pitDry", menu, { compound });
+                // Pas de telle gomme au menu (voiture, stock épuisé) : rien à conseiller.
+                if ("error" in plan) return trace("info", `pneus du départ : ${plan.error} au menu`);
+                const changes = plan.changes.filter((c) => menu.find((m) => m.name === c.name)?.current !== c.index);
+                if (!changes.length || pilotOrdering()) return void plain();
+                startTyreOffer.current = { changes, lap };
+                lateSays.current.push({ key: "tyres:startAsk", text: t(wets ? "live.vStartAskWets" : "live.vStartAskSlicks"), prio: "normal", score: 80, ttlMs: 20000 });
+              })
+              .catch(plain);
+          }
+        }
+      }
       // Paliers de chrono : chargés au changement de circuit ou de classe (hors course).
       const tierClass = playerStanding?.vehicle_class ?? "";
       const tierCombo = `${sc.track}|${tierClass}`;
@@ -2461,7 +2517,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           const km = rc.meter.k;
           if (km != null) saveRatio(combo, km);
         }
-        const grid = (sc.game_phase === 3 || sc.game_phase === 4) && clockRunning.current && !rc.gridDone;
+        // Une question à la fois : les pneus du départ passent avant le ratio.
+        const grid = (sc.game_phase === 3 || sc.game_phase === 4) && clockRunning.current && !rc.gridDone && !startTyreOffer.current && !start;
         if (ve > 0 && !inPits && (grid || lapDone)) {
           if (grid) rc.gridDone = true;
           const line = findRatioLine(pitScreen(data.rest)?.pit_menu);
@@ -2991,7 +3048,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // sur la grille s'il reste le temps, sinon au tour de formation après le briefing (`arrivalWindow`).
     // Même combo, nouvelle épreuve : la clé seule garderait le silence jusqu'au prochain lancement.
     if (sessionReset && arrivalRearms(recallSession.current, sc.session)) {
-      recallKey.current = "";
+      recallPrep.current.rearm();
       recallText.current = null;
       recallSentAt.current = null;
     }
@@ -3062,7 +3119,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // ── Arbitrage + diffusion ────────────────────────────────────────────────
     arbiter.current.textRepeatLaps = !full && replay ? TEXT_REPEAT_LAPS : 0;
     // Un candidat retenu ne repasse pas par la politique : le plafond d'incident vaut aussi pour lui.
-    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || engineer.policy.silenced(c) || mutedPass([c], safetyOnly).length === 0 || (c.key === "ratio:ask" && pilotOrdering()));
+    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || engineer.policy.silenced(c) || mutedPass([c], safetyOnly).length === 0 || ((c.key === "ratio:ask" || c.key === "tyres:startAsk") && pilotOrdering()));
     const { spoken, rejected } = arbiter.current.decide(allowed, nowS, lapNow, full);
     // Journal des rejets qui portent une annonce critique : « pourquoi ça n'a pas parlé »
     // était indiagnosticable (l'arbitre calculait la cause et personne ne la lisait).
@@ -3115,9 +3172,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         ? { replayPrefix: repeatPrefix, retryIfLost: c.prio === "critical" || classOf(c) === "decision" }
         : undefined;
       if (c.key === "prefs:ask") return { ...base, onHeard: () => engineer.markAsked(askKind) };
-      if (c.key === "ratio:ask") {
-        const offer = ratioOffer.current;
-        ratioOffer.current = null;
+      if (c.key === "ratio:ask" || c.key === "tyres:startAsk") {
+        const from = c.key === "ratio:ask" ? ratioOffer : startTyreOffer;
+        const offer = from.current;
+        from.current = null;
         return { ...base, onHeard: () => void (offer && !pilotOrdering() && openPitOrder(offer.changes, offer.lap)) };
       }
       // Accueil : recollé des morceaux préparés, pour partir sans attendre le réseau.

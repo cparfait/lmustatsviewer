@@ -372,6 +372,22 @@ function mountedCompound(name: string | undefined): Matcher | null {
   return k ? COMPOUND[k] : null;
 }
 
+const DAMAGE_ROW = /damage|repair|dégâts|reparation/i;
+
+/** Ordre de réparation alors que le jeu n'en propose aucune (« N/A » : pas de dégât compté). */
+export function nothingToRepair(cmd: PitCmd, menu: PitMenuItem[]): boolean {
+  if (cmd !== "pitRepairAll" && cmd !== "pitRepairBody" && cmd !== "pitRepairNone") return false;
+  const dmg = items(menu, DAMAGE_ROW)[0];
+  return !!dmg && dmg.options.every((o) => !o.trim() || NOT_AVAILABLE.test(o));
+}
+
+/** Option introuvable : la ligne du menu va au journal, sinon rien ne dit pourquoi. */
+function traceNoOption(cmd: PitCmd, menu: PitMenuItem[]): void {
+  if (!cmd.startsWith("pitRepair")) return;
+  const dmg = items(menu, DAMAGE_ROW)[0];
+  void appLog.write("info", "radio", `stand : ${cmd} sans option — ${dmg ? `${dmg.name} [${dmg.options.join(" | ")}]` : "pas de ligne de dégâts"}`).catch(() => {});
+}
+
 /** Choisit les réglages d'une commande (aucune écriture). */
 export function planPitCommand(cmd: PitCmd, menu: PitMenuItem[], ctx: PitCtx = {}): PitPlan {
   if (!menu.length) return { error: "noData" };
@@ -436,7 +452,7 @@ export function planPitCommand(cmd: PitCmd, menu: PitMenuItem[], ctx: PitCtx = {
     case "pitRepairAll":
     case "pitRepairBody":
     case "pitRepairNone": {
-      const dmg = items(menu, /damage|repair|dégâts|reparation/i)[0];
+      const dmg = items(menu, DAMAGE_ROW)[0];
       if (!dmg) return { error: "noItem" };
       const re = cmd === "pitRepairAll" ? REPAIR_ALL : cmd === "pitRepairBody" ? REPAIR_BODY : REPAIR_NONE;
       const c = optionMatching(dmg, re);
@@ -760,6 +776,8 @@ export async function preparePitCommand(
   }
   const plan = planPitCommand(cmd, menu, pitCtxFrom(data, norm, o.reserveLaps));
   if ("error" in plan) {
+    if (plan.error === "noOption") traceNoOption(cmd, menu);
+    if (nothingToRepair(cmd, menu)) return { text: notesText([{ key: "live.pitRepairNothing" }], t) };
     return {
       text: t(plan.error === "noItem" ? "live.pitCmdNoItem" : plan.error === "noData" ? "live.pitCmdNoData" : "live.pitCmdNoOption"),
     };
@@ -1472,8 +1490,10 @@ export function planPitRequest(order: PitOrder, menu: PitMenuItem[], ctx: PitCtx
   if (order.penalty) simple.push("pitServePenalty");
   for (const cmd of simple) {
     const p = planPitCommand(cmd, menu, ctx);
-    if ("error" in p) out.notes.push({ key: p.error === "noItem" ? "live.pitCmdNoItem" : "live.pitCmdNoOption" });
-    else {
+    if ("error" in p) {
+      if (p.error === "noOption") traceNoOption(cmd, menu);
+      out.notes.push({ key: p.error === "noItem" ? "live.pitCmdNoItem" : nothingToRepair(cmd, menu) ? "live.pitRepairNothing" : "live.pitCmdNoOption" });
+    } else {
       out.changes.push(...p.changes);
       if (p.note) out.notes.push({ key: p.note });
     }

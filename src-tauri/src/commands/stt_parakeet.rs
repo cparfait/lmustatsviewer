@@ -9,7 +9,8 @@
 //! - Modèle téléchargé à la demande (`assets.rs`, ~640 Mo) dans
 //!   `app_data_dir/stt/parakeet-v3/` ; reconnaissance de la langue automatique.
 //! - Chargé une seule fois (≈ 3 s, ≈ 700 Mo de mémoire), à l'activation ou au premier
-//!   usage ; libéré à la suppression du modèle.
+//!   usage ; libéré à la suppression du modèle, ou au repos jeu fermé (`voice_idle.rs`).
+//!   Il se recharge dès que le pilote appuie pour parler.
 //! - Moteur choisi par le frontend (`stt_set_free_engine`). Modèle absent ou échec :
 //!   la dictée retombe sur Vosk (jamais de question perdue).
 //! - Aucun score de confiance (contrairement à Vosk).
@@ -19,6 +20,7 @@ use sherpa_onnx::{OfflineRecognizer, OfflineRecognizerConfig, OfflineTransducerM
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use tauri::Manager;
 
 /// Sous-dossier du modèle dans `app_data_dir/stt`.
@@ -34,6 +36,13 @@ static PARAKEET_ON: AtomicBool = AtomicBool::new(false);
 fn recognizer() -> &'static Mutex<Option<Arc<OfflineRecognizer>>> {
     static R: OnceLock<Mutex<Option<Arc<OfflineRecognizer>>>> = OnceLock::new();
     R.get_or_init(|| Mutex::new(None))
+}
+
+/// Dernier chargement ou dernière dictée (`release_idle`).
+static LAST_USED: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn mark_used() {
+    *LAST_USED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
 }
 
 /// Dossier du modèle téléchargé (qu'il soit complet ou non).
@@ -82,7 +91,35 @@ fn load(app: &tauri::AppHandle) -> AppResult<Arc<OfflineRecognizer>> {
     }
     let r = Arc::new(create(&model_path(app)?)?);
     *slot = Some(r.clone());
+    mark_used();
     Ok(r)
+}
+
+/// Charge le modèle en arrière-plan s'il est choisi, installé et pas encore en mémoire.
+pub(crate) fn preload(app: &tauri::AppHandle) {
+    // Verrou pris : chargement déjà en cours.
+    let missing = recognizer().try_lock().is_ok_and(|slot| slot.is_none());
+    if !missing || !active(app) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Err(e) = load(&app) {
+            crate::app_warn!("Parakeet : préchargement impossible ({e})");
+        }
+    });
+}
+
+/// Rend la mémoire du modèle inutilisé depuis `idle` (D-134). Vrai s'il a été rendu. Une
+/// dictée en cours garde sa propre référence : elle se termine normalement.
+pub(crate) fn release_idle(idle: Duration) -> bool {
+    let Ok(mut slot) = recognizer().try_lock() else { return false };
+    let rest = LAST_USED.lock().unwrap_or_else(|e| e.into_inner()).map(|t| t.elapsed());
+    if slot.is_none() || !super::voice_idle::idle_enough(rest, idle) {
+        return false;
+    }
+    *slot = None;
+    true
 }
 
 /// Libère le modèle chargé (avant suppression des fichiers : Windows les garde ouverts).
@@ -96,7 +133,9 @@ pub(crate) fn recognize(app: &tauri::AppHandle, samples: &[i16]) -> AppResult<St
         return Ok(String::new());
     }
     let r = load(app)?;
-    Ok(decode(&r, samples))
+    let text = decode(&r, samples);
+    mark_used();
+    Ok(text)
 }
 
 fn decode(r: &OfflineRecognizer, samples: &[i16]) -> String {
@@ -114,13 +153,9 @@ fn decode(r: &OfflineRecognizer, samples: &[i16]) -> String {
 pub fn stt_set_free_engine(app: tauri::AppHandle, engine: String) {
     let on = engine == "parakeet";
     PARAKEET_ON.store(on, Ordering::Relaxed);
-    if on && installed(&app) {
-        std::thread::spawn(move || {
-            if let Err(e) = load(&app) {
-                crate::app_warn!("Parakeet : préchargement impossible ({e})");
-            }
-        });
-    } else if !on {
+    if on {
+        preload(&app);
+    } else {
         unload();
     }
 }

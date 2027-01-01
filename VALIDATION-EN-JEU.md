@@ -12,6 +12,28 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 31 décembre : séance de Cris et pneus au départ
+
+- [ ] Après un choc, « répare tout » : l'ordre est relu, puis « oui » le met au menu. Sans dégât compté par le jeu : « rien à réparer », pas « aucune option du menu ».
+- [ ] Course sous la pluie, slicks montés, au garage : l'ingénieur dit de prendre les pneus pluie avant de sortir. Piste sèche en pneus pluie : l'inverse.
+- [ ] Même chose sur la grille ou au tour de formation : il propose de régler le menu des stands ; « oui » coche les bons pneus.
+- [ ] Bons pneus montés, ou pluie annoncée dans les dix minutes en pneus pluie : il ne dit rien.
+- [ ] Accueil au circuit dit une seule fois, aussi en changeant de circuit.
+- [ ] Après un tête-à-queue : la voiture qui arrive est annoncée à une vitesse crédible.
+- [ ] App de dev, longue séance : la mémoire de WebView2 ne monte pas sans fin.
+- [ ] Course avec le PC très chargé : l'ingénieur parle du début à la fin, aucune ligne « non dite » dans `app.log`, et le jeu ne saccade pas quand il parle.
+- [ ] Même course : la page Live ne passe jamais en pause en roulant. Échap en roulant : la pause est vue après 2 s, et la reprise aussitôt.
+- [ ] Seul de sa classe : « position » donne la place au général, et les places gagnées ou perdues sont annoncées.
+- [ ] Une course entière avec l'app lancée par `python scripts/heap-watch.py` : le jeu reste fluide, et le rapport finit par « 0 faute(s) ».
+
+## 31 décembre : mémoire (D-134)
+
+- [ ] Widgets sur l'écran principal seulement : ils sont à leur place, et les clics passent toujours au jeu.
+- [ ] Mode Édition : tous les écrans sont disponibles. Poser un widget sur un autre écran, quitter l'édition : il y reste, les autres n'ont pas bougé.
+- [ ] Afficher ou masquer un widget en roulant : pas de saut ni de clignotement gênant.
+- [ ] App ouverte plus de 10 min sans le jeu : `piper.exe` disparaît du Gestionnaire des tâches. Au lancement du jeu il revient, et la première phrase n'est pas en retard.
+- [ ] Mêmes phrases radio qu'avant, sans blanc avant de parler.
+
 ## 31 décembre : corrections de l'audit
 
 - [ ] En russe, une question à la voix (« сколько топлива? ») : réponse.

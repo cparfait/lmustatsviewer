@@ -21,7 +21,7 @@ import {
   type OverlayPreviewMsg,
 } from "@/lib/overlays";
 import { snapRect, type Rect } from "@/lib/overlayCalc";
-import { isOnScreen } from "@/lib/uiLogic";
+import { isOnScreen, widgetArea } from "@/lib/uiLogic";
 import { OverlayEditPanel } from "./OverlayEditPanel";
 import { overlay as overlayApi } from "@/lib/api";
 import { listenerBag } from "@/lib/listenerBag";
@@ -48,8 +48,8 @@ export function OverlayRoot() {
   // Page Overlays de l'app ouverte : on montre tous les overlays activés pour
   // pouvoir les régler, même hors piste (comme en Mode Édition, sans la poignée).
   const [preview, setPreview] = useState(false);
-  // La fenêtre couvre tous les écrans ; son origine est le coin haut-gauche du
-  // bureau virtuel, pas celui de l'écran principal. Les positions des widgets
+  // La fenêtre couvre un ou plusieurs écrans ; son origine est leur coin haut-gauche
+  // commun, pas toujours celui de l'écran principal. Les positions des widgets
   // restant relatives à l'écran principal, on décale tout le calque d'autant.
   const [origin, setOrigin] = useState<{
     x: number;
@@ -58,6 +58,49 @@ export function OverlayRoot() {
     h: number;
     screens: { x: number; y: number; w: number; h: number }[];
   }>({ x: 0, y: 0, w: 0, h: 0, screens: [] });
+
+  // Fenêtre limitée aux écrans qui portent un widget (D-134) : couvrir tout le bureau
+  // réservait de la mémoire vidéo pour des écrans vides.
+  const seenSizes = useRef(new Map<OverlayId, { w: number; h: number; scale: number }>());
+  const coverSig = useRef("");
+  /** Fenêtre en train de bouger : widgets cachés le temps de relire son origine. */
+  const [moving, setMoving] = useState(false);
+  const readOrigin = useCallback(async () => {
+    try {
+      setOrigin(await overlayApi.getOrigin());
+    } catch {
+      /* ancien backend, écrans non énumérables : origine inchangée */
+    }
+  }, []);
+  const fitWindow = useCallback(async () => {
+    const st = useOverlaysStore.getState();
+    if (!st.loaded) return;
+    const areas: Rect[] = [];
+    for (const def of st.cfg.masterEnabled ? OVERLAY_DEFS : []) {
+      const s = st.cfg.overlays[def.id];
+      if (!s?.enabled) continue;
+      // Plus grande taille vue à cette échelle : un widget qui se vide ne fait pas bouger la fenêtre.
+      const box = frames.current.get(def.id)?.getBoundingClientRect();
+      const old = seenSizes.current.get(def.id);
+      const seen = old?.scale === s.scale ? old : undefined;
+      const size = { w: Math.max(box?.width ?? 0, seen?.w ?? 0), h: Math.max(box?.height ?? 0, seen?.h ?? 0), scale: s.scale };
+      if (size.w > 0 && size.h > 0) seenSizes.current.set(def.id, size);
+      areas.push(widgetArea(s, def.width, size));
+    }
+    const sig = JSON.stringify(areas);
+    if (sig === coverSig.current) return;
+    coverSig.current = sig;
+    try {
+      if (await overlayApi.setCover(areas)) {
+        setMoving(true);
+        await readOrigin();
+      }
+    } catch {
+      coverSig.current = ""; // fenêtre en cours de fermeture : on retentera
+    } finally {
+      setMoving(false);
+    }
+  }, [readOrigin]);
 
   // Overlays masqués : la fenêtre reste ouverte mais ne reçoit ni ne dessine plus rien.
   const data = useOverlayData(cfg.highFps, cfg.masterEnabled);
@@ -134,6 +177,29 @@ export function OverlayRoot() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [editMode, panelId, showAdd, selected]);
+
+  // Mode Édition : la fenêtre vient de reprendre tous les écrans, son origine a changé. En
+  // sortie, les widgets ont pu bouger : `fitWindow` redonne leurs emplacements.
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (editMode === wasEditing.current) return;
+    wasEditing.current = editMode;
+    seenSizes.current.clear(); // mesures prises avec la barre d'édition
+    coverSig.current = "";
+    void readOrigin();
+  }, [editMode, readOrigin]);
+
+  // Hors édition : au chargement, à chaque réglage, puis toutes les 4 s (un widget affiché
+  // pour la première fois ou qui a grandi).
+  useEffect(() => {
+    if (editMode || !loaded) return;
+    const first = setTimeout(() => void fitWindow(), 300);
+    const id = setInterval(() => void fitWindow(), 4000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [editMode, loaded, cfg, fitWindow]);
 
   // Surveillance de la disposition des écrans. Rien dans Tauri ne prévient
   // qu'un écran a été déplacé, débranché ou rallumé : on compare donc la liste
@@ -365,7 +431,7 @@ export function OverlayRoot() {
       {/* Calque des widgets, ancré sur l'écran principal : leurs coordonnées
           (0,0 = coin haut-gauche de l'écran principal) restent inchangées, et un
           widget glissé sur un écran à gauche prend simplement un x négatif. */}
-      <div className="absolute" style={{ left: origin.x, top: origin.y }}>
+      <div className="absolute" style={{ left: origin.x, top: origin.y, visibility: moving ? "hidden" : undefined }}>
       {OVERLAY_DEFS.map((def) => {
         const settings = cfg.overlays[def.id];
         if (!settings?.enabled) return null;

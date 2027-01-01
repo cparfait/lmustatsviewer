@@ -13,6 +13,7 @@
  * Asynchrone : appelée en dernier par `run.ts` (elle pose `window`).
  */
 
+import { DECODED_MAX, PhraseCache } from "@/lib/phraseCache";
 import { section, eq, ok, approx } from "../assert";
 import { loudnessGain, measureLufs, normalizeGainFor, MAX_BOOST, MIN_GAIN, PEAK_CEILING, TARGET_LUFS } from "@/lib/loudness";
 import { cloudModeFor } from "@/lib/cloudVoicePrep";
@@ -156,6 +157,10 @@ class FakeAudioContext {
 /** Cache disque de Piper (par voix, comme le backend) ; `piperFails` : moteur en panne. */
 const piperDisk = new Set<string>();
 let piperFails = false;
+/** Phrases demandées à Piper comme préparées d'avance (priorité basse). */
+const piperPrep = new Set<string>();
+/** Temps que Piper fait perdre à chaque phrase (ms) : PC saturé. */
+let piperSlowMs = 0;
 
 let nextCb = 1;
 let nextEvent = 1;
@@ -170,7 +175,13 @@ async function fakeInvoke(cmd: string, args: Record<string, unknown> = {}): Prom
       const text = String(args.text);
       const key = typeof args.cacheKey === "string" ? `${String(args.voiceId ?? "")}|${args.cacheKey}` : "";
       if (key && piperDisk.has(key)) return enc(`piper:${text}`);
+      if (piperSlowMs) {
+        const now = Date.now.bind(Date);
+        const lost = piperSlowMs;
+        Date.now = () => now() + lost;
+      }
       piperCalls.push(text);
+      if (args.prep === true) piperPrep.add(text);
       if (key) piperDisk.add(key);
       return enc(`piper:${text}`);
     }
@@ -468,6 +479,21 @@ async function twoVoicesSuite() {
   await settle();
   await endPlayback();
   eq(plays, ["piper:Voiture à droite"], "spotter non préparé : Piper tout de suite");
+  // PC saturé : seule une phrase préparée d'avance reste en priorité basse.
+  ok(piperPrep.has("Voiture à gauche"), "phrase préparée d'avance : annoncée comme telle à Piper");
+  ok(!piperPrep.has("Voiture à droite"), "phrase à dire : Piper passe devant les autres programmes");
+  // Prête 8 s trop tard : l'alerte de l'instant se tait, l'information reste dite, la file repart.
+  const realNow = Date.now;
+  piperSlowMs = 8000;
+  plays = [];
+  speak("Deux voitures à gauche", "fr", "spotter");
+  await settle();
+  speak("La pluie arrive bientôt", "fr", "critical");
+  await settle();
+  await endPlayback();
+  piperSlowMs = 0;
+  Date.now = realNow;
+  eq(plays, ["piper:La pluie arrive bientôt"], "alerte de l'instant prête trop tard : pas dite, la suivante oui");
   eq(cloudRequests.length, 0, "spotter non préparé : aucune requête");
 
   // Annonce chiffrée urgente : recollée à partir des morceaux préparés.
@@ -599,6 +625,45 @@ async function piperDiskSuite() {
   await say("Phrase jamais dite");
   piperFails = false;
   eq(await say("Phrase jamais dite"), ["Phrase jamais dite"], "voix en panne : rien de faux gardé");
+}
+
+/** Phrases prêtes (D-134) : le fichier audio reste en mémoire, peu de sons décodés. */
+async function phraseCacheSuite() {
+  section("voix — phrases prêtes, gardées compressées");
+  type Sound = { from: string };
+  let decodes = 0;
+  const ctx = {
+    async decodeAudioData(bytes: ArrayBuffer): Promise<Sound> {
+      decodes++;
+      const from = new TextDecoder().decode(bytes);
+      if (from === "abîmé") throw new Error("illisible");
+      structuredClone(bytes, { transfer: [bytes] }); // comme le navigateur : tampon vidé
+      return { from };
+    },
+  };
+  const file = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
+  const cache = new PhraseCache<Sound>();
+  cache.set("a", file("gauche"));
+  eq(decodes, 0, "rien de décodé à l'avance");
+  const first = await cache.get(ctx, "a");
+  eq(first?.from, "gauche", "décodée au moment de parler");
+  eq((await cache.get(ctx, "a")) === first && decodes === 1, true, "répétée aussitôt : même son, sans redécoder");
+  for (let i = 0; i < DECODED_MAX; i++) {
+    cache.set(`k${i}`, file(`p${i}`));
+    await cache.get(ctx, `k${i}`);
+  }
+  decodes = 0;
+  eq((await cache.get(ctx, "a"))?.from, "gauche", "sortie des sons décodés : toujours prête, fichier intact");
+  eq(decodes, 1, "elle est redécodée, pas refaite");
+  cache.set("x", file("abîmé"));
+  eq(await cache.get(ctx, "x"), null, "fichier illisible : rien à jouer");
+  eq(cache.has("x"), false, "et il est oublié");
+  const late = cache.get(ctx, "k0");
+  cache.delete("k0");
+  await late;
+  eq(await cache.get(ctx, "k0"), null, "oubliée pendant le décodage : elle ne revient pas");
+  cache.clear();
+  eq(cache.size, 0, "cache vidé");
 }
 
 async function duplicateSuite() {
@@ -773,6 +838,7 @@ export async function run() {
   installFakes();
   await initCloudVoice(JSON.stringify({ enabled: true, provider: "openai", voice: "ash" }));
   await twoVoicesSuite();
+  await phraseCacheSuite();
   await duplicateSuite();
   await heardSuite();
   await tierLoadSuite();

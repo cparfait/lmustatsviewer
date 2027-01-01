@@ -969,7 +969,9 @@ pub fn voice_input_expect_answer(seconds: f32, grammar: Option<Vec<String>>) {
 /// `auto_send` (mode bascule) : événement `ptt-silence` quand la phrase est finie.
 /// Renvoie `false` si le moteur ne tourne pas (l'appelant capte alors lui-même).
 #[tauri::command]
-pub fn ptt_begin(auto_send: bool) -> bool {
+pub fn ptt_begin(app: AppHandle, auto_send: bool) -> bool {
+    // Dictée rendue au repos : rechargée pendant que le pilote parle.
+    super::stt_parakeet::preload(&app);
     let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
     let Some(e) = slot.as_ref() else { return false };
     let mut c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());

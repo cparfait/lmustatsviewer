@@ -175,6 +175,7 @@ fn db_fatal_text(locale: &str) -> &'static str {
 }
 
 pub fn run() {
+    commands::watchdog::let_windows_report_crashes();
     let builder = tauri::Builder::default();
     // Une seule app à la fois (en premier, avant toute autre extension) : un second
     // lancement remet la première au premier plan et lui passe un éventuel lien
@@ -424,6 +425,7 @@ pub fn run() {
             commands::overlay::get_overlay_origin,
             commands::overlay::get_overlay_screens,
             commands::overlay::refresh_overlay_bounds,
+            commands::overlay::set_overlay_cover,
             // Synthèse vocale neuronale (Piper)
             commands::tts::tts_synthesize,
             commands::tts::tts_warmup,
@@ -509,6 +511,7 @@ pub fn run() {
             // D-58 : voix Piper d'origine et paquet Cartesia des versions précédentes effacés.
             let handle = app.handle().clone();
             std::thread::spawn(move || commands::assets::remove_legacy_voices(&handle));
+            commands::voice_idle::start(app.handle().clone());
 
             // Base locale : un fichier abîmé ne doit pas empêcher l'app de démarrer. On le
             // met de côté et on repart d'une base neuve (l'index se reconstruit depuis les

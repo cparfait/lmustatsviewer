@@ -11,8 +11,10 @@
  * autre ne remplit les conditions de l'alerte, le tout tenu `GO_HOLD_S`, tant que le
  * joueur est encore arrêté ou au ralenti (`goNow`).
  *
- * La vitesse des autres voitures vient de l'avance de leur distance sur le tour
- * entre deux trames (le classement ne donne pas leur vitesse).
+ * La vitesse des autres voitures vient de l'avance de leur distance sur le tour (le
+ * classement ne donne pas leur vitesse), mesurée sur `SPEED_WINDOW_S` et tenue sur deux
+ * mesures : d'une trame à l'autre, un petit saut de position en ligne ou deux trames
+ * rapprochées donnaient une voiture à 399 km/h (séance de Cris du 2026-12-31).
  */
 
 /** En dessous (m/s, ≈ 50 km/h) : arrêté ou au ralenti. */
@@ -54,6 +56,23 @@ export interface RejoinCar {
  * qualif du 2026-12-10).
  */
 const JUMP_M = 60;
+/** Durée d'une mesure de vitesse (s). */
+const SPEED_WINDOW_S = 0.25;
+/** Vitesse maximale retenue (m/s, 360 km/h) ; à partir de `ABSURD_MS`, c'est un saut. */
+const MAX_SPEED_MS = 100;
+const ABSURD_MS = 120;
+
+interface CarTrack {
+  dist: number;
+  t: number;
+  /** Mesure en cours : début et distance parcourue depuis. */
+  fromT: number;
+  moved: number;
+  /** Mesure précédente ; null après un saut ou à l'arrivée de la voiture. */
+  last: number | null;
+  /** Vitesse retenue : la plus basse des deux dernières mesures (0 = inconnue). */
+  v: number;
+}
 
 /** Retour en piste vu par l'overlay : attendre (voiture qui arrive) ou voie libre. */
 export type RejoinView =
@@ -61,7 +80,7 @@ export type RejoinView =
   | { kind: "clear" };
 
 export class RejoinWatch {
-  private cars = new Map<string, { dist: number; t: number; v: number }>();
+  private cars = new Map<string, CarTrack>();
   private slowSince: number | null = null;
   private said = false;
   /** Clé de la voiture annoncée par le dernier « attends ». */
@@ -95,31 +114,41 @@ export class RejoinWatch {
     this.goSaid = false;
   }
 
+  /** Vitesse d'une autre voiture, suivie à chaque trame. */
+  private track(c: RejoinCar, nowS: number, L: number): void {
+    const key = c.id != null ? `#${c.id}` : c.driver;
+    const p = this.cars.get(key);
+    const restart = () => this.cars.set(key, { dist: c.lap_dist, t: nowS, fromT: nowS, moved: 0, last: null, v: 0 });
+    if (!p || c.in_pits || c.in_garage || !(L > 0)) return void restart();
+    if (nowS <= p.t) return;
+    let dd = c.lap_dist - p.dist;
+    if (dd < -L / 2) dd += L;
+    else if (dd > L / 2) dd -= L;
+    // Saut : plus de `JUMP_M`, et plus que ce qu'une voiture couvre à ~340 km/h entre les trames.
+    if (Math.abs(dd) > Math.max(JUMP_M, 95 * (nowS - p.t))) return void restart();
+    p.dist = c.lap_dist;
+    p.t = nowS;
+    p.moved += dd;
+    const dt = nowS - p.fromT;
+    // Le classement arrive moins souvent que les trames : la mesure finit sur une position
+    // nouvelle (ou au double du temps, voiture arrêtée), sinon elle serait fausse d'un cran.
+    if (dt < SPEED_WINDOW_S || (dd === 0 && dt < 2 * SPEED_WINDOW_S)) return;
+    const speed = p.moved / dt;
+    if (speed < 0 || speed >= ABSURD_MS) return void restart();
+    const now = Math.min(speed, MAX_SPEED_MS);
+    p.v = p.last == null ? 0 : Math.min(p.last, now);
+    p.last = now;
+    p.fromT = nowS;
+    p.moved = 0;
+  }
+
   /** Vrai quand il faut dire « voiture qui arrive, attends ». */
   update(nowS: number, cars: readonly RejoinCar[], speedMs: number, trackLength: number): boolean {
     const L = trackLength;
     const me = cars.find((c) => c.is_player);
     this.goNow = false;
     this.view = null;
-    // Vitesse des autres voitures (lissée), mise à jour à chaque trame.
-    for (const c of cars) {
-      if (c.is_player) continue;
-      const key = c.id != null ? `#${c.id}` : c.driver;
-      const prev = this.cars.get(key);
-      let v = prev?.v ?? 0;
-      if (c.in_pits || c.in_garage) v = 0;
-      else if (prev && nowS > prev.t && L > 0) {
-        let dd = c.lap_dist - prev.dist;
-        if (dd < -L / 2) dd += L;
-        else if (dd > L / 2) dd -= L;
-        const dt = nowS - prev.t;
-        const inst = dd / dt;
-        // Saut : plus de `JUMP_M`, et plus que ce qu'une voiture couvre à ~340 km/h en dt.
-        if (Math.abs(dd) > Math.max(JUMP_M, 95 * dt) || inst < 0 || inst >= 120) v = 0; // saut : vitesse inconnue, on repart de zéro
-        else v = prev.v ? prev.v * 0.6 + inst * 0.4 : inst;
-      }
-      this.cars.set(key, { dist: c.lap_dist, t: nowS, v });
-    }
+    for (const c of cars) if (!c.is_player) this.track(c, nowS, L);
     if (!me || me.in_pits || !(L > 0)) {
       this.slowSince = null;
       return false;

@@ -212,7 +212,20 @@ pub(super) struct ChannelRaw {
     pub(super) data: Vec<Vec<f64>>,
 }
 
-/// Charge intégralement un canal en mémoire (quelques centaines de Ko au plus).
+/// Nature d'un canal (événementiel ou non) et nombre d'échantillons, sans le lire.
+fn channel_len(conn: &Connection, table: &str) -> Result<(bool, usize), AppError> {
+    let (is_event, value_cols) = channel_columns(conn, table)?;
+    if value_cols.is_empty() {
+        return Err(AppError::NotFound(format!("Canal sans colonne value : {table}")));
+    }
+    let n: i64 = conn
+        .query_row(&format!("SELECT COUNT(*) FROM \"{}\"", escape_ident(table)), [], |r| r.get(0))
+        .map_err(|e| AppError::Database(format!("channel_len {table}: {e}")))?;
+    Ok((is_event, n.max(0) as usize))
+}
+
+/// Charge intégralement un canal en mémoire : 8 octets par échantillon et par composante,
+/// soit près de 9 Mo pour trois heures à 100 Hz. Les lire un par un, pas tous ensemble.
 pub(super) fn read_channel(conn: &Connection, table: &str) -> Result<ChannelRaw, AppError> {
     let (is_event, value_cols) = channel_columns(conn, table)?;
     if value_cols.is_empty() {
@@ -1011,21 +1024,22 @@ pub async fn get_telemetry_channels(
     };
     let span = (t_end - t_start).max(1e-6);
 
-    // Charge les canaux demandés (validés contre les tables réelles).
-    let mut raws: Vec<(String, ChannelInfo, ChannelRaw)> = Vec::new();
+    // Canaux demandés (validés contre les tables réelles) : leur longueur suffit pour la
+    // grille. Chacun est lu, rééchantillonné puis rendu à son tour ; tous gardés ensemble,
+    // une longue séance prenait des centaines de Mo (D-134).
+    let mut wanted: Vec<&String> = Vec::new();
     let mut max_freq: f64 = 1.0;
     for name in &channels {
         if !tables.contains(name) {
             continue;
         }
-        let raw = read_channel(&conn, name)?;
-        let freq = if raw.is_event {
+        let (is_event, n) = channel_len(&conn, name)?;
+        let freq = if is_event {
             // Fréquence inconnue → on se cale sur la grille générale.
             0.0
         } else {
             // freq = nb d'échantillons / durée totale (robuste aux diviseurs non
             // entiers de 100 Hz, ex. 7 Hz).
-            let n = raw.data.first().map(|c| c.len()).unwrap_or(0);
             if duration > 0.0 {
                 n as f64 / duration
             } else {
@@ -1035,14 +1049,7 @@ pub async fn get_telemetry_channels(
         if freq > max_freq {
             max_freq = freq;
         }
-        let info = ChannelInfo {
-            name: name.clone(),
-            frequency: freq.round() as i64,
-            unit: String::new(),
-            dims: raw.dims,
-            is_event: raw.is_event,
-        };
-        raws.push((name.clone(), info, raw));
+        wanted.push(name);
     }
 
     // Nombre de points de la grille.
@@ -1089,8 +1096,9 @@ pub async fn get_telemetry_channels(
     }
 
     // Rééchantillonnage de chaque canal sur la grille.
-    let mut out_channels: Vec<ChannelSeries> = Vec::with_capacity(raws.len());
-    for (name, info, raw) in &raws {
+    let mut out_channels: Vec<ChannelSeries> = Vec::with_capacity(wanted.len());
+    for name in wanted {
+        let raw = read_channel(&conn, name)?;
         let mut values: Vec<Vec<f32>> = Vec::with_capacity(raw.dims);
         for d in 0..raw.dims {
             let col = &raw.data[d];
@@ -1132,7 +1140,7 @@ pub async fn get_telemetry_channels(
         }
         out_channels.push(ChannelSeries {
             name: name.clone(),
-            unit: info.unit.clone(),
+            unit: String::new(),
             dims: raw.dims,
             values,
         });

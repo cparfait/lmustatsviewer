@@ -275,6 +275,34 @@ export function arrivalRearms(prevSession: number | null, session: number): bool
 }
 
 /**
+ * Préparation de l'accueil : une par combo, et seule la **dernière** lancée a la parole.
+ * Une séance relancée fait refaire l'accueil du même combo ; si le combo changeait à la
+ * même trame, deux préparations partaient et l'accueil était dit deux fois (31/12/2026).
+ */
+export class ArrivalPrep {
+  private key = "";
+  private n = 0;
+
+  /** Numéro de la préparation à lancer, ou null si ce combo est déjà prêt ou en cours. */
+  start(key: string): number | null {
+    if (key === this.key) return null;
+    this.key = key;
+    return ++this.n;
+  }
+
+  /** Nouvelle épreuve : l'accueil est à refaire, celui en cours de préparation ne compte plus. */
+  rearm(): void {
+    this.key = "";
+    this.n++;
+  }
+
+  /** Cette préparation est-elle toujours la dernière ? */
+  isLast(ticket: number): boolean {
+    return ticket === this.n;
+  }
+}
+
+/**
  * Temps de grille (s) qu'il faut encore avant le départ du tour de formation pour
  * dire l'accueil sur la grille : il doit être fini avant « formation dans 30 s »
  * (30 s + l'accueil et l'attente dans la file radio).

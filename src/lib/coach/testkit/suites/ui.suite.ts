@@ -1,6 +1,6 @@
 /** Suite « interface » : règles d'affichage de `lib/uiLogic.ts` (audit du 27/12/2026). */
 import { section, ok, eq } from "../assert";
-import { compareNullsLast, isOnScreen, minOrNull, wrapNav } from "@/lib/uiLogic";
+import { compareNullsLast, isOnScreen, minOrNull, widgetArea, wrapNav } from "@/lib/uiLogic";
 
 export function run(): void {
   section("interface : tri et minimum");
@@ -27,4 +27,10 @@ export function run(): void {
   ok(!at(2500, 200) && !at(200, -500), "hors de tout écran : ramené");
   ok(isOnScreen({ x: -400, y: 0, w: 320, h: 120 }, [...screen, { x: -1920, y: 0, w: 1920, h: 1080 }]), "écran de gauche : gardé");
   ok(isOnScreen({ x: 0, y: 0, w: 10, h: 10 }, screen), "widget plus petit que le seuil : gardé");
+
+  section("interface : place gardée à un widget (D-134)");
+  const area = (seen?: { w: number; h: number }) => JSON.stringify(widgetArea({ x: -398.5, y: 811, scale: 1.5 }, 300, seen));
+  eq(area({ w: 380.2, h: 200 }), JSON.stringify({ x: -399, y: 811, w: 381, h: 200 }), "déjà vu : sa taille mesurée");
+  eq(area(), JSON.stringify({ x: -399, y: 811, w: 450, h: 1050 }), "jamais vu : largeur de référence, hauteur large");
+  eq(area({ w: 0, h: 0 }), area(), "mesuré vide : comme jamais vu");
 }

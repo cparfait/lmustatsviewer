@@ -327,12 +327,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "voice",
             text: {
-              en: "“Stop telling me about stopped cars” mutes only that, in practice and qualifying. “Speak slower” slows the voice. Predicted finish: stops to come included.",
-              fr: "« Ne me parle plus des voitures arrêtées » ne coupe que ça, en essais et en qualif. « Parle moins vite » ralentit la voix. Place finale estimée : arrêts à venir compris.",
-              es: "«No me hables de los coches parados» calla solo eso, en entrenamientos y clasificación. «Habla más despacio» frena la voz. Puesto final previsto: con las paradas que faltan.",
-              de: "„Keine Ansagen über stehende Autos“ schaltet nur das ab, in Training und Qualifying. „Sprich langsamer“ bremst die Stimme. Erwarteter Zielplatz: mit kommenden Stopps.",
-              it: "«Non parlarmi delle auto ferme» toglie solo quello, in prova e in qualifica. «Parla più lentamente» rallenta la voce. Posizione finale prevista: soste future comprese.",
-              pt: "«Não fala mais dos carros parados» tira só isso, nos treinos e na classificação. «Fala mais devagar» desacelera a voz. Posição final prevista: com as paradas que faltam.",
+              en: "“Stop telling me about stopped cars” mutes only that, in practice and qualifying. “Speak slower” slows the voice. “What position will I finish?”: stops still to come included.",
+              fr: "« Ne me parle plus des voitures arrêtées » ne coupe que ça, en essais et en qualif. « Parle moins vite » ralentit la voix. « Je finis combien ? » : arrêts à venir compris.",
+              es: "«No me hables de los coches parados» calla solo eso, en entrenamientos y clasificación. «Habla más despacio» frena la voz. «¿En qué puesto termino?»: paradas pendientes incluidas.",
+              de: "„Keine Ansagen über stehende Autos“ schaltet nur das ab, in Training und Qualifying. „Sprich langsamer“ bremst die Stimme. „Auf welchem Platz lande ich?“: kommende Stopps eingerechnet.",
+              it: "«Non parlarmi delle auto ferme» toglie solo quello, in prova e in qualifica. «Parla più lentamente» rallenta la voce. «In che posizione finisco?»: soste future comprese.",
+              pt: "«Não fala mais dos carros parados» tira só isso, nos treinos e na classificação. «Fala mais devagar» desacelera a voz. “Em que lugar acabo?”: paradas futuras incluídas.",
             },
           },
           {

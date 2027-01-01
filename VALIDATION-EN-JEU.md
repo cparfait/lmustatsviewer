@@ -4,6 +4,8 @@ Liste de ce qui n'a pas encore pu être vérifié en roulant, regroupée par mom
 de séance pour être suivie au volant. Coche au fur et à mesure ; ce qui ne
 colle pas est à signaler (capture d'écran + moment de la séance).
 
+**Pour la 1.2.2, commencer par** [`docs/PARCOURS-TEST-1.2.2.md`](docs/PARCOURS-TEST-1.2.2.md) : l'essentiel de cette liste, rangé en cinq séances.
+
 **Avant de commencer**
 - Lancer l'app de dev (`npm run tauri dev`) **et fermer la version installée** :
   elles partagent le dossier des tracés et le profil WebView2.

@@ -555,6 +555,14 @@ function pitVoice() {
   eq(route("what are my pressures", "en").intent, "pressures", "EN pressures");
   eq(route("est ce que j ai une penalite", "fr").intent, "penaltyStatus", "FR pénalité ?");
   eq(route("where will i finish", "en").intent, "finishPosition", "EN finish");
+  // « Je finis combien ? » (01/01) : incompris, et « je finis à quelle place ? » donnait la place du moment.
+  for (const [l, q] of [["fr", "je finis combien ?"], ["fr", "je vais finir combien ?"], ["fr", "je finis à quelle place ?"], ["fr", "je vais terminer où ?"],
+    ["en", "what position will I finish?"], ["es", "¿en qué puesto termino?"], ["de", "auf welchem Platz lande ich?"], ["it", "in che posizione finisco?"], ["pt", "em que lugar acabo?"]]) {
+    eq(route(q, l).intent, "finishPosition", `${l} « ${q} » : place à l'arrivée`);
+  }
+  for (const [q, want] of [["je suis combien ?", "position"], ["combien de tours pour finir ?", "remaining"], ["combien d'essence pour finir ?", "fuel"], ["je finis dans combien de tours ?", "remaining"]]) {
+    eq(route(q, "fr").intent, want, `« ${q} » : inchangé`);
+  }
   eq(route("reveille moi a 14 h 30", "fr").intent, "alarm", "FR réveil");
   eq(route("note pour ce virage freine au panneau 100", "fr").intent, "voiceNote", "FR note vocale");
   eq(route("combien d essence", "fr").intent, "fuel", "question carburant inchangée");

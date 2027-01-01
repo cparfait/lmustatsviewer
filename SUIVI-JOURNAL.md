@@ -3,6 +3,19 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (parcours de test) — « Je finis combien ? » compris, cinq séances pour valider la 1.2.2
+
+- 📋 Cris : un parcours de test pour valider tout ce qui a été fait, puis « Oui, ajoute et pousse » pour la phrase trouvée en le préparant.
+- ✅ **Parcours** : `docs/PARCOURS-TEST-1.2.2.md`, cinq séances, environ 2 h, tiré de `VALIDATION-EN-JEU.md`. Phrases contrôlées dans le routeur.
+- ✅ **« Je finis combien ? »** n'était pas compris sans IA. « Je finis à quelle place ? » donnait la place du moment au lieu de la place à l'arrivée ; même défaut en anglais, espagnol, allemand, italien et portugais. Tournures ajoutées, néerlandais, polonais et russe déjà bons. Test dans `race.suite.ts`.
+- ✅ **Tests** : `npm test` 43 252 réussis, 0 échec ; typage correct ; `test:regressions` : aucune réponse changée.
+- ⚠️ `heap-watch.py` lance l'app déjà compilée : faire `cargo build` avant, sinon c'est l'ancien code. Noté dans le parcours.
+- ℹ️ Contrôle « community » de GitHub : échec d'un jour dû au hasard. `api.test.ts` cherche un pilote « #0000 » supposé absent, le tirage en avait créé un. Pas corrigé.
+- 🔴 **Trouvé dans le journal du 31/12, pas corrigé** : « c'est quoi la limite de vitesse dans les stands ? », et l'IA répond qu'elle ne l'a pas. Le jeu la donne, mais `pitSpeedView` ne la transmet à l'IA que dans la voie des stands.
+- ℹ️ Espagnol, sans y toucher : « cuántas vueltas para terminar » est pris pour un ordre de stand (relu, jamais écrit seul).
+
+**Prochaine étape** : Cris roule avec le parcours. Donner la limite des stands à l'IA en tout temps.
+
 ### 2027-01-01 (zbus) — Faille signalée corrigée, le contrôle « audit » repasse
 
 - 📋 Cris : « Corrige zbus ». Le contrôle « audit » de GitHub échouait depuis le matin (RUSTSEC-2026-0752).

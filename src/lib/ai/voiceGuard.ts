@@ -611,6 +611,24 @@ export interface GuardInput {
   general?: boolean;
 }
 
+const TYRE_Q = /\b(pneus?|gommes?|gomme|tyres?|tires?|neumaticos?|reifen|banden|opon\w*|shin\w*)\b/;
+const COLD_W = /\b(froid\w*|cold|fri[oa]s?|kalt\w*|fredd\w*|koud\w*|zimn\w*|kholodn\w*)\b/;
+const HOT_W = /\b(chaud\w*|hot|calientes?|heiss\w*|cald[oaie]|quentes?|heet|gorac\w*|goryach\w*)\b/;
+const NOT_W = /\b(pas|plus|not|no|non|nicht|nao|niet|nie|ne|aren't|isn't)\b/;
+
+/**
+ * « Mes pneus sont froids ? » → « oui, ils sont froids » à 87 degrés : la réponse dit « ils »,
+ * `contradictionIn` n'y voit pas les pneus. La question les nomme.
+ */
+export function tyreTempLie(sentence: string, first: boolean, question: string, f: GuardFacts, lang: string): boolean {
+  if (f.tyreTempsC.length !== 4) return false;
+  const [q, s] = [plain(question), plain(sentence)];
+  if (!TYRE_Q.test(q)) return false;
+  const yes = first && startsWithYes(sentence, lang);
+  const says = (w: RegExp) => w.test(q) && (yes || (w.test(s) && !NOT_W.test(s)));
+  return (says(COLD_W) && Math.min(...f.tyreTempsC) >= TYRE_READY_C) || (says(HOT_W) && Math.max(...f.tyreTempsC) < TYRE_READY_C);
+}
+
 /** Fautes de la réponse, phrase par phrase (vide = rien à redire). */
 export function sentenceFaults(sentence: string, srcNums: readonly SourceNum[], facts?: GuardFacts): GuardVerdict | null {
   for (const n of numbersIn(sentence)) {
@@ -695,6 +713,7 @@ export function checkVoiceAnswer(i: GuardInput): GuardVerdict | null {
   const list = sentences(i.answer);
   for (let k = 0; k < list.length; k++) {
     if (i.community && wrongRank(plain(list[k]), i.community)) return { reason: "rank", detail: list[k] };
+    if (tyreTempLie(list[k], k === 0, i.question, facts, i.lang)) return { reason: "contradiction", detail: list[k] };
     const f = sentenceFaults(list[k], srcNums, facts);
     if (f) return f;
     if (i.general && mythIn(plain(list[k]), plain(i.question), i.lang)) return { reason: "myth", detail: list[k] };
@@ -720,6 +739,7 @@ export function repairVoiceAnswer(i: GuardInput): string | null {
   const kept: string[] = [];
   sentences(i.answer).forEach((s, k) => {
     if (i.community && wrongRank(plain(s), i.community)) return;
+    if (tyreTempLie(s, k === 0, i.question, facts, i.lang)) return;
     if (premise.includes(k) || (i.general && mythIn(plain(s), plain(i.question), i.lang))) return;
     const f = sentenceFaults(s, srcNums, facts);
     if (!f) return void kept.push(s);

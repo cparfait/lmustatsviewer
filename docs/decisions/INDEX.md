@@ -138,3 +138,4 @@
 | D-138 | IA à la radio : questions générales cadrées sur LMU, limite des stands, dictée redite (2027-01-01) | [D-138-ia-questions-generales.md](D-138-ia-questions-generales.md) |
 | D-139 | Questions sur la communauté posées à la radio (2027-01-01) | [D-139-questions-communaute-voix.md](D-139-questions-communaute-voix.md) |
 | D-140 | Ordre au stand mal corrigé : il est relu avant le « oui » (2027-01-01) | [D-140-correction-d-un-ordre-relu.md](D-140-correction-d-un-ordre-relu.md) |
+| D-142 | Slicks, pneus froids, ABS : l'app corrige l'IA (2027-01-01) | [D-142-l-app-corrige-l-ia.md](D-142-l-app-corrige-l-ia.md) |

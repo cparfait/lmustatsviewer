@@ -40,6 +40,7 @@ Les phrases entre guillemets sont à dire au bouton de parole.
 - [ ] « L'avant glisse » : une réponse appuyée sur une mesure.
 - [ ] Coach IA activé : « comment chauffer mes pneus ? », « c'est quoi l'énergie virtuelle ? » : une explication juste, sans chiffre inventé. « Comment marchent les pneus en F1 ? » : il ramène à LMU. « C'est quoi la limite de vitesse dans les stands ? » : la vraie.
 - [ ] « Je suis combien dans la communauté ? », « qui est premier de la communauté ici ? » : comparer avec la page Classements. « Je suis combien ? » donne toujours la place en course.
+- [ ] Pneus slicks, piste sèche : « je dois mettre les pneus pluie ? ». Il répond de garder les slicks, sans préparer d'arrêt. À refaire sous la pluie avec « je passe en slicks ? ».
 - [ ] Avant de rouler, en version de dev : Configuration › Maintenance › Outils de développement › **Banc du Coach IA**, lancer les pièges avec ton modèle (8 questions, facturées sur ta clé).
 - [ ] Une phrase marmonnée exprès : s'il te fait répéter, il redit d'abord ce qu'il a entendu.
 - [ ] « Ne me parle plus des voitures arrêtées » : plus d'annonce, le reste continue. Puis « remets les voitures arrêtées ».

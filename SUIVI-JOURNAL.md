@@ -3,6 +3,18 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (l'app corrige l'IA) — « Je passe en slicks ? », pneus froids, ABS absent (D-142)
+
+- 📋 Cris, sur les trois erreurs du petit modèle au banc : « comment corriger ? ».
+- ℹ️ **Cause** : mauvaises réponses rejouées dans la chaîne complète. « Je passe en slicks ? » devenait un **ordre** de stand dans cinq langues, et l'IA disait oui dans trois autres, piste mouillée à 60 %.
+- ✅ **Slicks ou pluie** : conseil de l'app d'après la piste mesurée, neuf langues, avec ou sans IA.
+- ✅ **Pneus « froids » à 87 degrés** : retiré, la mesure est dite. Ne se voyait qu'en mode « tout à l'IA ».
+- ✅ **ABS** : l'app ajoute que la voiture n'en a pas si l'IA l'oublie.
+- ✅ **Tests**, dans une copie propre du commit `51ccca8` (une autre session travaillait dans le dossier) : `npm test` 43 826 réussis, 0 échec ; typage et règles de code sans erreur ; `test:regressions` : 92 634 questions, aucune réponse changée.
+- ⏳ Rien essayé en jeu ni au micro : une ligne ajoutée au parcours, séance 1. Pas essayé avec Claude Haiku (facturé).
+
+**Prochaine étape** : Cris roule avec le parcours (`docs/PARCOURS-TEST-1.2.2.md`).
+
 ### 2027-01-01 (ordre d'essence corrigé) — « Mets-en 30 » compris, l'ordre relu avant le « oui » (D-140)
 
 - 📋 Cris : « Corrige l'essence ».

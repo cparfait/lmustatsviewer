@@ -206,12 +206,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "Pit stops: no wrong “box” on the last lap or with the pits closed, no “stay out” when a stop under safety car gets you home. Position after a stop and rivals are right, in multi-class too.",
-              fr: "Arrêts : plus de « box » à tort au dernier tour ou stands fermés, ni de « reste dehors » si un arrêt sous safety car suffit. Place au retour et rivaux justes, même en multi-classes.",
-              es: "Paradas: sin «box» por error en la última vuelta o con boxes cerrados, ni «quédate fuera» si basta parar con safety car. Puesto al volver y rivales correctos, también en multiclase.",
-              de: "Stopps: kein falsches „Box“ in der letzten Runde oder bei geschlossener Box, kein „bleib draußen“, wenn ein Stopp hinter dem Safety-Car reicht. Platz danach und Gegner stimmen, auch Multiclass.",
-              it: "Soste: niente «box» per errore all'ultimo giro o a box chiusi, né «resta fuori» se basta una sosta con safety car. Posizione al rientro e rivali giusti, anche in multiclasse.",
-              pt: "Paradas: nada de “box” errado na última volta ou com boxes fechados, nem de “fique na pista” se basta parar no safety car. Posição na volta e rivais certos, também em multiclasse.",
+              en: "Pit stops: no wrong “box” on the last lap or with the pits closed. Position after a stop and rivals are right, in multi-class too. “Should I go to slicks?” gets advice, no longer an order.",
+              fr: "Arrêts : plus de « box » à tort au dernier tour ou stands fermés. Place au retour et rivaux justes, même en multi-classes. « Je passe en slicks ? » : un conseil, plus un ordre.",
+              es: "Paradas: sin «box» por error en la última vuelta o con boxes cerrados. Puesto al volver y rivales correctos, también en multiclase. «¿Pongo slicks?»: un consejo, ya no una orden.",
+              de: "Stopps: kein falsches „Box“ in der letzten Runde oder bei geschlossener Box. Platz danach und Gegner stimmen, auch Multiclass. „Soll ich auf Slicks wechseln?“: Rat statt Befehl.",
+              it: "Soste: niente «box» per errore all'ultimo giro o a box chiusi. Posizione al rientro e rivali giusti, anche in multiclasse. «Metto le slick?»: un consiglio, non più un ordine.",
+              pt: "Paradas: nada de “box” errado na última volta ou com boxes fechados. Posição na volta e rivais certos, também em multiclasse. “Coloco slicks?”: um conselho, não mais uma ordem.",
             },
           },
           {

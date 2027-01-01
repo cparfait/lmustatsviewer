@@ -28,6 +28,8 @@ import { dictLang } from "@/i18n/dicts";
 import { womanSpeaks } from "@/lib/speaker";
 import { banterFacts, banterMessages, cleanComeback, echoes, goodComeback, isUncensoredModel, pickLine, pickName, type BanterTurn } from "@/lib/engineer/banter";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, wantsSilence, withoutInsults } from "@/lib/engineer/insults";
+import { compoundAnswerKey } from "@/lib/engineer/compoundAsk";
+import { asksMissingAbs, saysNoAbs } from "@/lib/ai/knowledge/lmu-glossary";
 import { amendedAmount } from "@/lib/engineer/orderAmend";
 import { getProvider } from "@/lib/ai/providers";
 import { aiUnitText } from "@/lib/ai/aiUnits";
@@ -111,7 +113,7 @@ import { circuitCorners, cornerNamer } from "@/lib/engineer/cornerVoice";
 import { formatRecentDiagnostics } from "@/lib/engineer/recentDiag";
 import { usesRadioPrompt } from "@/lib/ai/prompts/radio";
 import { listedRanks } from "@/lib/ai/voiceRank";
-import { askedCar, checkVoiceAnswer, pastLapAsked, repairVoiceAnswer, trimToWords, type GuardReason } from "@/lib/ai/voiceGuard";
+import { askedCar, checkVoiceAnswer, pastLapAsked, plain, repairVoiceAnswer, trimToWords, type GuardReason } from "@/lib/ai/voiceGuard";
 import { lastTrackHistory, trackHistoryBlock } from "@/lib/engineer/trackRecall";
 import { CLARIFY_MAX, THREAD_MS, clarifyStreak, heardQuote, isClarification, mayClarify, sttUnsure, type Exchange } from "@/lib/engineer/askRules";
 import { deliverRadio } from "@/lib/engineer/radioSplit";
@@ -862,6 +864,12 @@ What the driver said: "${free}"`,
     if (!communityRef || !aiReady || (mode !== "ai" && communityKnows(communityRef, aspect))) return say(communityLine(), "local");
   }
 
+  // « Je passe en slicks ? » : un conseil d'après la piste mesurée, ni un ordre, ni à l'IA (D-142).
+  {
+    const key = compoundAnswerKey(norm, heard, data, engineer.wetness);
+    if (key) return say(radioLine(t, key), "local");
+  }
+
   // Boîte de vitesses : le setup lu dit si les rapports sont réglables.
   if ((r.intent === "gearing" || r.guess === "gearing") && data) opts.gearFixed = await loadedGearFixed(data);
   // Ressenti : le réglage à essayer dépend de ce que le setup chargé permet.
@@ -1475,6 +1483,8 @@ What the driver said: "${free}"` : free,
         spoken =
           repaired ??
           safeLocal() ??
+          // Contraire à une mesure (« oui, ils sont froids » à 87 degrés) : la mesure (D-142).
+          (verdict.reason === "contradiction" && r.intent && isAskable(r.intent) && liveData?.session ? answerIntent(r.intent, liveData, t, opts) || null : null) ??
           (communityRef ? communityLine() : null) ??
           // Tout écarté : la phrase de notre fiche sûre, s'il y en a une.
           (knowledge ? radioCard(normalize(free, "en"), lang) : null) ??
@@ -1482,6 +1492,9 @@ What the driver said: "${free}"` : free,
         // Formule « d'après mes données » retirée proprement : simple retouche, pas de toast.
         if (!gone() && (verdict.reason !== "meta" || !repaired)) toast(t("coach.guardToast", { why: t(`coach.guardWhy_${verdict.reason}`), text: answer }));
       }
+      // ABS demandé dans une voiture qui n'en a pas : l'app le dit si l'IA l'oublie (D-142).
+      if (knowledge && asksMissingAbs(norm, liveData?.standings.find((s) => s.is_player)?.vehicle_class ?? "") && !saysNoAbs(plain(spoken)))
+        spoken = `${radioLine(t, "live.spNoAbs")} ${spoken}`;
       // En roulant, une réponse radio reste courte : coupée à la dernière phrase
       // complète sous la limite (à l'arrêt ou détail demandé, la réponse est complète).
       if (!detail) spoken = trimToWords(spoken);

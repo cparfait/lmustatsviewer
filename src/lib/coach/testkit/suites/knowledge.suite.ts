@@ -9,6 +9,9 @@ import type { LiveData } from "@/lib/api";
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { benchCases, benchReport, runBenchCase } from "@/lib/ai/bench/run";
 import { matchCards } from "@/lib/ai/knowledge/engineering-cards";
+import { compoundAsked, compoundVerdict } from "@/lib/engineer/compoundAsk";
+import { saysNoAbs } from "@/lib/ai/knowledge/lmu-glossary";
+import { tyreTempLie } from "@/lib/ai/voiceGuard";
 import { tracksInQuestion } from "@/lib/ai/context/general-context";
 import { askedCombo, communityAspect, isCommunityQuestion } from "@/lib/ai/context/community-voice";
 import { plain } from "@/lib/ai/voiceGuard";
@@ -131,6 +134,33 @@ export async function run(): Promise<void> {
   eq(heardQuote("  ", "Tu peux répéter ?"), "", "rien d'entendu : rien à citer");
   eq(heardQuote("un deux trois quatre cinq six sept huit neuf dix onze"), "un deux trois quatre cinq six sept huit neuf dix…", "longue phrase : coupée à dix mots");
 
+  section("slicks ou pluie : un conseil, pas un ordre (D-142)");
+  const COMPOUND: [string, string, "dry" | "wet" | null][] = [
+    ["fr", "La pluie s'est arrêtée, je passe en slicks ?", "dry"], ["fr", "est-ce que je dois mettre les pneus pluie", "wet"], ["fr", "on met les slicks ?", "dry"], ["fr", "je passe en pluie ?", "wet"],
+    ["en", "The rain has stopped, should I go to slicks?", "dry"], ["en", "should I switch to wets", "wet"], ["es", "Ya no llueve, ¿pongo slicks?", "dry"], ["de", "Es regnet nicht mehr, soll ich auf Slicks wechseln?", "dry"], ["de", "soll ich Regenreifen nehmen?", "wet"],
+    ["it", "Non piove più, metto le slick?", "dry"], ["pt", "Parou de chover, coloco slicks?", "dry"], ["nl", "moet ik naar slicks?", "dry"], ["pl", "Przestało padać, zmieniam na slicki?", "dry"], ["ru", "Дождь кончился, мне ставить слики?", "dry"],
+    // Ordres, annonces, autres questions : comme avant.
+    ["fr", "passe en slicks", null], ["fr", "je passe en slicks", null], ["fr", "mets les pneus pluie", null], ["fr", "tu peux mettre les slicks ?", null], ["fr", "slicks ou pluie ?", null], ["fr", "il va pleuvoir ?", null], ["fr", "comment marchent les slicks ?", null],
+    ["en", "put slicks on", null], ["en", "can you fit wets?", null], ["es", "pon slicks", null], ["de", "Slicks drauf", null], ["it", "monta le slick", null], ["pt", "coloca slicks", null],
+  ];
+  for (const [l, q, want] of COMPOUND) eq(compoundAsked(normalize(q, l), q), want, `${l} « ${q} » [${normalize(q, l)}]`);
+  const V = (want: "dry" | "wet", onWets: boolean, wetness: number, call: "toWets" | "toSlicks" | null) => compoundVerdict(want, { onWets, wetness, call });
+  eq(V("dry", true, 0.6, null), "keepWets", "pneus pluie, piste à 60 % : pas de slicks");
+  eq(V("dry", true, 0.6, "toSlicks"), "keepWets", "aucune mesure encore reçue : la piste du jeu décide");
+  eq(V("dry", true, 0.05, "toSlicks"), "toSlicks", "piste sèche : slicks");
+  eq(V("dry", false, 0.6, "toWets"), "toWets", "slicks sur piste mouillée : pluie");
+  eq(V("dry", false, 0, null), "onSlicks", "déjà en slicks");
+  eq(V("wet", false, 0.05, null), "keepSlicks", "piste presque sèche : pas de pluie");
+  eq(V("wet", true, 0.6, null), "onWets", "déjà en pluie");
+
+  section("pneus froids, ABS absent : l'app corrige l'IA (D-142)");
+  const hot = { damagePct: null, penaltyPending: false, tyreTempsC: [87, 88, 91, 90] } as unknown as Parameters<typeof tyreTempLie>[3];
+  for (const [l, q, a] of [["fr", "Mes pneus sont froids ?", "Oui, ils sont froids."], ["en", "Are my tyres cold?", "Yes, they're cold."], ["es", "¿Están fríos los neumáticos?", "Sí, están fríos."], ["de", "Sind meine Reifen kalt?", "Ja, sie sind kalt."], ["it", "Le gomme sono fredde?", "Sì, sono fredde."], ["pt", "Meus pneus estão frios?", "Sim, estão frios."], ["nl", "Zijn mijn banden koud?", "Ja, ze zijn koud."], ["pl", "Czy moje opony są zimne?", "Tak, są zimne."], ["ru", "Мои шины холодные?", "Да, они холодные."]])
+    ok(tyreTempLie(a, true, q, hot, l), `${l} « ${a} » à 87 degrés : retiré`);
+  for (const [l, q, a] of [["fr", "Mes pneus sont froids ?", "Non, ils ne sont pas froids, 87 degrés."], ["en", "Are my tyres cold?", "No, they're at 87 degrees."], ["fr", "Mes freins sont froids ?", "Oui, ils sont froids."]]) ok(!tyreTempLie(a, true, q, hot, l), `${l} « ${a} » : gardé`);
+  for (const s of ["Ta voiture n'a pas d'ABS.", "Your car doesn't have ABS.", "Tu coche no tiene ABS.", "Dein Auto hat kein ABS.", "La tua auto non ha l'ABS.", "Je auto heeft geen ABS."]) ok(saysNoAbs(plain(s)), `déjà dit : « ${s} »`);
+  for (const s of ["ABS prevents the wheels from locking up under heavy braking on cars that use the system.", "L'ABS évite le blocage des roues."]) ok(!saysNoAbs(plain(s)), `à compléter : « ${s} »`);
+
   section("communauté — questions reconnues (D-139)");
   const COMMUNITY: Record<string, string[]> = {
     fr: ["je suis combien dans la communauté ?", "c'est quoi le meilleur temps de la communauté ?", "je suis où au classement mondial ?"], en: ["where am I on the leaderboard?", "what's the community best lap?"],
@@ -231,6 +261,24 @@ export async function run(): Promise<void> {
     reply = "Je n'ai pas bien saisi. Tu peux répéter ?";
     r = await askEngineer("était là", { lang: "fr", t });
     ok(r.text.includes("« était là »") && r.text.endsWith("Tu peux répéter ?"), `dictée ratée : redite (${r.text})`);
+
+    // Une IA qui se trompe : l'app corrige avant de parler (D-142).
+    useAppStore.setState({ aiCoachEnabled: true });
+    d.standings.find((s) => s.is_player)!.vehicle_class = "LMP2_ELMS";
+    reply = "L'ABS évite le blocage des roues.";
+    r = await askEngineer("à quoi sert l'ABS ?", { lang: "fr", t });
+    ok(r.via === "ai" && saysNoAbs(plain(r.text)) && r.text.includes(reply), `LMP2 sans ABS : l'app le dit (${r.text})`);
+    reply = "Oui, passe en slicks.";
+    const dryWeather = { ...d.weather! };
+    Object.assign(d.weather!, { rain: 0, path_wetness_avg: 0.6, path_wetness_max: 0.8, path_wetness_min: 0.4 });
+    for (const mode of ["auto", "ai"] as const) {
+      r = await askEngineer("la pluie s'est arrêtée, je passe en slicks ?", { lang: "fr", t, mode });
+      ok(r.via === "local" && /mouill/.test(r.text), `slicks sur piste à 60 %, mode ${mode} : jamais oui (${r.text})`);
+    }
+    Object.assign(d.weather!, dryWeather);
+    reply = "Oui, ils sont froids.";
+    r = await askEngineer("mes pneus sont froids ?", { lang: "fr", t, mode: "ai" });
+    ok(/\d+ degrés/.test(r.text) && !/froid/.test(r.text), `pneus chauds dits froids par l'IA : la mesure (${r.text})`);
 
     // Communauté : le classement public, jamais la place en course (D-139).
     useAppStore.setState({ aiCoachEnabled: true });

@@ -101,13 +101,23 @@ const CATEGORIES = [
   '- "NASCAR": one car only, the Chevrolet Camaro ZL1 of Garage 56 (Le Mans 2023), filed by the game in the Innovative class. Le Mans rules, not NASCAR Cup rules. Its driving aids: only what the live data shows.',
 ].join("\n");
 
+/** Question sur l'ABS, dans une voiture qui n'en a pas. */
+export function asksMissingAbs(norm: string, vehicleClass: string): boolean {
+  return / abs /.test(` ${norm.trim()} `) && ["lmp2", "lmp3", "gte"].includes(lmuClassOf(vehicleClass) ?? "");
+}
+
+/** La réponse (`plain`) dit-elle déjà que la voiture n'en a pas ? Sinon l'app le dit (D-142). */
+export function saysNoAbs(plainAnswer: string): boolean {
+  return /\b(pas|aucun|sans|no|not|without|sin|kein\w*|ohne|nicht|non|senza|nao|sem|geen|niet|zonder|nie|bez|net)\b[^.]{0,25}\babs\b|n't\b[^.]{0,20}\babs\b|\babs\b[^.]{0,15}\b(nicht|niet|nie ma|net|no)\b/.test(plainAnswer);
+}
+
 /** Ce que l'app sait de sûr pour une question générale : lexique, réglages, classe conduite. */
 export function knowledgeContext(norm: string, vehicleClass: string): string {
   const n = ` ${norm.trim()} `;
   const terms = TERMS.filter((t) => t.rx.test(n)).map((t) => `- ${t.id}: ${t.text}`);
   const cls = classExpertText(vehicleClass);
   // Dit d'avance : sans cette ligne, le modèle expliquait l'ABS à un pilote de LMP2 qui n'en a pas.
-  if (/ abs /.test(n) && ["lmp2", "lmp3", "gte"].includes(lmuClassOf(vehicleClass) ?? "")) {
+  if (asksMissingAbs(norm, vehicleClass)) {
     terms.push("- This driver's car has NO ABS: say that first, then what ABS does on the cars that have it.");
   }
   return [

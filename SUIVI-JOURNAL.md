@@ -3,6 +3,16 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (fenêtre du parcours de test) — Cocher la 1.2.2 au-dessus du jeu, rien de modifié dans l'app
+
+- 📋 Cris : « dis moi s'il reste des choses à faire », puis un commit, puis « fais moi une app parcours de test lmu stats viewer ».
+- ✅ **Fenêtre de test** : petit outil local, gardé hors du dépôt. Il lit `docs/PARCOURS-TEST-1.2.2.md` (72 étapes), se coche au volant ou au clavier, et note l'heure, le tour et l'essence du menu du stand. Il n'écrit jamais dans le jeu.
+- ✅ Essayé avec un faux jeu : lecture de la liste, appuis, reprise après fermeture, bilan.
+- ✅ Revérifié avant le commit des trois échanges à la radio (`4fbe8f6`) : `npm test` 44 150 réussis, 0 échec ; typage et règles de code sans erreur.
+- ⏳ Pas essayé avec le vrai jeu ni un vrai volant.
+
+**Prochaine étape** : Cris roule avec le parcours et cette fenêtre, puis donne le bilan.
+
 ### 2027-01-01 (trois échanges à la radio) — correction combinée, « s'il pleut… », ressenti de la voiture (D-141, D-143, D-144)
 
 - 📋 Cris : « fais les trois ».

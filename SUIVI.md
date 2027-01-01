@@ -421,7 +421,7 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 27. Mémoire du coach par circuit : faite (D-90), à essayer en jeu
 28. Audit du 2026-12-28 : [rapport](docs/audits/AUDIT-2026-12-28.md), 8 points graves et ordres au stand corrigés, le reste à faire
 29. Audit du 2026-12-31, avant la 1.2.2 : [rapport](docs/audits/AUDIT-2026-12-31.md), corrigé le jour même (§10) ; restent la publication (§8) et les essais en jeu
-30. Audit du 2027-01-01 : [rapport](docs/audits/AUDIT-2027-01-01.md), les 25 points à corriger avant la 1.2.2 le sont (§15), serveur en ligne ; restent `zbus` 5.19.3 (contrôle GitHub), les essais en jeu, les autres points et six décisions de Cris (§14)
+30. Audit du 2027-01-01 : [rapport](docs/audits/AUDIT-2027-01-01.md), les 25 points à corriger avant la 1.2.2 le sont (§15), serveur en ligne, `zbus` 5.19.3 posé ; restent les essais en jeu, les autres points et six décisions de Cris (§14)
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

@@ -6,7 +6,7 @@
 
 - ⏳ **Audit du 2027-01-01** — [rapport](../audits/AUDIT-2027-01-01.md), 185 points. Les 25 à corriger avant la 1.2.2 le sont, dont les 15 graves (§15). À faire :
   1. ⏳ Essais en jeu : `VALIDATION-EN-JEU.md`, section du 1er janvier.
-  2. 🔴 Passer `zbus` en 5.19.3 avant la sortie : le contrôle « audit » de GitHub échoue (RUSTSEC-2026-0752, Linux seulement) et la publication attend des contrôles verts. Serveur : ✅ en ligne (migration 17, D-135) et sur GitHub (`6c03555`).
+  2. ✅ `zbus` 5.19.3 (2027-01-01, RUSTSEC-2026-0752) : le contrôle « audit » repasse. Serveur : ✅ en ligne (migration 17, D-135) et sur GitHub (`6c03555`).
   3. ⏳ Six décisions de Cris, §14.
   4. ⏳ À confirmer en jeu, §12 : arrêt au stand du joueur (C-7), neutralisation complète (V-18), setup « vide » (T-20), amortisseurs (T-23), tour de référence du coach (K-3).
   5. ⏳ 160 points moins graves, ordre conseillé au §14, et trois remarques en fin de §15.

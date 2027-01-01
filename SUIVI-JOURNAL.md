@@ -3,6 +3,15 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2027-01-01 (zbus) — Faille signalée corrigée, le contrôle « audit » repasse
+
+- 📋 Cris : « Corrige zbus ». Le contrôle « audit » de GitHub échouait depuis le matin (RUSTSEC-2026-0752).
+- ✅ `zbus` et `zbus_macros` 5.19.2 → 5.19.3. Absents de l'app Windows (`cargo tree` ne les trouve pas pour cette cible).
+- ℹ️ `cargo update` changeait aussi la version de `windows-sys` prise par une dizaine d'autres bibliothèques, présentes sous Windows. Annulé : seules ces deux-là changent dans `Cargo.lock`, accepté tel quel par `--locked`.
+- ✅ Contrôles : `cargo audit` sans erreur (16 avertissements admis) ; 551 tests Rust, 0 échec, 14 ignorés.
+
+**Prochaine étape** : essais en jeu, puis publication de la 1.2.2.
+
 ### 2027-01-01 (tours de plus) — « Deux tours de plus ? » chiffré à la voix, conso sec et pluie à part (D-136, D-137)
 
 - 📋 Cris, après une note de veille : « Oui, dans cet ordre », pour Q-3, puis la réponse « un ou deux tours de plus », puis la conso séparée sec et pluie.
@@ -37,7 +46,7 @@
 - ℹ️ Un PC coupé avant cette mise en ligne reste coupé : il doit se reconnecter une fois avec Steam. L'autre garde alors son accès.
 - ℹ️ Remarqué sans y toucher : trois points en fin de §15.
 
-**Prochaine étape** : `zbus` 5.19.3 avant la sortie, puis essais en jeu. Ensuite les six décisions du §14 et l'ordre conseillé (S-2, S-3, S-8, T-1, T-2, T-13, U-2).
+**Prochaine étape** : essais en jeu. Ensuite les six décisions du §14 et l'ordre conseillé (S-2, S-3, S-8, T-1, T-2, T-13, U-2).
 
 ### 2027-01-01 (site) — Zones de freinage : choix de la classe dans la case
 
